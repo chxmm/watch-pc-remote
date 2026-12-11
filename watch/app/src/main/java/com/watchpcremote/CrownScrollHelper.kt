@@ -1,0 +1,138 @@
+package com.watchpcremote
+
+import android.content.Context
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.view.Choreographer
+import android.widget.ScrollView
+import kotlin.math.abs
+
+/**
+ * 表冠/按键「平滑滚动」统一辅助（首页不操控模式、设置首页、设置详情、帮助页共用）。
+ *
+ * 旧实现是离散步进：每次表冠事件直接 scrollBy 一大步（设置页 72dp/60ms、首页 18dp/16ms），
+ * 于是一格一格蹦，看起来一顿一顿。
+ *
+ * 3.2.0 起改为平滑跟随：
+ *  - 每次表冠事件只把「目标位置 target」累加一小步；
+ *  - 用 Choreographer 按屏幕刷新率逐帧把「当前位置 current」朝 target 逼近（缓动 EASE），
+ *    越接近越慢，转的时候内容连续跟着走，松手后平滑停下；
+ *  - 到位即停止动画帧，不空转耗电。
+ *
+ * 同时保留：表冠方向反转(invertCrown)、震动反馈、极短节流防按键重复。全程异常兜底。
+ */
+class CrownScrollHelper(
+    context: Context,
+    private val settings: Settings,
+    private val enableVibration: Boolean = true
+) {
+
+    private val vibrator: Vibrator? = try {
+        context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+    } catch (e: Throwable) {
+        null
+    }
+
+    private val choreographer: Choreographer = Choreographer.getInstance()
+
+    private var viewRef: ScrollView? = null
+    private var target = 0f      // 目标滚动位置
+    private var current = 0f     // 当前动画位置
+    private var animating = false
+    private var lastEvent = 0L
+    private var count = 0
+
+    /**
+     * 表冠滚动一次。forward=true 表示向下。
+     * @return 是否真正产生了滚动（被节流/视图为空时返回 false）
+     */
+    fun scroll(view: ScrollView?, forward: Boolean, stepDp: Int, density: Float): Boolean {
+        if (view == null) return false
+        return try {
+            val now = System.currentTimeMillis()
+            if (now - lastEvent < 12L) return false   // 极短节流，防同一 tick 或按键重复
+            lastEvent = now
+
+            var dir = if (forward) 1 else -1
+            if (settings.invertCrown) dir = -dir
+
+            // 换了视图/首次绑定：从当前实际位置重新起算，避免与手指拖动失步
+            if (viewRef !== view) {
+                viewRef = view
+                current = view.scrollY.toFloat()
+                target = current
+            }
+
+            val step = stepDp * density
+            // 最大可滚动距离 = 子内容总高 - 视口高（computeVerticalScrollRange 是 protected，这里手动算）
+            // child.height 已含其自身 padding；再加一点余量，交给系统 scrollTo 自行 clamp 兜底
+            val contentHeight = if (view.childCount > 0) view.getChildAt(0).height else 0
+            val max = (contentHeight - view.height).coerceAtLeast(0)
+            target = (target + dir * step).coerceIn(0f, max.toFloat())
+
+            if (enableVibration) vibrate()
+            startAnim()
+            true
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
+    private fun startAnim() {
+        if (animating) return
+        animating = true
+        current = viewRef?.scrollY?.toFloat() ?: target
+        try {
+            choreographer.postFrameCallback(frame)
+        } catch (e: Throwable) {
+            animating = false
+        }
+    }
+
+    private val frame = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            val v = viewRef
+            if (v == null) {
+                animating = false
+                return
+            }
+            try {
+                val diff = target - current
+                if (abs(diff) < 0.6f) {
+                    current = target
+                    v.scrollTo(v.scrollX, target.toInt())
+                    animating = false   // 到位即停，不空转
+                    return
+                }
+                current += diff * EASE
+                v.scrollTo(v.scrollX, current.toInt())
+                choreographer.postFrameCallback(this)
+            } catch (e: Throwable) {
+                animating = false
+            }
+        }
+    }
+
+    /** 与主页 crownVibration 一致：按震动间隔节流后震动一次 */
+    private fun vibrate() {
+        try {
+            count++
+            if (count % settings.vibrationEvery != 0) return
+            val ms = settings.vibrationMs
+            if (ms <= 0 || vibrator == null) return
+            try {
+                vibrator.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+            } catch (e: Exception) {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(ms)
+            }
+        } catch (e: Throwable) {
+            // 忽略，震动失败不影响滚动
+        }
+    }
+
+    companion object {
+        // 每帧朝目标靠近的比例：越小越柔和、越大越跟手。0.22 约 12 帧(200ms)到位。
+        private const val EASE = 0.22f
+    }
+}

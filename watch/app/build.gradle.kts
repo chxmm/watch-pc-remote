@@ -1,0 +1,54 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "com.watchpcremote"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "com.watchpcremote"
+        minSdk = 28          // Wear OS 2.x 起；三款手表均满足
+        targetSdk = 34
+        // 版本号规则（严格 x.y.0）：versionCode = 主版本*1000 + 次版本*10 + 修订(恒0)
+        // 例：3.0.0 → 3000；3.1.0 → 3010；3.2.0 → 3020；3.3.0 → 3030；3.4.0 → 3040；3.5.0 → 3050；3.6.0 → 3060；3.7.0 → 3070；3.9.0 → 3090；4.0.0 → 4000
+        // 次版本(y)最多到 9，满 10 就进位到主版本(x+1)并归零，不再出现 3.10.0（更直观）
+        // 说明：3.0.0 起改用 ×1000 避免与 2.10.0(=300) 撞号，且保证版本码只升不降
+        versionCode = 3070
+        versionName = "3.7.0"
+    }
+
+    // 让 APK 文件名自带版本号且版本号在前，方便归档查找
+    android.applicationVariants.all {
+        outputs.all {
+            if (this is com.android.build.gradle.internal.api.ApkVariantOutputImpl) {
+                outputFileName = "v${versionName}_腕上鼠标.apk"
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+    implementation("androidx.wear:wear:1.3.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
+}

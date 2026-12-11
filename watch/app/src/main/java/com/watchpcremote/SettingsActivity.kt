@@ -1,0 +1,349 @@
+package com.watchpcremote
+
+import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.os.Bundle
+import android.util.Log
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+
+/**
+ * 设置界面：所有档位循环切换，点击即在可选值之间轮换。
+ * 涵盖用户要求的：表冠滑动间隔、震动强度、震动间隔、灵敏度、翻页格数等。
+ *
+ * 稳定性：整页刷新用 try-catch 包裹，单行出错仅跳过并提示，绝不闪退。
+ */
+class SettingsActivity : Activity() {
+
+    companion object {
+        const val EXTRA_CATEGORY = "settings_category"
+        private const val EMAIL = "xmm@fnnasnas.qzz.io"
+        // 每个分类包含的选项行 id；null category（兼容旧入口）时显示全部
+        private val CATEGORY_ROWS: Map<String, List<Int>> = mapOf(
+            "display" to listOf(R.id.row_round_mode, R.id.row_big_buttons),
+            "gesture" to listOf(
+                R.id.row_sensitivity, R.id.row_deadzone, R.id.row_axis,
+                R.id.row_wear, R.id.row_invert_gesture_x, R.id.row_invert_gesture_y,
+                R.id.row_keep_awake, R.id.row_keep_awake_interval,
+                R.id.row_watch_keep_awake, R.id.row_screen_off_timeout
+            ),
+            "scroll" to listOf(
+                R.id.row_scroll_interval, R.id.row_scroll_step, R.id.row_video_scroll,
+                R.id.row_invert_scroll, R.id.row_invert_crown
+            ),
+            "vibration" to listOf(R.id.row_vibration, R.id.row_vibration_every),
+            "lock" to listOf(R.id.row_hide_trigger)
+        )
+    }
+
+    private lateinit var s: Settings
+    private var settingsScroll: ScrollView? = null
+    private var crownScroll: CrownScrollHelper? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        try {
+            setContentView(R.layout.activity_settings)
+            s = Settings(this)
+            crownScroll = CrownScrollHelper(this, s)
+            settingsScroll = findViewById(R.id.settings_scroll)
+
+            // 按分类只显示本分类的选项行；顶部加分类标题
+            val category = intent.getStringExtra(EXTRA_CATEGORY)
+            applyCategory(category)
+
+            refresh()
+            bindClicks()
+        } catch (e: Throwable) {
+            // 兜底：任何异常都记录并提示，而不是直接崩溃退出
+            Log.e("SettingsActivity", "初始化设置页失败", e)
+            Toast.makeText(this, "设置页加载出错：" + (e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
+            finish()
+        }
+    }
+
+    /** 按分类过滤选项行，并在内容顶部插入一个大标题；关于卡片移到分类首页，这里隐藏 */
+    private fun applyCategory(category: String?) {
+        val visibleIds = if (category != null) CATEGORY_ROWS[category]?.toSet() else null
+        rows().forEach { row ->
+            try {
+                val btn = findViewById<View>(row.btnId) ?: return@forEach
+                val parent = btn.parent as? View
+                // 有分类且不属于本分类 → 整行隐藏（父容器是每行的 LinearLayout）
+                val show = visibleIds == null || visibleIds.contains(row.btnId)
+                btn.visibility = if (show) View.VISIBLE else View.GONE
+                parent?.visibility = if (show) View.VISIBLE else View.GONE
+            } catch (e: Throwable) {
+                Log.w("SettingsActivity", "过滤行失败 id=${row.btnId}", e)
+            }
+        }
+        // 关于卡片已移到分类首页
+        findViewById<View>(R.id.about_card)?.visibility = View.GONE
+
+        // 内容顶部插入分类标题
+        val titleText = when (category) {
+            "display" -> "显示与按键"
+            "gesture" -> "手势鼠标"
+            "scroll" -> "翻页与表冠"
+            "vibration" -> "震动反馈"
+            "lock" -> "锁屏与安全"
+            else -> "设置"
+        }
+        try {
+            val root = findViewById<LinearLayout>(R.id.content_root) ?: return
+            val title = TextView(this).apply {
+                text = titleText
+                textSize = 18f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+            }
+            title.layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).also { it.bottomMargin = (10 * resources.displayMetrics.density).toInt() }
+            root.addView(title, 0)
+        } catch (e: Throwable) {
+            Log.w("SettingsActivity", "插入分类标题失败", e)
+        }
+    }
+
+    private data class Row(val btnId: Int, val label: String, val current: () -> String)
+
+    /** 每行右侧"?"按钮 → 对应的帮助文案 key（见 HelpContent） */
+    private val helpKeys: Map<Int, String> = mapOf(
+        R.id.help_round_mode to "round_mode",
+        R.id.help_big_buttons to "big_buttons",
+        R.id.help_sensitivity to "sensitivity",
+        R.id.help_deadzone to "deadzone",
+        R.id.help_axis to "axis",
+        R.id.help_wear to "wear",
+        R.id.help_invert_gesture_x to "invert_gesture_x",
+        R.id.help_invert_gesture_y to "invert_gesture_y",
+        R.id.help_scroll_interval to "scroll_interval",
+        R.id.help_scroll_step to "scroll_step",
+        R.id.help_video_scroll to "video_scroll",
+        R.id.help_vibration to "vibration",
+        R.id.help_vibration_every to "vibration_every",
+        R.id.help_hide_trigger to "hide_trigger",
+        R.id.help_invert_scroll to "invert_scroll",
+        R.id.help_invert_crown to "invert_crown",
+        R.id.help_keep_awake to "keep_awake",
+        R.id.help_keep_awake_interval to "keep_awake_interval",
+        R.id.help_watch_keep_awake to "watch_keep_awake",
+        R.id.help_screen_off_timeout to "screen_off_timeout"
+    )
+
+    private fun rows(): List<Row> = listOf(
+        Row(R.id.row_round_mode, "圆屏模式") { if (s.roundMode) "开" else "关" },
+        Row(R.id.row_big_buttons, "大按键模式") { if (s.bigButtons) "开" else "关" },
+        Row(R.id.row_sensitivity, "鼠标灵敏度") { s.sensitivityLabels[s.sensitivityIndex] },
+        Row(R.id.row_deadzone, "防抖死区") { s.deadzoneLabels[s.deadzoneIndex] },
+        Row(R.id.row_axis, "手势方向") { s.axisLabels[s.axisIndex] },
+        Row(R.id.row_wear, "佩戴方式") { s.wearLabels[s.wearIndex] },
+        Row(R.id.row_invert_gesture_x, "手势左右翻转") { if (s.invertGestureX) "开" else "关" },
+        Row(R.id.row_invert_gesture_y, "手势上下翻转") { if (s.invertGestureY) "开" else "关" },
+        Row(R.id.row_scroll_interval, "表冠滑动间隔") { s.scrollIntervalLabels[s.scrollIntervalIndex] },
+        Row(R.id.row_scroll_step, "每次翻页格数") { s.scrollStepLabels[s.scrollStepIndex] },
+        Row(R.id.row_video_scroll, "刷视频翻页") { s.videoScrollLabels[s.videoScrollIndex] },
+        Row(R.id.row_vibration, "震动强度") { s.vibrationLabels[s.vibrationIndex] },
+        Row(R.id.row_vibration_every, "震动间隔") { s.vibrationEveryLabels[s.vibrationEveryIndex] },
+        Row(R.id.row_hide_trigger, "锁屏方式") { s.hideActionLabels[s.hideActionIndex] },
+        Row(R.id.row_invert_scroll, "翻页方向反转") { if (s.invertScroll) "开" else "关" },
+        Row(R.id.row_invert_crown, "表冠方向反转") { if (s.invertCrown) "开" else "关" },
+        Row(R.id.row_keep_awake, "电脑防熄屏") { if (s.keepAwake) "开" else "关" },
+        Row(R.id.row_keep_awake_interval, "电脑心跳间隔") { s.keepAwakeIntervalLabels[s.keepAwakeIntervalIndex] },
+        Row(R.id.row_watch_keep_awake, "手表常亮") { if (s.watchKeepAwake) "开" else "关" },
+        Row(R.id.row_screen_off_timeout, "熄屏时间") { s.screenOffTimeoutLabels[s.screenOffTimeoutIndex] }
+    )
+
+    private fun refresh() {
+        rows().forEach { row ->
+            try {
+                findViewById<Button>(row.btnId).text = "${row.label}：${row.current()}"
+            } catch (e: Throwable) {
+                Log.w("SettingsActivity", "刷新行失败 id=${row.btnId}", e)
+            }
+        }
+        applyRoundPadding()
+    }
+
+    /** 圆屏模式：上下留出间距，避免被圆形屏幕边缘裁切 */
+    private fun applyRoundPadding() {
+        try {
+            val root = findViewById<android.view.View>(R.id.content_root) ?: return
+            val padH = (14 * resources.displayMetrics.density).toInt()
+            val padV = if (s.roundMode) (44 * resources.displayMetrics.density).toInt() else padH
+            root.setPadding(padH, padV, padH, padV)
+        } catch (e: Throwable) {
+            Log.w("SettingsActivity", "应用圆屏留白失败", e)
+        }
+    }
+
+    private fun bindClicks() {
+        mapOf<Int, () -> Unit>(
+            R.id.row_round_mode to { s.roundMode = !s.roundMode },
+            R.id.row_big_buttons to { s.bigButtons = !s.bigButtons },
+            R.id.row_sensitivity to { s.sensitivityIndex = (s.sensitivityIndex + 1) % s.sensitivityLevels.size },
+            R.id.row_deadzone to { s.deadzoneIndex = (s.deadzoneIndex + 1) % s.deadzoneLevels.size },
+            R.id.row_axis to { s.axisIndex = (s.axisIndex + 1) % s.axisLabels.size },
+            R.id.row_wear to { s.wearIndex = (s.wearIndex + 1) % s.wearLabels.size },
+            R.id.row_invert_gesture_x to { s.invertGestureX = !s.invertGestureX },
+            R.id.row_invert_gesture_y to { s.invertGestureY = !s.invertGestureY },
+            R.id.row_scroll_interval to { s.scrollIntervalIndex = (s.scrollIntervalIndex + 1) % s.scrollIntervalLevels.size },
+            R.id.row_scroll_step to { s.scrollStepIndex = (s.scrollStepIndex + 1) % s.scrollStepLevels.size },
+            R.id.row_video_scroll to { s.videoScrollIndex = (s.videoScrollIndex + 1) % s.videoScrollLabels.size },
+            R.id.row_vibration to { s.vibrationIndex = (s.vibrationIndex + 1) % s.vibrationLevels.size },
+            R.id.row_vibration_every to { s.vibrationEveryIndex = (s.vibrationEveryIndex + 1) % s.vibrationEveryLevels.size },
+            R.id.row_hide_trigger to { s.hideActionIndex = (s.hideActionIndex + 1) % s.hideActionLabels.size },
+            R.id.row_invert_scroll to { s.invertScroll = !s.invertScroll },
+            R.id.row_invert_crown to { s.invertCrown = !s.invertCrown },
+            R.id.row_keep_awake to { s.keepAwake = !s.keepAwake },
+            R.id.row_keep_awake_interval to { s.keepAwakeIntervalIndex = (s.keepAwakeIntervalIndex + 1) % s.keepAwakeIntervalLevels.size },
+            R.id.row_watch_keep_awake to { s.watchKeepAwake = !s.watchKeepAwake },
+            R.id.row_screen_off_timeout to { s.screenOffTimeoutIndex = (s.screenOffTimeoutIndex + 1) % s.screenOffTimeoutLevels.size }
+        ).forEach { (id, action) ->
+            findViewById<Button>(id)?.setOnClickListener {
+                try {
+                    action()
+                    refresh()
+                } catch (e: Throwable) {
+                    Log.e("SettingsActivity", "切换档位失败 id=$id", e)
+                }
+            }
+        }
+        findViewById<Button>(R.id.btn_reset)?.setOnClickListener {
+            try {
+                s.roundMode = false; s.bigButtons = false
+                s.sensitivityIndex = 2; s.deadzoneIndex = 1; s.axisIndex = 0
+                s.wearIndex = 0; s.invertGestureX = false; s.invertGestureY = false
+                s.scrollIntervalIndex = 2; s.scrollStepIndex = 0; s.videoScrollIndex = 2
+                s.vibrationIndex = 2; s.vibrationEveryIndex = 0
+                s.hideActionIndex = 0; s.invertScroll = false; s.invertCrown = false
+                s.keepAwake = true; s.keepAwakeIntervalIndex = 0
+                s.watchKeepAwake = true; s.screenOffTimeoutIndex = 0
+                refresh()
+                Toast.makeText(this, "已恢复默认", Toast.LENGTH_SHORT).show()
+            } catch (e: Throwable) {
+                Log.e("SettingsActivity", "恢复默认失败", e)
+            }
+        }
+        findViewById<Button>(R.id.btn_back)?.setOnClickListener {
+            // 从分类首页进来的，返回分类首页；兼容旧直接入口则结束本页
+            if (intent.hasExtra(EXTRA_CATEGORY)) {
+                try {
+                    startActivity(Intent(this, SettingsHomeActivity::class.java))
+                } catch (e: Throwable) {
+                    Log.e("SettingsActivity", "返回分类首页失败", e)
+                }
+            }
+            finish()
+        }
+
+        // 右侧"?"：打开该选项的说明页
+        helpKeys.forEach { (viewId, key) ->
+            try {
+                findViewById<View>(viewId)?.setOnClickListener {
+                    try {
+                        startActivity(
+                            Intent(this, HelpActivity::class.java)
+                                .putExtra(HelpActivity.EXTRA_KEY, key)
+                        )
+                    } catch (e: Throwable) {
+                        Log.e("SettingsActivity", "打开说明页失败 key=$key", e)
+                        Toast.makeText(this, "无法打开说明", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (e: Throwable) {
+                Log.w("SettingsActivity", "绑定说明按钮失败 id=$viewId", e)
+            }
+        }
+
+        // 底部关于卡片：反馈邮箱 / 开发者 / 头像 / 版本
+        try {
+            // 反馈邮箱分两行：第一行"反馈邮箱：（长按复制）"，第二行邮箱地址；长按可复制
+            val emailTv = findViewById<TextView>(R.id.about_email)
+            emailTv.text = "反馈邮箱:(长按复制)\n$EMAIL"
+            emailTv.setOnLongClickListener { copyEmail(); true }
+            findViewById<TextView>(R.id.about_dev).text = "开发者：@小喵咪"
+            findViewById<TextView>(R.id.about_ai).text = "& AI"
+            findViewById<TextView>(R.id.about_version).text = "版本 " + appVersion()
+        } catch (e: Throwable) {
+            Log.w("SettingsActivity", "填充关于卡片失败", e)
+        }
+    }
+
+    /** 长按邮箱：复制到剪贴板并提示 */
+    private fun copyEmail() {
+        try {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("反馈邮箱", EMAIL))
+            Toast.makeText(this, "邮箱已复制：$EMAIL", Toast.LENGTH_SHORT).show()
+        } catch (e: Throwable) {
+            Log.w("SettingsActivity", "复制邮箱失败", e)
+            Toast.makeText(this, "复制失败", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** 表冠/旋转表圈滚动设置页 */
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        return try {
+            if (event.action == MotionEvent.ACTION_SCROLL) {
+                val axis = event.getAxisValue(MotionEvent.AXIS_SCROLL)
+                if (axis != 0f) scrollSettings(axis > 0)
+                return true
+            }
+            super.onGenericMotionEvent(event)
+        } catch (e: Throwable) {
+            Log.w("SettingsActivity", "表冠滚动失败（已忽略）", e)
+            false
+        }
+    }
+
+    /** 上下键/STEM 键滚动设置页 */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        return try {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_STEM_1 -> {
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        scrollSettings(false)
+                        return true
+                    }
+                }
+                KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_STEM_2 -> {
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        scrollSettings(true)
+                        return true
+                    }
+                }
+            }
+            super.dispatchKeyEvent(event)
+        } catch (e: Throwable) {
+            Log.w("SettingsActivity", "按键滚动失败（已忽略）", e)
+            false
+        }
+    }
+
+    /** 真正滚动：统一走 CrownScrollHelper（含表冠反转 + 震动），60ms 节流、每次 72dp */
+    private fun scrollSettings(forward: Boolean) {
+        crownScroll?.scroll(settingsScroll, forward, 56, resources.displayMetrics.density)
+    }
+
+    private fun appVersion(): String = try {
+        AppInfo.display(packageManager.getPackageInfo(packageName, 0).versionName)
+    } catch (e: Exception) {
+        AppInfo.display()
+    }
+}

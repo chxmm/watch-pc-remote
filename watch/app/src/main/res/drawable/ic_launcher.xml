@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 应用图标：深蓝圆底 + 白色电脑鼠标（琥珀色滚轮） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 深蓝色圆形背景 -->
+    <path
+        android:fillColor="#1565C0"
+        android:pathData="M2,54 A52,52 0 1 1 106,54 A52,52 0 1 1 2,54 Z" />
+
+    <!-- 高光弧（左上更亮，增加立体感） -->
+    <path
+        android:fillColor="#1E88E5"
+        android:pathData="M8,40 A48,48 0 0 1 52,8 A44,44 0 0 0 12,52 Z" />
+
+    <!-- 鼠标主体（白色圆角） -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,24 C73,24 79,35 79,52 L79,64 C79,81 73,88 54,88 C35,88 29,81 29,64 L29,52 C29,35 35,24 54,24 Z" />
+
+    <!-- 按键分割线：竖向 -->
+    <path
+        android:fillColor="#BBDEFB"
+        android:pathData="M53,26 L55,26 L55,50 L53,50 Z" />
+
+    <!-- 按键分割线：横向 -->
+    <path
+        android:fillColor="#BBDEFB"
+        android:pathData="M30,49 L78,49 L78,51 L30,51 Z" />
+
+    <!-- 滚轮（琥珀色圆角块） -->
+    <path
+        android:fillColor="#FFB300"
+        android:pathData="M54,31 C57.3,31 59,33 59,36 L59,40 C59,43 57.3,45 54,45 C50.7,45 49,43 49,40 L49,36 C49,33 50.7,31 54,31 Z" />
+</vector>

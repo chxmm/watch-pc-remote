@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">腕控 PC</string>
+    <string name="connected">已连接</string>
+    <string name="disconnected">未连接 · 请在电脑上搜索蓝牙设备配对</string>
+    <string name="mouse_mode">鼠标模式</string>
+    <string name="video_mode">刷视频</string>
+    <string name="keyboard">键盘输入</string>
+    <string name="hide">一键隐藏</string>
+    <string name="lock_screen">锁屏</string>
+    <string name="bluetooth">蓝牙设备管理</string>
+    <string name="settings">设置</string>
+    <string name="prev">上一个</string>
+    <string name="next">下一个</string>
+    <string name="left_click">左键</string>
+    <string name="right_click">右键</string>
+    <string name="scroll_hint">上下滑动表冠或点按键翻页</string>
+    <string name="send">发送</string>
+    <string name="clear">清空</string>
+</resources>

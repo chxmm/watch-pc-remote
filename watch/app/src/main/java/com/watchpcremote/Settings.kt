@@ -1,0 +1,230 @@
+package com.watchpcremote
+
+import android.content.Context
+import android.content.SharedPreferences
+
+/**
+ * 全部可调档位都集中在这里，设置界面只负责循环切换。
+ * 用户特别强调：表冠滑动间隔、震动间隔等都要有可选档位。
+ *
+ * 重要：所有索引读取都强制 coerceIn 到合法范围。
+ * 早期版本存过的旧索引可能越界（数组变短/键名迁移），
+ * 若直接拿去当数组下标会抛 IndexOutOfBoundsException 导致闪退，故统一钳制。
+ */
+class Settings(context: Context) {
+
+    private val sp: SharedPreferences =
+        context.getSharedPreferences("watchpc", Context.MODE_PRIVATE)
+
+    init {
+        // 一次性迁移：旧版默认 axis=0（仅左右），导致上下几乎不动。
+        // 老用户 SharedPreferences 里已存 0，改默认值不会生效，这里强制升级一次到「左右+上下」。
+        // 之后用户若自行改成别的轴向，会被尊重，不再覆盖。
+        if (!sp.contains("axis_migrated_2")) {
+            sp.edit().putInt("axis", 2).putBoolean("axis_migrated_2", true).apply()
+        }
+    }
+
+    // ---------- 档位定义 ----------
+    // 鼠标灵敏度：陀螺仪角速度 → 像素的放大系数
+    val sensitivityLevels = listOf(0.5f, 1.0f, 1.6f, 2.4f, 3.2f)
+    val sensitivityLabels = listOf("极低", "低", "中", "高", "极高")
+
+    // 鼠标死区（角速度低于该值不动，防抖），单位 rad/s
+    // 2.3.0 整体调低：旧默认 0.10 偏高，手腕正常摆动常被过滤导致"基本不动"
+    val deadzoneLevels = listOf(0.02f, 0.05f, 0.10f, 0.18f)
+    val deadzoneLabels = listOf("很灵敏", "灵敏", "标准", "稳健")
+
+    // 表冠/滚动节流间隔：两次滚动指令之间的最小毫秒数
+    val scrollIntervalLevels = listOf(0L, 30L, 60L, 100L, 160L, 240L)
+    val scrollIntervalLabels = listOf("不限制", "30ms", "60ms", "100ms", "160ms", "240ms")
+
+    // 每次滚动跨越的格数（一次滚动 = 几行）
+    val scrollStepLevels = listOf(1, 2, 3, 5, 8)
+    val scrollStepLabels = listOf("1格", "2格", "3格", "5格", "8格")
+
+    // 刷视频翻页方式：0=方向键上/下 1=W/S 键 2=鼠标滚轮
+    // 不同 App/网页只认其中一种（有的只认方向键、有的只认 WASD、有的只认滚轮），故做成可切换
+    val videoScrollLabels = listOf("方向键 ↑↓", "W / S 键", "鼠标滚轮")
+
+    // 震动强度档位（毫秒）
+    val vibrationLevels = listOf(0L, 20L, 45L, 90L)
+    val vibrationLabels = listOf("关闭", "轻", "中", "强")
+
+    // 震动间隔：每 N 次滚动震动一次
+    val vibrationEveryLevels = listOf(1, 2, 3, 5)
+    val vibrationEveryLabels = listOf("每次", "每2次", "每3次", "每5次")
+
+    // 锁屏方式（原"一键隐藏"）：0=直接锁屏 1=显示桌面 2=先桌面后锁屏 3=关应用→桌面→睡眠熄屏
+    val hideActionLabels = listOf(
+        "锁屏 Win+L",
+        "显示桌面 Win+D",
+        "先桌面→再锁屏",
+        "关应用→桌面→睡眠"
+    )
+
+    // "先桌面→再锁屏"的延迟毫秒数，可在锁屏方式的帮助页里自定义
+    // 2.3.0 新增 0.1 / 0.2 秒超短档位
+    val lockDelayOptions = listOf(100, 200, 300, 500, 1000, 2000, 3000)
+
+    // 鼠标手势轴向
+    val axisLabels = listOf("仅左右", "仅上下", "左右+上下")
+
+    // 佩戴方式：陀螺仪坐标系固定在表上，戴手腕相对"拿在手上"朝向变了，需做镜像补偿
+    // 0=拿在手上(默认,保持旧行为) 1=左手腕 2=右手腕
+    val wearLabels = listOf("拿在手上", "左手腕", "右手腕")
+
+    // ---------- 当前值（索引，读取时一律钳制）----------
+    var sensitivityIndex: Int
+        get() = sp.getInt("sensitivity", 2).coerceIn(0, sensitivityLevels.lastIndex)
+        set(v) = sp.edit().putInt("sensitivity", v.coerceIn(0, sensitivityLevels.lastIndex)).apply()
+
+    var deadzoneIndex: Int
+        get() = sp.getInt("deadzone", 1).coerceIn(0, deadzoneLevels.lastIndex)
+        set(v) = sp.edit().putInt("deadzone", v.coerceIn(0, deadzoneLevels.lastIndex)).apply()
+
+    var scrollIntervalIndex: Int
+        get() = sp.getInt("scroll_interval", 2).coerceIn(0, scrollIntervalLevels.lastIndex)
+        set(v) = sp.edit().putInt("scroll_interval", v.coerceIn(0, scrollIntervalLevels.lastIndex)).apply()
+
+    var scrollStepIndex: Int
+        get() = sp.getInt("scroll_step", 0).coerceIn(0, scrollStepLevels.lastIndex)
+        set(v) = sp.edit().putInt("scroll_step", v.coerceIn(0, scrollStepLevels.lastIndex)).apply()
+
+    var vibrationIndex: Int
+        get() = sp.getInt("vibration", 2).coerceIn(0, vibrationLevels.lastIndex)
+        set(v) = sp.edit().putInt("vibration", v.coerceIn(0, vibrationLevels.lastIndex)).apply()
+
+    var vibrationEveryIndex: Int
+        get() = sp.getInt("vibration_every", 0).coerceIn(0, vibrationEveryLevels.lastIndex)
+        set(v) = sp.edit().putInt("vibration_every", v.coerceIn(0, vibrationEveryLevels.lastIndex)).apply()
+
+    var hideActionIndex: Int
+        get() = sp.getInt("hide_action", 0).coerceIn(0, hideActionLabels.lastIndex)
+        set(v) = sp.edit().putInt("hide_action", v.coerceIn(0, hideActionLabels.lastIndex)).apply()
+
+    /** 先显示桌面后，过多久自动锁屏（毫秒）。限制在 50~10000ms（支持 0.1/0.2 秒） */
+    var lockDelayMs: Int
+        get() = sp.getInt("lock_delay_ms", 500).coerceIn(50, 10000)
+        set(v) = sp.edit().putInt("lock_delay_ms", v.coerceIn(50, 10000)).apply()
+
+    var axisIndex: Int
+        get() = sp.getInt("axis", 2).coerceIn(0, axisLabels.lastIndex)
+        set(v) = sp.edit().putInt("axis", v.coerceIn(0, axisLabels.lastIndex)).apply()
+
+    /** 佩戴方式索引：默认 0=拿在手上，保持旧版行为不变；读取一律钳制 */
+    var wearIndex: Int
+        get() = sp.getInt("wear", 0).coerceIn(0, wearLabels.lastIndex)
+        set(v) = sp.edit().putInt("wear", v.coerceIn(0, wearLabels.lastIndex)).apply()
+
+    /** 手势方向微调：戴左手/右手/拿手上时，若某方向反了可用这两个开关单独翻转 */
+    var invertGestureX: Boolean
+        get() = sp.getBoolean("invert_gesture_x", false)
+        set(v) = sp.edit().putBoolean("invert_gesture_x", v).apply()
+
+    var invertGestureY: Boolean
+        get() = sp.getBoolean("invert_gesture_y", false)
+        set(v) = sp.edit().putBoolean("invert_gesture_y", v).apply()
+
+    /** 刷视频翻页方式索引：默认滚轮（2），保持旧版行为不变；读取一律钳制 */
+    var videoScrollIndex: Int
+        get() = sp.getInt("video_scroll", 2).coerceIn(0, videoScrollLabels.lastIndex)
+        set(v) = sp.edit().putInt("video_scroll", v.coerceIn(0, videoScrollLabels.lastIndex)).apply()
+
+    var invertScroll: Boolean
+        get() = sp.getBoolean("invert_scroll", false)
+        set(v) = sp.edit().putBoolean("invert_scroll", v).apply()
+
+    var invertCrown: Boolean
+        get() = sp.getBoolean("invert_crown", false)
+        set(v) = sp.edit().putBoolean("invert_crown", v).apply()
+
+    /** 圆屏模式：开启后主界面/设置页上下留出间距，避免内容被圆形边缘裁切 */
+    var roundMode: Boolean
+        get() = sp.getBoolean("round_mode", false)
+        set(v) = sp.edit().putBoolean("round_mode", v).apply()
+
+    /** 大按键模式：开启后主页只保留当前模式的一对主按键，并放大到几乎填满屏幕 */
+    var bigButtons: Boolean
+        get() = sp.getBoolean("big_buttons", false)
+        set(v) = sp.edit().putBoolean("big_buttons", v).apply()
+
+    /**
+     * 手表常亮：主页遥控时保持手表屏幕常亮（这才是用户真正想防的熄屏）。
+     * 通过 FLAG_KEEP_SCREEN_ON 实现，仅在 App 前台主页生效，离开自动熄灭省电。默认开。
+     */
+    var watchKeepAwake: Boolean
+        get() = sp.getBoolean("watch_keep_awake", true)
+        set(v) = sp.edit().putBoolean("watch_keep_awake", v).apply()
+
+    /** 遥控防熄屏（发给电脑）：鼠标模式下定时发无害心跳，阻止电脑息屏/睡眠（默认开） */
+    var keepAwake: Boolean
+        get() = sp.getBoolean("keep_awake", true)
+        set(v) = sp.edit().putBoolean("keep_awake", v).apply()
+
+    /**
+     * 电脑防熄屏心跳间隔档位（毫秒）。
+     * 0 秒 = 关闭心跳（不向电脑发送任何输入）——按用户要求作为默认档。
+     * 这是发给电脑的，与「手表常亮 watchKeepAwake」是两回事。
+     */
+    val keepAwakeIntervalLevels = listOf(0L, 10000L, 20000L, 30000L, 60000L)
+    val keepAwakeIntervalLabels = listOf("0秒(关闭)", "10秒", "20秒", "30秒", "60秒")
+    var keepAwakeIntervalIndex: Int
+        get() = sp.getInt("keep_awake_interval", 0).coerceIn(0, keepAwakeIntervalLevels.lastIndex)
+        set(v) = sp.edit().putInt("keep_awake_interval", v.coerceIn(0, keepAwakeIntervalLevels.lastIndex)).apply()
+    val keepAwakeIntervalMs: Long get() = keepAwakeIntervalLevels[keepAwakeIntervalIndex]
+
+    /**
+     * 手表熄屏时间：开启「手表常亮」后，无操作多久让手表屏幕熄灭（毫秒）。
+     * 0 = 一直常亮（只要 App 在前台）。默认 0。
+     * 到点后清除 FLAG_KEEP_SCREEN_ON 让系统熄屏；再有任何操作会自动重新点亮并重新计时。
+     */
+    val screenOffTimeoutLevels = listOf(0L, 15000L, 30000L, 60000L, 120000L)
+    val screenOffTimeoutLabels = listOf("常亮不熄", "15秒", "30秒", "60秒", "2分钟")
+    var screenOffTimeoutIndex: Int
+        get() = sp.getInt("screen_off_timeout_index", 0).coerceIn(0, screenOffTimeoutLevels.lastIndex)
+        set(v) = sp.edit().putInt("screen_off_timeout_index", v.coerceIn(0, screenOffTimeoutLevels.lastIndex)).apply()
+    val screenOffTimeoutMs: Long get() = screenOffTimeoutLevels[screenOffTimeoutIndex]
+
+    var deviceName: String
+        get() {
+            val saved = sp.getString("device_name", null)
+            if (!saved.isNullOrBlank()) return saved
+            val model = android.os.Build.MODEL
+            return if (model.isNullOrBlank()) "WearWatch" else model
+        }
+        set(v) = sp.edit().putString("device_name", v).apply()
+
+    // ---------- 解析后的实际值 ----------
+    val sensitivity: Float get() = sensitivityLevels[sensitivityIndex]
+    val deadzone: Float get() = deadzoneLevels[deadzoneIndex]
+    val scrollIntervalMs: Long get() = scrollIntervalLevels[scrollIntervalIndex]
+    val scrollStep: Int get() = scrollStepLevels[scrollStepIndex]
+    val vibrationMs: Long get() = vibrationLevels[vibrationIndex]
+    val vibrationEvery: Int get() = vibrationEveryLevels[vibrationEveryIndex].coerceAtLeast(1)
+    val hideAction: Int get() = hideActionIndex
+
+    /** 滚动方向：结合"反转滚动"设置 */
+    fun scrollDelta(crownSteps: Int): Int {
+        val base = crownSteps * scrollStep
+        return if (invertScroll) -base else base
+    }
+
+    /**
+     * 手势方向微调符号：仅返回用户手动开关的 invertGestureX/Y（取值 ±1）。
+     *
+     * 2.11.0 起主路径改用 Rotation Vector 四元数，佩戴方式(左腕/右腕)的四元数
+     * 旋转校正已在 GestureEngine 内完成，这里【不再】叠加佩戴镜像，避免重复校正把方向搞反。
+     * 陀螺仪回退路径仍在 GestureEngine 内单独应用佩戴镜像符号。
+     * 用户若觉得某方向反了，用这两个开关单独翻转即可。
+     *
+     * 返回 Pair<水平系数, 垂直系数>。
+     */
+    fun gestureSigns(): Pair<Int, Int> {
+        var sx = 1
+        var sy = 1
+        if (invertGestureX) sx = -sx
+        if (invertGestureY) sy = -sy
+        return sx to sy
+    }
+}

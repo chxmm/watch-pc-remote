@@ -1,0 +1,533 @@
+package com.watchpcremote
+
+import android.Manifest
+import android.app.Activity
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothClass
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+
+/**
+ * 蓝牙设备管理（全部在应用内完成，不跳系统）：
+ * - 上半区"未配对设备"：应用内扫描出来的新设备，点按发起配对
+ * - 下半区"已配对设备"：点按直接连接
+ * - 每个设备前有类型图标（电脑/手机/耳机/手表/通用），右侧显示信号百分比
+ */
+class BluetoothActivity : Activity() {
+
+    companion object {
+        /** 设备未上报信号时的占位值：比任何真实 RSSI 都小，排序时必然落最后 */
+        private const val NO_RSSI = -127
+    }
+
+    private lateinit var hid: HidDeviceManager
+    private lateinit var settings: Settings
+    private lateinit var statusText: TextView
+    private lateinit var listUnpaired: LinearLayout
+    private lateinit var listPaired: LinearLayout
+    private lateinit var titleUnpaired: TextView
+    private lateinit var titlePaired: TextView
+    private lateinit var btnScan: TextView
+
+    private val adapter: BluetoothAdapter? by lazy {
+        (getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+    }
+
+    private var receiver: BroadcastReceiver? = null
+    private var scanning = false
+
+    /**
+     * 连接状态监听器：连接成功后立即刷新列表。
+     * 之前只有首页注册了 onConnectionChanged（触发震动），本页未监听，
+     * 所以点已配对设备连上后只会震动、列表不刷新（仍显示"已配对"）。
+     */
+    private val connectionListener: (Boolean, String?) -> Unit = { connected, _ ->
+        runOnUiThread {
+            // 连接成功/断开都立即重绘两处列表：已配对区状态 + 扫描区副标题
+            loadPaired()
+            renderScanned()
+            if (connected) toast("已连接")
+        }
+    }
+
+    /** 扫描到的一个设备记录。-127 表示设备没上报信号（会排到最后） */
+    private data class Scanned(
+        val device: BluetoothDevice,
+        val name: String,
+        val rssi: Int,
+        val bonded: Boolean
+    )
+
+    /** 扫描结果：地址 → 记录。用 Map 保证同一设备只出现一次，信号更新后重排 */
+    private val scanned = LinkedHashMap<String, Scanned>()
+
+    // 扫描时设备是连续报上来的，合并 250ms 再重排一次，避免一秒重建几十次导致闪烁
+    private val renderHandler = Handler(Looper.getMainLooper())
+    private var renderPending = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_bluetooth)
+        settings = Settings(this)
+        hid = HidDeviceManager.get(this)
+        hid.init()
+        hid.addConnectionListener(connectionListener)
+
+        statusText = findViewById(R.id.bt_status)
+        listUnpaired = findViewById(R.id.list_unpaired)
+        listPaired = findViewById(R.id.list_paired)
+        titleUnpaired = findViewById(R.id.title_unpaired)
+        titlePaired = findViewById(R.id.title_paired)
+        btnScan = findViewById(R.id.btn_scan)
+
+        btnScan.setOnClickListener { toggleScan() }
+        findViewById<TextView>(R.id.btn_bt_refresh)?.setOnClickListener { loadPaired() }
+        findViewById<TextView>(R.id.btn_bt_back)?.setOnClickListener { finish() }
+
+        ensurePermissionThenLoad()
+    }
+
+    private fun requiredPermissions(): Array<String> {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+        } else {
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+    }
+
+    private fun ensurePermissionThenLoad() {
+        val missing = requiredPermissions().filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, missing.toTypedArray(), 300)
+            return
+        }
+        loadPaired()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 300) loadPaired()
+    }
+
+    /** 圆屏模式：上下/左右留白，避免被圆形屏幕边缘裁切 */
+    private fun applyRoundPadding() {
+        val root = findViewById<android.view.View>(R.id.content_root) ?: return
+        val padH = (if (settings.roundMode) 34 else 10) * resources.displayMetrics.density
+        val padV = (if (settings.roundMode) 44 else 10) * resources.displayMetrics.density
+        root.setPadding(padH.toInt(), padV.toInt(), padH.toInt(), padV.toInt())
+    }
+
+    // ---------------- 已配对设备（下半区） ----------------
+
+    private fun loadPaired() {
+        applyRoundPadding()
+        val ad = adapter
+        if (ad == null) {
+            statusText.text = "本机不支持蓝牙"
+            return
+        }
+        if (!ad.isEnabled) {
+            statusText.text = "蓝牙未开启"
+            btnScan.text = "开启蓝牙"
+            listPaired.removeAllViews()
+            return
+        }
+        btnScan.text = if (scanning) "停止扫描" else "扫描附近设备"
+
+        statusText.text = "本机名称：" + (try { ad.name } catch (e: SecurityException) { "未知" })
+
+        val bonded: Set<BluetoothDevice> = try {
+            ad.bondedDevices ?: emptySet()
+        } catch (e: SecurityException) {
+            emptySet()
+        }
+
+        listPaired.removeAllViews()
+        if (bonded.isEmpty()) {
+            listPaired.addView(hint("暂无已配对设备，先点下方扫描"))
+        } else {
+            // 已配对设备没有实时信号，按名称排序让列表稳定，不会每次刷新乱跳
+            bonded.sortedBy { safeName(it).lowercase() }.forEach { device ->
+                // 用 MAC 地址判断是否为当前连接设备，比设备名更可靠（重名/无权限时名字可能为空）
+                val connected = hid.connected.value && try {
+                    hid.connectedAddress() == device.address
+                } catch (e: SecurityException) { false }
+                listPaired.addView(
+                    deviceRow(
+                        device = device,
+                        subtitle = if (connected) "已连接" else "已配对",
+                        rssiPercent = null,           // 已配对设备拿不到实时信号，显示状态
+                        onClick = {
+                            try {
+                                hid.connect(device)
+                                toast("正在连接 ${safeName(device)} …")
+                            } catch (e: Throwable) {
+                                toast("连接失败：${e.message}")
+                            }
+                        }
+                    )
+                )
+            }
+        }
+    }
+
+    // ---------------- 应用内扫描（上半区） ----------------
+
+    private fun toggleScan() {
+        val ad = adapter ?: return
+        if (!ad.isEnabled) {
+            try {
+                @Suppress("DEPRECATION")
+                startActivityForResult(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), 400)
+            } catch (e: Exception) {
+                toast("无法开启蓝牙")
+            }
+            return
+        }
+        if (scanning) stopScan() else startScan()
+    }
+
+    private fun startScan() {
+        val ad = adapter ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.BLUETOOTH_SCAN), 300)
+            return
+        }
+        registerReceiverIfNeeded()
+        // 每次重新扫描先清空旧结果，避免上一轮的弱信号设备残留
+        scanned.clear()
+        renderHandler.removeCallbacksAndMessages(null)
+        renderPending = false
+        listUnpaired.removeAllViews()
+        try {
+            if (ad.isDiscovering) ad.cancelDiscovery()
+            val ok = ad.startDiscovery()
+            scanning = ok
+            btnScan.text = if (ok) "停止扫描" else "扫描附近设备"
+            statusText.text = if (ok) "正在扫描附近设备…（发现后按信号强弱排序）" else "扫描启动失败，请检查蓝牙与权限"
+            if (ok) listUnpaired.addView(hint("搜索中…"))
+        } catch (e: SecurityException) {
+            toast("缺少扫描权限")
+        }
+    }
+
+    private fun stopScan() {
+        try { adapter?.cancelDiscovery() } catch (e: SecurityException) { }
+        scanning = false
+        btnScan.text = "扫描附近设备"
+        statusText.text = if (scanned.isEmpty()) {
+            "已停止扫描，未发现设备"
+        } else {
+            "已停止扫描，发现 ${scanned.size} 个设备（已按信号排序）"
+        }
+        // 停止时再刷一次，确保最终顺序一定是按信号从强到弱
+        renderScanned()
+    }
+
+    private fun registerReceiverIfNeeded() {
+        if (receiver != null) return
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                when (intent?.action) {
+                    BluetoothDevice.ACTION_FOUND -> {
+                        val device = getDeviceExtra(intent)
+                        val rssi = intent.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE).toInt()
+                        device?.let { addFoundDevice(it, rssi) }
+                    }
+                    BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> {
+                        scanning = false
+                        btnScan.text = "扫描附近设备"
+                        renderScanned()
+                        statusText.text = if (scanned.isEmpty()) {
+                            "未发现附近设备"
+                        } else {
+                            "扫描结束，发现 ${scanned.size} 个设备（已按信号排序）"
+                        }
+                    }
+                    BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
+                        val device = getDeviceExtra(intent)
+                        val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
+                        if (state == BluetoothDevice.BOND_BONDED && device != null) {
+                            toast("配对成功：" + safeName(device))
+                            loadPaired()
+                        }
+                    }
+                }
+            }
+        }
+        receiver = r
+        val filter = IntentFilter().apply {
+            addAction(BluetoothDevice.ACTION_FOUND)
+            addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
+            addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(r, filter, Context.RECEIVER_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(r, filter)
+            }
+        } catch (e: Exception) {
+            Log.e("BluetoothActivity", "注册扫描广播失败", e)
+        }
+    }
+
+    private fun getDeviceExtra(intent: Intent): BluetoothDevice? {
+        return if (Build.VERSION.SDK_INT >= 33) {
+            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+        }
+    }
+
+    /** 收到一个扫描结果：更新记录并按信号强弱重新排序 */
+    private fun addFoundDevice(device: BluetoothDevice, rssi: Int) {
+        val addr = try { device.address } catch (e: SecurityException) { return }
+        val name = safeName(device)
+        val bonded = try { device.bondState == BluetoothDevice.BOND_BONDED } catch (e: SecurityException) { false }
+
+        val prev = scanned[addr]
+        // 同一设备可能多次上报，保留最强的那次；本次没带信号就沿用旧值
+        val effective = when {
+            rssi == Short.MIN_VALUE.toInt() -> prev?.rssi ?: NO_RSSI
+            prev != null && prev.rssi > rssi -> prev.rssi
+            else -> rssi
+        }
+        scanned[addr] = Scanned(device, name, effective, bonded)
+        scheduleRender()
+    }
+
+    private fun scheduleRender() {
+        if (renderPending) return
+        renderPending = true
+        renderHandler.postDelayed({
+            renderPending = false
+            renderScanned()
+        }, 250L)
+    }
+
+    /**
+     * 重建"未配对设备"列表：严格按信号从强到弱排序。
+     * 信号相同按名称排；没上报信号的（NO_RSSI）必然排在最后。
+     */
+    private fun renderScanned() {
+        listUnpaired.removeAllViews()
+
+        if (scanned.isEmpty()) {
+            listUnpaired.addView(hint(if (scanning) "搜索中…" else "未发现未配对设备"))
+            return
+        }
+
+        val sorted = scanned.values.sortedWith(
+            compareByDescending<Scanned> { it.rssi }
+                .thenBy { it.name.lowercase() }
+        )
+
+        sorted.forEach { item ->
+            val thisConnected = hid.connected.value && try {
+                hid.connectedAddress() == item.device.address
+            } catch (e: SecurityException) { false }
+            listUnpaired.addView(
+                deviceRow(
+                    device = item.device,
+                    subtitle = when {
+                        thisConnected -> "已连接"
+                        item.bonded -> "已配对 · 点连接"
+                        else -> "未配对 · 点配对"
+                    },
+                    rssiPercent = if (item.rssi == NO_RSSI) null else rssiToPercent(item.rssi),
+                    onClick = {
+                        if (item.bonded) {
+                            try {
+                                hid.connect(item.device)
+                                toast("正在连接 ${item.name} …")
+                            } catch (e: Throwable) {
+                                toast("连接失败：${e.message}")
+                            }
+                        } else {
+                            try {
+                                val ok = item.device.createBond()
+                                toast(if (ok) "正在配对 ${item.name} …" else "发起配对失败")
+                            } catch (e: Throwable) {
+                                toast("配对失败：${e.message}")
+                            }
+                        }
+                    }
+                )
+            )
+        }
+    }
+
+    /** RSSI 转百分比：-30dBm≈最满，-100dBm≈最弱 */
+    private fun rssiToPercent(rssi: Int): Int {
+        val pct = ((rssi + 100) * 100.0 / 70.0).toInt()
+        return pct.coerceIn(0, 100)
+    }
+
+    // ---------------- 设备行（图标 + 名称 + 信号） ----------------
+
+    private fun deviceRow(
+        device: BluetoothDevice,
+        subtitle: String,
+        rssiPercent: Int?,
+        onClick: () -> Unit
+    ): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(8, 8, 8, 8)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            isClickable = true
+            setBackgroundResource(R.drawable.card_bg)
+        }
+        // 图标
+        val icon = ImageView(this)
+        icon.setImageResource(deviceIcon(device))
+        icon.layoutParams = LinearLayout.LayoutParams(dp(26), dp(26)).apply { rightMargin = dp(8) }
+        row.addView(icon)
+
+        // 名称 + 副标题
+        val textBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val displayName = safeName(device)
+        val nameTv = TextView(this).apply {
+            text = displayName
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        textBox.addView(nameTv)
+
+        // 有名字的设备：在名字下方补一行 MAC 地址；没名字时 nameTv 已是地址，不重复显示
+        val addr = safeAddress(device)
+        if (displayName != addr) {
+            textBox.addView(TextView(this).apply {
+                text = addr
+                textSize = 10f
+                setTextColor(Color.parseColor("#7C7C7C"))
+                setPadding(0, dp(1), 0, 0)
+            })
+        }
+
+        val subTv = TextView(this).apply {
+            text = subtitle
+            textSize = 10f
+            setTextColor(Color.parseColor("#AAAAAA"))
+        }
+        textBox.addView(subTv)
+        row.addView(textBox)
+
+        // 右侧信号百分比
+        val signal = TextView(this).apply {
+            text = when {
+                rssiPercent != null -> "$rssiPercent%"
+                subtitle.startsWith("已连接") -> "已连接"
+                else -> "—"
+            }
+            textSize = 12f
+            gravity = Gravity.END
+            setTextColor(
+                when {
+                    rssiPercent == null -> Color.parseColor("#AAAAAA")
+                    rssiPercent >= 70 -> Color.parseColor("#4CAF50")
+                    rssiPercent >= 40 -> Color.parseColor("#FFB300")
+                    else -> Color.parseColor("#E53935")
+                }
+            )
+        }
+        row.addView(signal)
+
+        row.setOnClickListener { onClick() }
+        return row
+    }
+
+    private fun deviceIcon(device: BluetoothDevice): Int {
+        val major = try { device.bluetoothClass?.majorDeviceClass } catch (e: SecurityException) { null }
+        return when (major) {
+            BluetoothClass.Device.Major.COMPUTER -> R.drawable.ic_dev_computer
+            BluetoothClass.Device.Major.PHONE -> R.drawable.ic_dev_phone
+            BluetoothClass.Device.Major.AUDIO_VIDEO -> R.drawable.ic_dev_audio
+            BluetoothClass.Device.Major.WEARABLE -> R.drawable.ic_dev_watch
+            else -> R.drawable.ic_dev_other
+        }
+    }
+
+    private fun hint(text: String): TextView {
+        return TextView(this).apply {
+            this.text = text
+            textSize = 11f
+            setTextColor(Color.parseColor("#888888"))
+            setPadding(8, 8, 8, 8)
+        }
+    }
+
+    private fun safeName(device: BluetoothDevice): String = try {
+        device.name ?: device.address
+    } catch (e: SecurityException) {
+        device.address
+    }
+
+    /** 蓝牙 MAC 地址：无权限时给占位文字 */
+    private fun safeAddress(device: BluetoothDevice): String = try {
+        device.address ?: "地址未知"
+    } catch (e: SecurityException) {
+        "地址未知"
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 400) loadPaired()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        loadPaired()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        hid.removeConnectionListener(connectionListener)
+        renderHandler.removeCallbacksAndMessages(null)
+        try { adapter?.cancelDiscovery() } catch (e: SecurityException) { }
+        receiver?.let {
+            try { unregisterReceiver(it) } catch (e: Exception) { }
+        }
+        receiver = null
+    }
+}
