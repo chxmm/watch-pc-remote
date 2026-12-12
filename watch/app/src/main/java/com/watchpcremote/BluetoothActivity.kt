@@ -85,6 +85,35 @@ class BluetoothActivity : Activity() {
     private val renderHandler = Handler(Looper.getMainLooper())
     private var renderPending = false
 
+    /**
+     * 配对流程防"假卡"：记录我们主动发起配对的设备地址 + 超时兜底。
+     * 部分手表（如 OPPO Watch X2 的 ColorOS Watch）在系统配对对话框不弹/被吞时，
+     * 会一直停在 BOND_BONDING，看起来像卡住。这里 30 秒后主动提示改用电脑配对。
+     */
+    private var pendingBondAddr: String? = null
+    private val bondTimeoutHandler = Handler(Looper.getMainLooper())
+    private val bondTimeoutRunnable = Runnable {
+        if (pendingBondAddr != null) {
+            pendingBondAddr = null
+            toast("配对超时，请尝试在电脑上添加本手表配对")
+            loadPaired()
+            renderScanned()
+        }
+    }
+
+    /** 发起配对时启动超时计时 */
+    private fun startBondTimeout(addr: String) {
+        pendingBondAddr = addr
+        bondTimeoutHandler.removeCallbacks(bondTimeoutRunnable)
+        bondTimeoutHandler.postDelayed(bondTimeoutRunnable, 30000L)
+    }
+
+    /** 配对成功/失败时清除计时 */
+    private fun clearBondTimeout() {
+        pendingBondAddr = null
+        bondTimeoutHandler.removeCallbacks(bondTimeoutRunnable)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_bluetooth)
@@ -272,9 +301,30 @@ class BluetoothActivity : Activity() {
                     BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
                         val device = getDeviceExtra(intent)
                         val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
-                        if (state == BluetoothDevice.BOND_BONDED && device != null) {
-                            toast("配对成功：" + safeName(device))
-                            loadPaired()
+                        when (state) {
+                            BluetoothDevice.BOND_BONDED -> {
+                                // 配对成功：清除超时计时，刷新列表
+                                if (device != null) {
+                                    clearBondTimeout()
+                                    toast("配对成功：" + safeName(device))
+                                    loadPaired()
+                                    renderScanned()
+                                }
+                            }
+                            BluetoothDevice.BOND_NONE -> {
+                                // 配对失败/被取消/超时拒绝：给出明确提示，不再"假卡"
+                                val prevState = intent.getIntExtra(
+                                    BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, BluetoothDevice.BOND_NONE
+                                )
+                                // 只在"曾经处于配对中→回到NONE"时算失败；忽略无关的NONE广播
+                                if (prevState == BluetoothDevice.BOND_BONDING && device != null) {
+                                    clearBondTimeout()
+                                    toast("配对失败，请尝试在电脑上添加本手表配对")
+                                    loadPaired()
+                                    renderScanned()
+                                }
+                            }
+                            // BOND_BONDING：配对进行中，交给上面的 30 秒超时兜底，不弹提示
                         }
                     }
                 }
@@ -374,9 +424,17 @@ class BluetoothActivity : Activity() {
                         } else {
                             try {
                                 val ok = item.device.createBond()
-                                toast(if (ok) "正在配对 ${item.name} …" else "发起配对失败")
+                                if (ok) {
+                                    // 启动 30 秒超时：部分系统配对对话框不弹会卡在 BONDING
+                                    startBondTimeout(item.device.address)
+                                    toast("正在配对 ${item.name} …")
+                                } else {
+                                    toast("发起配对失败，请尝试在电脑上添加本手表配对")
+                                }
+                            } catch (e: SecurityException) {
+                                toast("配对缺少权限，请尝试在电脑上添加本手表配对")
                             } catch (e: Throwable) {
-                                toast("配对失败：${e.message}")
+                                toast("配对失败，请尝试在电脑上添加本手表配对")
                             }
                         }
                     }
@@ -524,6 +582,8 @@ class BluetoothActivity : Activity() {
         super.onDestroy()
         hid.removeConnectionListener(connectionListener)
         renderHandler.removeCallbacksAndMessages(null)
+        bondTimeoutHandler.removeCallbacks(bondTimeoutRunnable)
+        pendingBondAddr = null
         try { adapter?.cancelDiscovery() } catch (e: SecurityException) { }
         receiver?.let {
             try { unregisterReceiver(it) } catch (e: Exception) { }
