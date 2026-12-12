@@ -5,14 +5,14 @@ package com.watchpcremote
  *
  * 版本号遵循 x.y.0 格式；另外按用户要求增加一个"建立版本（Build）"序号：
  * 从第一个版本开始数，每发一版 +1，从 1 写起。
- * 历史：1.0.0=1, 1.1.0=2 ... 2.14.0=25, 3.0.0=26, 3.1.0=27, 3.2.0=28, 3.3.0=29, 3.4.0=30, 3.5.0=31, 3.6.0=32, 3.7.0=33, 3.8.0=34, 3.9.0=35, 4.0.0=36, 4.1.0=37, 4.2.0=38，因此 4.3.0 = Build 39。
+ * 历史：1.0.0=1, 1.1.0=2 ... 2.14.0=25, 3.0.0=26, 3.1.0=27, 3.2.0=28, 3.3.0=29, 3.4.0=30, 3.5.0=31, 3.6.0=32, 3.7.0=33, 3.8.0=34, 3.9.0=35, 4.0.0=36, 4.1.0=37, 4.2.0=38, 4.3.0=39，因此 4.4.0 = Build 40。
  */
 object AppInfo {
-    const val VERSION_NAME = "4.3.0"
-    const val VERSION_CODE = 4030
-    const val BUILD = 39
+    const val VERSION_NAME = "4.4.0"
+    const val VERSION_CODE = 4040
+    const val BUILD = 40
 
-    /** 用于界面显示：v4.3.0（Build 39） */
+    /** 用于界面显示：v4.4.0（Build 40） */
     fun display(realVersion: String? = null): String =
         "v${realVersion ?: VERSION_NAME}（Build $BUILD）"
 }

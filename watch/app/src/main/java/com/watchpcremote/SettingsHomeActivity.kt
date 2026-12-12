@@ -51,6 +51,15 @@ class SettingsHomeActivity : Activity() {
 
             findViewById<Button>(R.id.home_btn_back)?.setOnClickListener { finish() }
 
+            // 关于卡片下方的「赞赏码」入口
+            findViewById<View>(R.id.home_btn_reward)?.setOnClickListener {
+                try {
+                    startActivity(Intent(this, RewardActivity::class.java))
+                } catch (e: Throwable) {
+                    Log.e("SettingsHomeActivity", "打开赞赏码失败", e)
+                }
+            }
+
             fillAbout()
             applyRoundPadding()
         } catch (e: Throwable) {

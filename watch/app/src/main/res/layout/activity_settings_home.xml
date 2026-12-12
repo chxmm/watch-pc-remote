@@ -255,6 +255,25 @@
                 android:textColor="#888888" />
         </LinearLayout>
 
+        <!-- 赞赏码入口：放在关于卡片（开发者）下面，比卡片窄、更薄的一条 -->
+        <TextView
+            android:id="@+id/home_btn_reward"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="4dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:gravity="center"
+            android:text="赞赏码"
+            android:textSize="12sp"
+            android:textColor="#FFD54F"
+            android:background="@drawable/btn_round"
+            android:clickable="true"
+            android:focusable="true" />
+
         <Button
             android:id="@+id/home_btn_back"
             android:layout_width="match_parent"
