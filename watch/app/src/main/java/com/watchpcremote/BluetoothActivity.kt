@@ -206,14 +206,20 @@ class BluetoothActivity : Activity() {
                 listPaired.addView(
                     deviceRow(
                         device = device,
-                        subtitle = if (connected) "已连接" else "已配对",
+                        subtitle = if (connected) "已连接 · 点断开" else "已配对 · 点连接",
                         rssiPercent = null,           // 已配对设备拿不到实时信号，显示状态
                         onClick = {
-                            try {
-                                hid.connect(device)
-                                toast("正在连接 ${safeName(device)} …")
-                            } catch (e: Throwable) {
-                                toast("连接失败：${e.message}")
+                            // v4.3.0：已连接设备再点一下即断开，与"点连接"形成 toggle
+                            if (connected) {
+                                if (hid.disconnect()) toast("正在断开 ${safeName(device)} …")
+                                else toast("断开失败，请稍后重试")
+                            } else {
+                                try {
+                                    hid.connect(device)
+                                    toast("正在连接 ${safeName(device)} …")
+                                } catch (e: Throwable) {
+                                    toast("连接失败：${e.message}")
+                                }
                             }
                         }
                     )
@@ -426,13 +432,17 @@ class BluetoothActivity : Activity() {
                 deviceRow(
                     device = item.device,
                     subtitle = when {
-                        thisConnected -> "已连接"
+                        thisConnected -> "已连接 · 点断开"
                         item.bonded -> "已配对 · 点连接"
                         else -> "未配对 · 点配对"
                     },
                     rssiPercent = if (item.rssi == NO_RSSI) null else rssiToPercent(item.rssi),
                     onClick = {
-                        if (item.bonded) {
+                        // 扫描区同样支持"再点一下断开"，与已配对区行为一致
+                        if (thisConnected) {
+                            if (hid.disconnect()) toast("正在断开 ${item.name} …")
+                            else toast("断开失败，请稍后重试")
+                        } else if (item.bonded) {
                             try {
                                 hid.connect(item.device)
                                 toast("正在连接 ${item.name} …")

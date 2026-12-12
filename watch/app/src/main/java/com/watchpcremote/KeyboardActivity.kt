@@ -25,7 +25,14 @@ class KeyboardActivity : Activity() {
     private lateinit var editText: EditText
     private lateinit var sp: SharedPreferences
 
-    private val defaultPhrases = listOf("你好", "等一下", "好的", "是的", "不对", "1234")
+    /**
+     * v4.3.0：标准 HID 键盘只发按键扫描码，无法传输中文/Unicode（网上方案均需主机端输入法、
+     * Windows Alt+X/Alt+小键盘，或电脑端常驻转译程序）。故默认短语不再预置中文：
+     * 只留第 1 个 "123"，其余 5 个全部为空，由用户点右侧「编辑」自己设置。
+     */
+    private val defaultPhrases = listOf("123", "", "", "", "", "")
+    /** 旧版预置短语：覆盖安装时把这些"用户从未改过"的默认值换成新默认，不误删真实自定义内容 */
+    private val legacyPhrases = setOf("你好", "等一下", "好的", "是的", "不对", "1234")
     private val phraseIds = listOf(
         R.id.phrase1, R.id.phrase2, R.id.phrase3,
         R.id.phrase4, R.id.phrase5, R.id.phrase6
@@ -57,7 +64,14 @@ class KeyboardActivity : Activity() {
     }
 
     private fun loadPhrases(): MutableList<String> =
-        MutableList(6) { i -> sp.getString("phrase_$i", null) ?: defaultPhrases[i] }
+        MutableList(6) { i ->
+            val saved = sp.getString("phrase_$i", null)
+            when {
+                saved == null -> defaultPhrases[i]
+                saved in legacyPhrases -> defaultPhrases[i]  // 旧默认值 → 换成新默认
+                else -> saved                                // 用户自己设置的内容一律保留
+            }
+        }
 
     private fun savePhrases() {
         val editor = sp.edit()
@@ -71,6 +85,10 @@ class KeyboardActivity : Activity() {
                 text = phrases[index]
                 setOnClickListener {
                     val phrase = phrases[index]
+                    if (phrase.isEmpty()) {
+                        Toast.makeText(this@KeyboardActivity, "此短语为空，点右侧「编辑」自己设置", Toast.LENGTH_SHORT).show()
+                        return@setOnClickListener
+                    }
                     if (hid.connected.value) {
                         // HID 键盘只能发扫描码，中文短语发不出去；不要静默失败
                         val sent = hid.typeText(phrase)
@@ -78,7 +96,7 @@ class KeyboardActivity : Activity() {
                             editText.append(phrase)
                             Toast.makeText(
                                 this@KeyboardActivity,
-                                "「$phrase」含中文，暂无法直接输入，已放入输入框",
+                                "「$phrase」含中文，HID 无法发送，已放入输入框",
                                 Toast.LENGTH_LONG
                             ).show()
                         }
@@ -154,7 +172,7 @@ class KeyboardActivity : Activity() {
         })
         if (queued == 0) {
             // 一个字符都发不出去：明确告知，且不清空输入框，避免「假发送成功」
-            Toast.makeText(this, "仅支持英文 / 数字 / 符号，中文暂无法输入", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "仅支持英文/数字/符号；HID 协议无法传输中文", Toast.LENGTH_LONG).show()
             return
         }
         val skipped = text.length - queued

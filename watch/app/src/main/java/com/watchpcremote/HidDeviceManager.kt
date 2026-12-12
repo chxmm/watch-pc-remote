@@ -212,15 +212,19 @@ class HidDeviceManager(private val context: Context) {
         }
     }
 
-    fun disconnect() {
-        val h = hidDevice ?: return
-        connectedDevice?.let {
-            try {
-                @Suppress("MissingPermission")
-                h.disconnect(it)
-            } catch (e: SecurityException) {
-                Log.e(TAG, "disconnect 缺少权限", e)
-            }
+    /** 断开当前已连接主机；返回是否成功发起断开（v4.3.0 供蓝牙页 toggle 提示用） */
+    fun disconnect(): Boolean {
+        val h = hidDevice ?: return false
+        val d = connectedDevice ?: return false
+        return try {
+            @Suppress("MissingPermission")
+            h.disconnect(d)
+        } catch (e: SecurityException) {
+            Log.e(TAG, "disconnect 缺少权限", e)
+            false
+        } catch (e: Throwable) {
+            Log.e(TAG, "disconnect 异常", e)
+            false
         }
     }
 
