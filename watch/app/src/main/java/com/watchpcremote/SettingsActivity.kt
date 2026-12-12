@@ -36,6 +36,7 @@ class SettingsActivity : Activity() {
             "gesture" to listOf(
                 R.id.row_sensitivity, R.id.row_deadzone, R.id.row_axis,
                 R.id.row_wear, R.id.row_invert_gesture_x, R.id.row_invert_gesture_y,
+                R.id.row_recenter_screen,
                 R.id.row_keep_awake, R.id.row_keep_awake_interval,
                 R.id.row_watch_keep_awake, R.id.row_screen_off_timeout
             ),
@@ -155,6 +156,7 @@ class SettingsActivity : Activity() {
         Row(R.id.row_wear, "佩戴方式") { s.wearLabels[s.wearIndex] },
         Row(R.id.row_invert_gesture_x, "手势左右翻转") { if (s.invertGestureX) "开" else "关" },
         Row(R.id.row_invert_gesture_y, "手势上下翻转") { if (s.invertGestureY) "开" else "关" },
+        Row(R.id.row_recenter_screen, "回中屏幕尺寸") { s.recenterScreenLabels[s.recenterScreenIndex] },
         Row(R.id.row_scroll_interval, "表冠滑动间隔") { s.scrollIntervalLabels[s.scrollIntervalIndex] },
         Row(R.id.row_scroll_step, "每次翻页格数") { s.scrollStepLabels[s.scrollStepIndex] },
         Row(R.id.row_video_scroll, "刷视频翻页") { s.videoScrollLabels[s.videoScrollIndex] },
@@ -202,6 +204,7 @@ class SettingsActivity : Activity() {
             R.id.row_wear to { s.wearIndex = (s.wearIndex + 1) % s.wearLabels.size },
             R.id.row_invert_gesture_x to { s.invertGestureX = !s.invertGestureX },
             R.id.row_invert_gesture_y to { s.invertGestureY = !s.invertGestureY },
+            R.id.row_recenter_screen to { s.recenterScreenIndex = (s.recenterScreenIndex + 1) % s.recenterScreenLabels.size },
             R.id.row_scroll_interval to { s.scrollIntervalIndex = (s.scrollIntervalIndex + 1) % s.scrollIntervalLevels.size },
             R.id.row_scroll_step to { s.scrollStepIndex = (s.scrollStepIndex + 1) % s.scrollStepLevels.size },
             R.id.row_video_scroll to { s.videoScrollIndex = (s.videoScrollIndex + 1) % s.videoScrollLabels.size },
@@ -230,6 +233,7 @@ class SettingsActivity : Activity() {
                 // axis 默认必须是 2（左右+上下）：Settings 的迁移专门把老值 0 升到 2，
                 // 因为 0=仅左右会导致手势上下动不了，恢复默认不能把这个老 bug 带回来
                 s.sensitivityIndex = 2; s.deadzoneIndex = 1; s.axisIndex = 2
+                s.recenterScreenIndex = 1
                 s.wearIndex = 0; s.invertGestureX = false; s.invertGestureY = false
                 s.scrollIntervalIndex = 2; s.scrollStepIndex = 0; s.videoScrollIndex = 2
                 s.vibrationIndex = 2; s.vibrationEveryIndex = 0

@@ -63,6 +63,8 @@ class MainActivity : Activity() {
     private lateinit var btnBluetooth: Button
     private lateinit var btnLeft: Button
     private lateinit var btnRight: Button
+    private lateinit var btnMiddle: Button
+    private lateinit var btnRecenter: Button
 
     // 模式：0=不操控 1=鼠标 2=刷视频
     private var mode = MODE_IDLE
@@ -194,6 +196,8 @@ class MainActivity : Activity() {
         btnBluetooth = findViewById(R.id.btn_bluetooth)
         btnLeft = findViewById(R.id.btn_left)
         btnRight = findViewById(R.id.btn_right)
+        btnMiddle = findViewById(R.id.btn_middle)
+        btnRecenter = findViewById(R.id.btn_recenter)
     }
 
     /**
@@ -237,6 +241,8 @@ class MainActivity : Activity() {
         btnNext = addFallbackButton(root, R.id.btn_next, "下一个", "#333338")
         btnLeft = addFallbackButton(root, R.id.btn_left, "左键", "#333338")
         btnRight = addFallbackButton(root, R.id.btn_right, "右键", "#333338")
+        btnMiddle = addFallbackButton(root, R.id.btn_middle, "中间键", "#333338")
+        btnRecenter = addFallbackButton(root, R.id.btn_recenter, "回中", "#333338")
         btnKeyboard = addFallbackButton(root, R.id.btn_keyboard, "键盘输入", "#333338")
         btnHide = addFallbackButton(root, R.id.btn_hide, "锁屏", "#A31824")
         btnBluetooth = addFallbackButton(root, R.id.btn_bluetooth, "蓝牙设备管理", "#333338")
@@ -291,6 +297,30 @@ class MainActivity : Activity() {
             hid.sendMouse(false, true, false, 0, 0, 0)
             android.os.Handler(mainLooper).postDelayed({ hid.sendMouse(false, false, false, 0, 0, 0) }, 60)
             crownVibration() // 左右键点击也给反馈，并受「震动间隔」控制
+        }
+
+        // 4.5.0「中间键」：鼠标中键（滚轮按下），buttons 位 2
+        btnMiddle.setOnClickListener {
+            if (!requireConnected()) return@setOnClickListener
+            hid.sendMouse(false, false, true, 0, 0, 0)
+            android.os.Handler(mainLooper).postDelayed({ hid.sendMouse(false, false, false, 0, 0, 0) }, 60)
+            crownVibration()
+        }
+
+        // 4.5.0「回中」：把光标送回屏幕正中间；期间暂停手势，避免摆腕打断轨迹
+        btnRecenter.setOnClickListener {
+            if (!requireConnected()) return@setOnClickListener
+            val (w, h) = settings.recenterScreen
+            if (!hid.recenter(w, h)) {
+                Toast.makeText(this, "回中失败，请检查连接", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            gesture.enabled = false
+            android.os.Handler(mainLooper).postDelayed({
+                if (mode == MODE_MOUSE && hid.connected.value) gesture.enabled = true
+            }, 700L)
+            crownVibration()
+            Toast.makeText(this, "正在回到屏幕正中间…", Toast.LENGTH_SHORT).show()
         }
 
         btnKeyboard.setOnClickListener {
@@ -448,6 +478,10 @@ class MainActivity : Activity() {
                 gesture.enabled = false
             }
         }
+        // 4.5.0：中间键 / 回中只属于鼠标模式
+        val mouseButtons = mode == MODE_MOUSE
+        btnMiddle.visibility = if (mouseButtons) View.VISIBLE else View.GONE
+        btnRecenter.visibility = if (mouseButtons) View.VISIBLE else View.GONE
         applyBigButtonLayout()
         // 模式变了，同步手势使能与防熄屏心跳
         updateControls()
@@ -462,7 +496,8 @@ class MainActivity : Activity() {
     private fun applyBigButtonLayout() {
         val big = settings.bigButtons
         val screenH = resources.displayMetrics.heightPixels
-        val normalH = dp(60)
+        val normalH = dp(60)   // 翻页按钮（上一个/下一个）
+        val clickH = dp(30)    // 4.5.0 左键/右键缩短一半
         // 主按键尽量大：两个加起来接近占满一屏（ScrollView 可下滑看到下面的按钮）
         val bigH = (screenH * 0.46).toInt().coerceAtLeast(dp(220))
 
@@ -475,15 +510,22 @@ class MainActivity : Activity() {
         btnSettings.visibility = View.VISIBLE
 
         // 只放大一对主按键（各模式当前生效的那对可见，另一对由 updateModeUI 设为 GONE）
-        listOf(btnPrev, btnNext, btnLeft, btnRight).forEach { b ->
+        // 左键/右键关闭大按键模式时恢复到 30dp，不能被翻页按钮的 60dp 带回去
+        listOf(btnPrev, btnNext).forEach { b ->
             val lp = b.layoutParams
             lp.height = if (big) bigH else normalH
             b.setLayoutParams(lp)
             b.textSize = if (big) 34f else 17f
         }
+        listOf(btnLeft, btnRight).forEach { b ->
+            val lp = b.layoutParams
+            lp.height = if (big) bigH else clickH
+            b.setLayoutParams(lp)
+            b.textSize = if (big) 34f else 15f
+        }
 
         // 辅助按钮：始终保持原样，既不隐藏也不缩小
-        listOf(btnMode, btnKeyboard, btnHide, btnBluetooth, btnSettings).forEach { b ->
+        listOf(btnMode, btnMiddle, btnRecenter, btnKeyboard, btnHide, btnBluetooth, btnSettings).forEach { b ->
             val lp = b.layoutParams
             lp.height = LinearLayout.LayoutParams.WRAP_CONTENT
             b.setLayoutParams(lp)

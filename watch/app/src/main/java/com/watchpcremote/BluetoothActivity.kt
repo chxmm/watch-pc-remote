@@ -2,6 +2,7 @@ package com.watchpcremote
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
@@ -81,6 +82,21 @@ class BluetoothActivity : Activity() {
     /** 扫描结果：地址 → 记录。用 Map 保证同一设备只出现一次，信号更新后重排 */
     private val scanned = LinkedHashMap<String, Scanned>()
 
+    // 4.5.0 长按「隐藏（不显示）」：只在本 App 的列表里隐藏，不动系统配对
+    private val hiddenPrefs by lazy {
+        getSharedPreferences("watchpc_hidden_devices", Context.MODE_PRIVATE)
+    }
+    private fun hiddenAddresses(): MutableSet<String> =
+        (hiddenPrefs.getStringSet("addresses", emptySet()) ?: emptySet()).toMutableSet()
+    private fun isHidden(addr: String?): Boolean = addr != null && hiddenAddresses().contains(addr)
+    private fun hideDevice(addr: String?) {
+        if (addr == null) return
+        val s = hiddenAddresses()
+        s.add(addr)
+        hiddenPrefs.edit().putStringSet("addresses", s).apply()
+    }
+    private fun clearHidden() = hiddenPrefs.edit().remove("addresses").apply()
+
     // 扫描时设备是连续报上来的，合并 250ms 再重排一次，避免一秒重建几十次导致闪烁
     private val renderHandler = Handler(Looper.getMainLooper())
     private var renderPending = false
@@ -132,6 +148,11 @@ class BluetoothActivity : Activity() {
         btnScan.setOnClickListener { toggleScan() }
         findViewById<TextView>(R.id.btn_bt_refresh)?.setOnClickListener { loadPaired() }
         findViewById<TextView>(R.id.btn_bt_back)?.setOnClickListener { finish() }
+        findViewById<TextView>(R.id.btn_show_hidden)?.setOnClickListener {
+            clearHidden()
+            toast("已恢复显示所有设备")
+            refreshAll()
+        }
 
         ensurePermissionThenLoad()
     }
@@ -199,6 +220,8 @@ class BluetoothActivity : Activity() {
         } else {
             // 已配对设备没有实时信号，按名称排序让列表稳定，不会每次刷新乱跳
             bonded.sortedBy { safeName(it).lowercase() }.forEach { device ->
+                // 4.5.0：被长按「隐藏」的设备不显示（配对关系仍在）
+                if (isHidden(safeAddress(device))) return@forEach
                 // 用 MAC 地址判断是否为当前连接设备，比设备名更可靠（重名/无权限时名字可能为空）
                 val connected = hid.connected.value && try {
                     hid.connectedAddress() == device.address
@@ -221,11 +244,93 @@ class BluetoothActivity : Activity() {
                                     toast("连接失败：${e.message}")
                                 }
                             }
-                        }
+                        },
+                        onLongClick = { showDeviceActions(device) }
                     )
                 )
             }
         }
+        updateShowHiddenButton()
+    }
+
+    // ---------------- 4.5.0 长按：隐藏 / 删除设备 ----------------
+
+    /** 长按设备：上面一项「隐藏（不显示）」，下面一项「删除设备」 */
+    private fun showDeviceActions(device: BluetoothDevice) {
+        val name = safeName(device)
+        try {
+            AlertDialog.Builder(this)
+                .setTitle(name)
+                .setItems(arrayOf("隐藏（不显示）", "删除设备")) { _, which ->
+                    when (which) {
+                        0 -> {
+                            hideDevice(safeAddress(device))
+                            toast("已隐藏 $name，可在下方「显示已隐藏设备」恢复")
+                            refreshAll()
+                        }
+                        1 -> confirmRemove(device)
+                    }
+                }
+                .setNegativeButton("取消", null)
+                .show()
+        } catch (e: Throwable) {
+            Log.w("BluetoothActivity", "长按菜单弹出失败", e)
+            toast("操作失败")
+        }
+    }
+
+    /** 点「删除设备」后的二次确认：你确认要删除吗 + 底部「删除」 */
+    private fun confirmRemove(device: BluetoothDevice) {
+        val name = safeName(device)
+        try {
+            AlertDialog.Builder(this)
+                .setTitle("你确认要删除吗")
+                .setMessage("「$name」将被取消配对，之后需要重新配对才能使用。")
+                .setPositiveButton("删除") { _, _ -> doRemoveBond(device) }
+                .setNegativeButton("取消", null)
+                .show()
+        } catch (e: Throwable) {
+            Log.w("BluetoothActivity", "删除确认弹出失败", e)
+            toast("操作失败")
+        }
+    }
+
+    private fun doRemoveBond(device: BluetoothDevice) {
+        val name = safeName(device)
+        try {
+            // 是当前连接设备就先断开，避免解除配对后 HID 还挂着
+            if (hid.connected.value && try {
+                    hid.connectedAddress() == safeAddress(device)
+                } catch (e: SecurityException) { false }
+            ) hid.disconnect()
+            // removeBond 是系统隐藏 API，用反射调用；被系统限制时给出手动取消配对的提示
+            @Suppress("MissingPermission")
+            val ok = device.javaClass.getMethod("removeBond").invoke(device) as? Boolean ?: false
+            toast(if (ok) "已删除 $name，需要重新配对" else "删除失败，请在系统蓝牙设置里取消配对")
+            clearBondTimeout()
+            refreshAll()
+        } catch (e: Throwable) {
+            Log.w("BluetoothActivity", "removeBond 失败", e)
+            toast("删除失败，请在系统蓝牙设置里取消配对")
+        }
+    }
+
+    private fun refreshAll() {
+        try {
+            loadPaired()
+            renderScanned()
+            updateShowHiddenButton()
+        } catch (e: Throwable) {
+            Log.w("BluetoothActivity", "刷新列表失败", e)
+        }
+    }
+
+    /** 有隐藏设备时才显示「显示已隐藏设备」，点一下全部恢复显示 */
+    private fun updateShowHiddenButton() {
+        val b = findViewById<TextView>(R.id.btn_show_hidden) ?: return
+        val n = hiddenAddresses().size
+        b.visibility = if (n > 0) android.view.View.VISIBLE else android.view.View.GONE
+        b.text = "显示已隐藏设备（$n）"
     }
 
     // ---------------- 应用内扫描（上半区） ----------------
@@ -425,6 +530,8 @@ class BluetoothActivity : Activity() {
         )
 
         sorted.forEach { item ->
+            // 4.5.0：被长按「隐藏」的设备在扫描区也不显示
+            if (isHidden(item.device.address)) return@forEach
             val thisConnected = hid.connected.value && try {
                 hid.connectedAddress() == item.device.address
             } catch (e: SecurityException) { false }
@@ -465,7 +572,8 @@ class BluetoothActivity : Activity() {
                                 toast("配对失败，请尝试在电脑上添加本手表配对")
                             }
                         }
-                    }
+                    },
+                    onLongClick = { showDeviceActions(item.device) }
                 )
             )
         }
@@ -483,7 +591,8 @@ class BluetoothActivity : Activity() {
         device: BluetoothDevice,
         subtitle: String,
         rssiPercent: Int?,
-        onClick: () -> Unit
+        onClick: () -> Unit,
+        onLongClick: (() -> Unit)? = null
     ): LinearLayout {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -556,6 +665,11 @@ class BluetoothActivity : Activity() {
         row.addView(signal)
 
         row.setOnClickListener { onClick() }
+        // 4.5.0：长按弹出「隐藏（不显示）/ 删除设备」菜单
+        if (onLongClick != null) {
+            row.isLongClickable = true
+            row.setOnLongClickListener { onLongClick.invoke(); true }
+        }
         return row
     }
 

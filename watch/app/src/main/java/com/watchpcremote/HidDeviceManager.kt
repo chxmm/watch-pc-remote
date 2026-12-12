@@ -21,6 +21,8 @@ class HidDeviceManager(private val context: Context) {
 
     companion object {
         private const val TAG = "HidDeviceManager"
+        /** 连续发报告时的间隔，避免一次堆积堵住蓝牙 HID 通道 */
+        private const val REPORT_GAP_MS = 12L
 
         @Volatile
         private var singleton: HidDeviceManager? = null
@@ -272,6 +274,43 @@ class HidDeviceManager(private val context: Context) {
 
     /** 滚轮：正值向下、负值向上 */
     fun scroll(steps: Int) = sendMouse(false, false, false, 0, 0, steps)
+
+    /**
+     * 4.5.0「回中」：把光标送回屏幕正中间。
+     *
+     * HID 鼠标报告只有相对位移，没有绝对坐标，无法直接写一个坐标值。故用两段式：
+     * ① 连续发足够多的左上大位移，把光标顶到屏幕左上角 (0,0)（超出屏幕的部分被主机边界钳制）；
+     * ② 再按目标屏幕分辨率的一半发位移，把光标推到中心。
+     * 每段之间留 REPORT_GAP_MS，逐条发而不一次堆积；每段限 60px 以减小主机"指针加速"带来的误差。
+     * 屏幕尺寸由「手势鼠标 → 回中屏幕尺寸」设置项给出，默认 1920×1080。
+     * @return 是否成功排入发送队列（未连接时 false）
+     */
+    fun recenter(screenW: Int = 1920, screenH: Int = 1080): Boolean {
+        if (hidDevice == null || connectedDevice == null) return false
+        val steps = ArrayList<Pair<Int, Int>>()
+        // ① 120 × 32 = 3840，足够把 4K 宽屏的光标顶到左上角
+        repeat(32) { steps.add(-120 to -120) }
+        // ② 从左上角走到中心
+        var rx = (screenW / 2).coerceIn(0, 4000)
+        var ry = (screenH / 2).coerceIn(0, 4000)
+        while (rx > 0 || ry > 0) {
+            val sx = rx.coerceAtMost(60)
+            val sy = ry.coerceAtMost(60)
+            steps.add(sx to sy)
+            rx -= sx
+            ry -= sy
+        }
+        steps.forEachIndexed { i, (x, y) ->
+            mainHandler.postDelayed({
+                try {
+                    sendMouse(false, false, false, x, y, 0)
+                } catch (e: Throwable) {
+                    Log.w(TAG, "回中报告发送失败", e)
+                }
+            }, i * REPORT_GAP_MS)
+        }
+        return true
+    }
 
     // ---------------- 遥控防熄屏心跳 ----------------
 

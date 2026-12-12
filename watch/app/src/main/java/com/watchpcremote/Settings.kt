@@ -70,6 +70,10 @@ class Settings(context: Context) {
     // 鼠标手势轴向
     val axisLabels = listOf("仅左右", "仅上下", "左右+上下")
 
+    // 4.5.0「回中」目标屏幕尺寸：HID 相对鼠标无绝对坐标，按所选分辨率估算屏幕中心
+    val recenterScreenLabels = listOf("1280×720", "1920×1080", "2560×1440", "3840×2160")
+    val recenterScreenSizes = listOf(1280 to 720, 1920 to 1080, 2560 to 1440, 3840 to 2160)
+
     // 佩戴方式：陀螺仪坐标系固定在表上，戴手腕相对"拿在手上"朝向变了，需做镜像补偿
     // 0=拿在手上(默认,保持旧行为) 1=左手腕 2=右手腕
     val wearLabels = listOf("拿在手上", "左手腕", "右手腕")
@@ -111,6 +115,12 @@ class Settings(context: Context) {
     var axisIndex: Int
         get() = sp.getInt("axis", 2).coerceIn(0, axisLabels.lastIndex)
         set(v) = sp.edit().putInt("axis", v.coerceIn(0, axisLabels.lastIndex)).apply()
+
+    /** 回中屏幕尺寸索引：默认 1 = 1920×1080 */
+    var recenterScreenIndex: Int
+        get() = sp.getInt("recenter_screen", 1).coerceIn(0, recenterScreenLabels.lastIndex)
+        set(v) = sp.edit().putInt("recenter_screen", v.coerceIn(0, recenterScreenLabels.lastIndex)).apply()
+    val recenterScreen: Pair<Int, Int> get() = recenterScreenSizes[recenterScreenIndex]
 
     /** 佩戴方式索引：默认 0=拿在手上，保持旧版行为不变；读取一律钳制 */
     var wearIndex: Int

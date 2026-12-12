@@ -9,7 +9,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import kotlin.math.PI
-import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.abs
 import kotlin.math.exp
@@ -28,6 +27,13 @@ import kotlin.math.max
  *  ③ 不再在每个传感器事件里 toInt() 截断输出，而是把浮点位移累加到 pending 池，
  *     用一个独立 10ms 定时器做【指数平滑吐出】(每帧吐一半 + 不足1px保底1px)，
  *     光标以约 100Hz 均匀跟进，残差全程保留，做到丝滑跟手。
+ *
+ * 4.5.0 再修「上下到某个限度就滑不动」与偶发顿挫：
+ *  ④ pitch 原为 asin(参数.coerceIn(-1,1))，姿态超过 ±90° 后参数被钳死、pitch 恒为 ±π/2，
+ *     上下彻底卡住；改用 atan2 的完整角（±90° 内数值一致，永不饱和），配合 clampAngle 防绕回跳变；
+ *  ⑤ 慢漂移基线在"手在动"时按角速度连续冻结，否则会把持续倾斜整个吃掉，光标只能走有限距离；
+ *  ⑥ 输出周期 10ms→12ms（减轻蓝牙 HID 通道拥塞）、平滑系数 0.5→0.65，
+ *     且限幅时不再覆盖累积池、不再丢弃超出部分的移动量。
  *
  * 无 Rotation Vector 的老表自动回退到陀螺仪积分，并同样走平滑输出池。
  */
@@ -61,6 +67,9 @@ class GestureEngine(
     private var lastEffPitch = 0.0
     private var lastRotTs = 0L
     private var firstFrame = true
+    // 原始姿态角（未减基线），用于算真实角速度、判断"是否在主动移动"
+    private var lastRawYaw = 0.0
+    private var lastRawPitch = 0.0
 
     // ---- 统一平滑输出池 ----
     private var accumX = 0.0
@@ -102,10 +111,14 @@ class GestureEngine(
         const val BASE_TAU_S = 0.5
         // 姿态角死区(rad)：静止时的微小抖动归零（约 0.023°）
         const val ANGLE_DEADZONE = 0.0004
-        // 平滑输出周期(ms)：约 100Hz，光标每 10ms 动一次
-        const val OUT_INTERVAL_MS = 10L
-        // 指数平滑：每次吐出 pending 的比例，剩余留下一帧
-        const val OUT_SMOOTH = 0.5
+        // 平滑输出周期(ms)：4.5.0 由 10ms 调到 12ms（约 83Hz）。
+        // 10ms 几乎顶满蓝牙 HID interrupt 通道，报告堆积会造成"一顿一顿"。
+        const val OUT_INTERVAL_MS = 12L
+        // 指数平滑：每次吐出 pending 的比例，剩余留下一帧（调高减少滞后）
+        const val OUT_SMOOTH = 0.65
+        // 4.5.0：基线冻结参考角速度(rad/s)。手不动→基线正常吸收漂移；
+        // 手在动→基线跟得极慢，姿态角变化能完整变成位移，不会"到某个角度就滑不动"。
+        const val BASE_FREEZE_RATE = 0.25
     }
 
     override fun onSensorChanged(event: SensorEvent) {
@@ -134,8 +147,10 @@ class GestureEngine(
 
         // 提取两个正交旋转角（WearMouse 官方公式）
         val yaw = atan2(2 * (q0 * q3 - q1 * q2), 1 - 2 * (q1 * q1 + q3 * q3))
-        val pitchArg = (2 * (q0 * q1 + q2 * q3)).coerceIn(-1.0, 1.0)
-        val pitch = asin(pitchArg)
+        // 4.5.0 修「上下到某个限度就滑不动」：原来用 asin(参数.coerceIn(-1,1))，
+        // 姿态超过 ±90° 时参数被钳到 ±1，pitch 恒为 ±π/2 再也不变，上下彻底卡死。
+        // 改成 atan2 的完整角：±90° 内与 asin 数值一致，但永不饱和、也不前后折返。
+        val pitch = atan2(2 * (q0 * q1 + q2 * q3), 1 - 2 * (q1 * q1 + q2 * q2))
         if (yaw.isNaN() || pitch.isNaN()) return
 
         // 时间步长（秒），用于让基线跟踪速度与帧率无关
@@ -148,21 +163,35 @@ class GestureEngine(
             basePitch = pitch
             lastEffYaw = 0.0
             lastEffPitch = 0.0
+            lastRawYaw = yaw
+            lastRawPitch = pitch
             firstFrame = false
             return
         }
 
+        // 真实角速度（用未减基线的原始姿态角算），判断此刻是不是"手在主动移动"
+        val rawDYaw = clampAngle(lastRawYaw - yaw)
+        val rawDPitch = lastRawPitch - pitch
+        lastRawYaw = yaw
+        lastRawPitch = pitch
+        val rate = max(abs(rawDYaw), abs(rawDPitch)) / dt
+        val k = rate / BASE_FREEZE_RATE
+        // 连续过渡、无开关效应：静止时 freeze≈1（正常吸收漂移），
+        // 移动时 freeze→0（基线几乎冻结，姿态变化完整映射成光标位移）
+        val freeze = 1.0 / (1.0 + k * k)
+
         // 低通慢漂移基线：base 缓慢跟随当前姿态，吸收手抖/重力引起的缓慢变化
-        val baseAlpha = 1.0 - exp(-dt / BASE_TAU_S)
+        val baseAlpha = (1.0 - exp(-dt / BASE_TAU_S)) * freeze
         baseYaw += clampAngle(yaw - baseYaw) * baseAlpha
-        basePitch += (pitch - basePitch) * baseAlpha
+        basePitch += clampAngle(pitch - basePitch) * baseAlpha
         // 高通输出 = 当前姿态 - 慢漂移基线
         val effYaw = clampAngle(yaw - baseYaw)
-        val effPitch = pitch - basePitch
+        val effPitch = clampAngle(pitch - basePitch)
 
-        // 有效角的变化量；符号与旧版(last - new)一致，方向不翻转
+        // 有效角的变化量；符号与旧版(last - new)一致，方向不翻转。
+        // pitch 改用全角度后必须 clampAngle，防止 ±π 绕回时突然跳一大步。
         var dYaw = clampAngle(lastEffYaw - effYaw)
-        var dPitch = lastEffPitch - effPitch
+        var dPitch = clampAngle(lastEffPitch - effPitch)
         lastEffYaw = effYaw
         lastEffPitch = effPitch
 
@@ -191,12 +220,12 @@ class GestureEngine(
         var px = accumX
         var py = accumY
         val mag = max(abs(px), abs(py))
+        // 只限制「本帧吐出的量」，不再把 accum 覆盖成限幅后的值。
+        // 旧逻辑会丢掉超出 MAX_STEP 的那部分移动量，大幅摆腕时表现为"突然少一截"的顿挫。
         if (mag > MAX_STEP) {
             val s = MAX_STEP / mag
             px *= s
             py *= s
-            accumX = px
-            accumY = py
         }
         var dx = (px * OUT_SMOOTH).toInt()
         var dy = (py * OUT_SMOOTH).toInt()
@@ -265,6 +294,8 @@ class GestureEngine(
         lastEffYaw = 0.0
         lastEffPitch = 0.0
         lastRotTs = 0L
+        lastRawYaw = 0.0
+        lastRawPitch = 0.0
         accumX = 0.0
         accumY = 0.0
         lastGyroTs = 0L

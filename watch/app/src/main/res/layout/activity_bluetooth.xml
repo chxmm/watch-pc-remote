@@ -76,10 +76,18 @@
             android:text="返回"
             android:textSize="12sp"/>
 
+        <Button
+            android:id="@+id/btn_show_hidden"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="显示已隐藏设备"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="如果配对失败，请尝试用电脑配对：在电脑蓝牙设置里搜索并添加本手表。"
+            android:text="长按设备行可「隐藏（不显示）」或「删除设备」；隐藏的设备可用上方按钮恢复显示。如果配对失败，请尝试用电脑配对：在电脑蓝牙设置里搜索并添加本手表。"
             android:textSize="10sp"
             android:textColor="#888888"
             android:paddingTop="10dp" />

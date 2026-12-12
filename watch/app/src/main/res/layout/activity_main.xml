@@ -72,13 +72,14 @@
             android:gravity="center"
             android:layout_marginTop="6dp">
 
+            <!-- 4.5.0：左键/右键高度缩短一半（60dp → 30dp），给下面两行新按钮腾位置 -->
             <Button
                 android:id="@+id/btn_left"
                 android:layout_width="0dp"
                 android:layout_weight="1"
-                android:layout_height="60dp"
+                android:layout_height="30dp"
                 android:text="@string/left_click"
-                android:textSize="17sp"
+                android:textSize="15sp"
                 android:textColor="#FFFFFF"
                 android:background="@drawable/btn_round" />
 
@@ -86,13 +87,38 @@
                 android:id="@+id/btn_right"
                 android:layout_width="0dp"
                 android:layout_weight="1"
-                android:layout_height="60dp"
+                android:layout_height="30dp"
                 android:text="@string/right_click"
-                android:textSize="17sp"
+                android:textSize="15sp"
                 android:textColor="#FFFFFF"
                 android:background="@drawable/btn_round"
                 android:layout_marginStart="6dp" />
         </LinearLayout>
+
+        <!-- 4.5.0：左键右键下面两行整宽按钮：中间键（滚轮按下）、回中（光标回屏幕正中间） -->
+        <Button
+            android:id="@+id/btn_middle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="中间键"
+            android:textSize="13sp"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/btn_round"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:layout_marginTop="6dp" />
+
+        <Button
+            android:id="@+id/btn_recenter"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="回中"
+            android:textSize="13sp"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/btn_round"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:layout_marginTop="6dp" />
 
         <Button
             android:id="@+id/btn_mode"
