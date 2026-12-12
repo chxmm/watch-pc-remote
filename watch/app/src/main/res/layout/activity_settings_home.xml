@@ -176,8 +176,10 @@
             android:background="@drawable/card_bg"
             android:padding="10dp">
 
-            <!-- 顶部区：左侧「开发者 + 反馈邮箱」两行小字，右侧头像。
-                 反馈邮箱标签上移到头像旁边的空白处，两行小字共用头像行高，消除中间留白。 -->
+            <!-- 顶部区：头像左侧放「开发者 + 反馈邮箱标签」两行小字，头像与这两行垂直居中；
+                 邮箱地址最长，单独占整宽一行，保证不被截断。
+                 注意：不使用 autoSizeTextType —— 它与 layout_weight 搭配时会在窄屏
+                 首次测量就把字号压到下限（8sp），导致文字明显变小。改用固定字号 + 单行省略兜底。 -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -196,11 +198,8 @@
                         android:layout_height="wrap_content"
                         android:singleLine="true"
                         android:maxLines="1"
-                        android:autoSizeTextType="uniform"
-                        android:autoSizeMinTextSize="8sp"
-                        android:autoSizeMaxTextSize="10sp"
-                        android:autoSizeStepGranularity="1sp"
-                        android:textSize="10sp"
+                        android:ellipsize="end"
+                        android:textSize="11sp"
                         android:textColor="#AAAAAA" />
 
                     <TextView
@@ -210,25 +209,23 @@
                         android:layout_marginTop="3dp"
                         android:singleLine="true"
                         android:maxLines="1"
-                        android:autoSizeTextType="uniform"
-                        android:autoSizeMinTextSize="8sp"
-                        android:autoSizeMaxTextSize="9sp"
-                        android:autoSizeStepGranularity="1sp"
-                        android:textSize="9sp"
+                        android:ellipsize="end"
+                        android:textSize="10sp"
                         android:textColor="#64B5F6" />
                 </LinearLayout>
 
                 <ImageView
                     android:id="@+id/home_about_avatar"
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
-                    android:layout_marginStart="4dp"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:layout_gravity="center_vertical"
+                    android:layout_marginStart="6dp"
                     android:contentDescription="开发者头像"
                     android:src="@drawable/qq_avatar"
                     android:scaleType="centerCrop" />
             </LinearLayout>
 
-            <!-- 邮箱地址：独占一行，长按复制 -->
+            <!-- 邮箱地址：独占整宽一行，长按复制 -->
             <TextView
                 android:id="@+id/home_about_email"
                 android:layout_width="match_parent"
@@ -236,11 +233,8 @@
                 android:layout_marginTop="3dp"
                 android:singleLine="true"
                 android:maxLines="1"
-                android:autoSizeTextType="uniform"
-                android:autoSizeMinTextSize="8sp"
-                android:autoSizeMaxTextSize="10sp"
-                android:autoSizeStepGranularity="1sp"
-                android:textSize="10sp"
+                android:ellipsize="end"
+                android:textSize="11sp"
                 android:textColor="#64B5F6" />
 
             <TextView

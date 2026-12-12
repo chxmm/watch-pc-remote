@@ -78,7 +78,7 @@ class SettingsHomeActivity : Activity() {
 
     private fun fillAbout() {
         try {
-            // 关于卡片：开发者与反馈邮箱标签上下紧挨，同在头像左侧；邮箱地址独占下一行
+            // 关于卡片：左侧三行小字（开发者 / 反馈邮箱标签 / 邮箱地址）为一个整体，右侧头像垂直居中
             findViewById<TextView>(R.id.home_about_dev).text = "开发者：@小喵咪 & AI"
             // 冒号紧贴括号，中间不留空格
             findViewById<TextView>(R.id.home_about_email_label).text = "反馈邮箱:(长按复制)"
@@ -124,7 +124,7 @@ class SettingsHomeActivity : Activity() {
     private fun applyRoundPadding() {
         try {
             val content = findViewById<View>(R.id.home_content) ?: return
-            val padH = dp(14)
+            val padH = dp(11)
             val padV = if (settings.roundMode) dp(40) else dp(10)
             content.setPadding(padH, padV, padH, padV)
         } catch (e: Throwable) {
