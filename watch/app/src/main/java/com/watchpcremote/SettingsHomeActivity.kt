@@ -78,9 +78,9 @@ class SettingsHomeActivity : Activity() {
 
     private fun fillAbout() {
         try {
-            // 关于卡片顺序：开发者在上（与头像并排）→ 反馈邮箱标签（中间，一行）→ 邮箱地址（下面一行）
+            // 关于卡片：开发者与反馈邮箱标签上下紧挨，同在头像左侧；邮箱地址独占下一行
             findViewById<TextView>(R.id.home_about_dev).text = "开发者：@小喵咪 & AI"
-            // 冒号紧贴括号，中间不留空格；标签独占整宽，保证一行显示
+            // 冒号紧贴括号，中间不留空格
             findViewById<TextView>(R.id.home_about_email_label).text = "反馈邮箱:(长按复制)"
             val emailTv = findViewById<TextView>(R.id.home_about_email)
             emailTv.text = EMAIL
