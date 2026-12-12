@@ -12,6 +12,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 
 /**
@@ -50,6 +51,7 @@ class KeyboardActivity : Activity() {
         }
         findViewById<Button>(R.id.btn_back).setOnClickListener { finish() }
         findViewById<Button>(R.id.btn_edit_phrases).setOnClickListener { showPhraseEditor() }
+        findViewById<Button>(R.id.btn_test_keyboard).setOnClickListener { showKeyboardSelfTest() }
 
         refreshPhrases()
     }
@@ -138,19 +140,61 @@ class KeyboardActivity : Activity() {
             toastNoConnection()
             return
         }
-        val sent = hid.typeText(text)
-        if (sent == 0) {
+        // v4.2.0：不再按「排队数」就弹「已发送」，等 sendReport 的真实结果回调再给结论
+        val queued = hid.typeText(text, onResult = { ok, failed ->
+            if (failed > 0) {
+                Toast.makeText(
+                    this,
+                    "有 $failed 个字符发送失败：请在蓝牙设置删除本设备后重新配对",
+                    Toast.LENGTH_LONG
+                ).show()
+            } else {
+                Toast.makeText(this, "已发出 $ok 个字符", Toast.LENGTH_SHORT).show()
+            }
+        })
+        if (queued == 0) {
             // 一个字符都发不出去：明确告知，且不清空输入框，避免「假发送成功」
             Toast.makeText(this, "仅支持英文 / 数字 / 符号，中文暂无法输入", Toast.LENGTH_LONG).show()
             return
         }
-        val skipped = text.length - sent
+        val skipped = text.length - queued
         Toast.makeText(
             this,
-            if (skipped > 0) "已发送 $sent 个字符（跳过 $skipped 个不支持的字符）" else "已发送 $text",
+            if (skipped > 0) "正在发送 $queued 个字符（跳过 $skipped 个不支持的字符）"
+            else "正在发送 $queued 个字符",
             Toast.LENGTH_SHORT
         ).show()
         editText.text.clear()
+    }
+
+    /** 键盘自检（v4.2.0）：发一个固定字母，并把「主机缓存描述符」的排查引导写进 App */
+    private fun showKeyboardSelfTest() {
+        if (!hid.connected.value) {
+            toastNoConnection()
+            return
+        }
+        hid.typeText("a", onResult = { _, failed ->
+            if (failed > 0) {
+                Toast.makeText(this, "报告发送失败，请删除设备后重新配对", Toast.LENGTH_LONG).show()
+            }
+        })
+
+        val tv = TextView(this).apply {
+            text = "已尝试发送字母 a，请到目标设备的【输入框】里看结果。\n\n" +
+                    "✅ 出现 a：键盘正常，之前多半是没点开输入框、主机没给输入焦点。\n\n" +
+                    "❌ 没反应：主机缓存了旧的 HID 描述符。请在电脑/手机的蓝牙设置里【删除本设备】（不是在 App 里点断开），然后重新配对。\n\n" +
+                    "📵 如果连的是【平时和手表配对的那台手机】：它同时承担手表配套连接，会缓存旧的蓝牙服务列表并占用链路，容易鼠标键盘一起失效；换另一台手机或电脑做主机通常就正常。想继续用它，需在手机蓝牙设置里删除本设备重新配对（会断开配套 App，需重新绑定）。\n\n" +
+                    "📱 连手机时：先点开一个能输入的文本框，并确认「设置 → 辅助功能 → 物理键盘」已开启；部分机型还要在输入法里打开「硬件键盘支持」。\n\n" +
+                    "💡 鼠标能动、键盘没反应，是描述符被主机缓存的典型现象，改动只在重新配对后生效。"
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("键盘自检")
+            .setView(ScrollView(this).apply { addView(tv) })
+            .setPositiveButton("知道了", null)
+            .show()
     }
 
     private fun toastNoConnection() {

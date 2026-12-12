@@ -226,6 +226,24 @@ class HidDeviceManager(private val context: Context) {
 
     // ---------------- 报告发送 ----------------
 
+    /**
+     * 统一发送键盘报告，并检查 sendReport() 的返回值。
+     * 返回 false 表示蓝牙栈没有把报告投递出去（HID 通道未就绪、未真正连接、栈异常等）。
+     * v4.1.0 及以前忽略了这个返回值，界面只按「排队字符数」就弹「已发送」，属于假成功；
+     * v4.2.0 起如实统计，界面可区分「手表没发出去」和「主机没收到」。
+     */
+    private fun sendKeyboardReport(h: BluetoothHidDevice, d: BluetoothDevice, report: ByteArray): Boolean =
+        try {
+            @Suppress("MissingPermission")
+            h.sendReport(d, HidDescriptor.ID_KEYBOARD.toInt(), report)
+        } catch (e: SecurityException) {
+            Log.e(TAG, "键盘报告缺少权限", e)
+            false
+        } catch (e: Throwable) {
+            Log.e(TAG, "键盘报告发送异常", e)
+            false
+        }
+
     /** 鼠标移动/点击：buttons 位 0=左 1=右 2=中 */
     fun sendMouse(left: Boolean, right: Boolean, middle: Boolean, dx: Int, dy: Int, wheel: Int) {
         val h = hidDevice ?: return
@@ -273,17 +291,11 @@ class HidDeviceManager(private val context: Context) {
             // 左 Shift 按下（仅修饰键字节，无主键）→ 松开，全程不产生字符
             val press = ByteArray(8)
             press[0] = KeyMap.MOD_LSHIFT.toByte()
-            @Suppress("MissingPermission")
-            h.sendReport(d, HidDescriptor.ID_KEYBOARD.toInt(), press)
+            if (!sendKeyboardReport(h, d, press)) Log.w(TAG, "防熄屏心跳报告发送失败")
             keepAwakeHandler.postDelayed({
-                try {
-                    @Suppress("MissingPermission")
-                    h.sendReport(d, HidDescriptor.ID_KEYBOARD.toInt(), ByteArray(8))
-                } catch (e: SecurityException) {
-                    Log.w(TAG, "防熄屏松开失败", e)
-                }
+                if (!sendKeyboardReport(h, d, ByteArray(8))) Log.w(TAG, "防熄屏松开报告发送失败")
             }, 40L)
-        } catch (e: SecurityException) {
+        } catch (e: Throwable) {
             Log.w(TAG, "防熄屏心跳失败", e)
         }
     }
@@ -318,22 +330,11 @@ class HidDeviceManager(private val context: Context) {
         val report = ByteArray(8)
         report[0] = modifier.toByte()
         keys.take(6).forEachIndexed { index, key -> report[2 + index] = key.toByte() }
-        try {
-            @Suppress("MissingPermission")
-            h.sendReport(d, HidDescriptor.ID_KEYBOARD.toInt(), report)
-            // 稍微延时后释放所有按键，形成一次"点按"
-            mainHandler.postDelayed({
-                val release = ByteArray(8)
-                try {
-                    @Suppress("MissingPermission")
-                    h.sendReport(d, HidDescriptor.ID_KEYBOARD.toInt(), release)
-                } catch (e: SecurityException) {
-                    Log.e(TAG, "release 缺少权限", e)
-                }
-            }, 30L)
-        } catch (e: SecurityException) {
-            Log.e(TAG, "tapKeys 缺少权限", e)
-        }
+        if (!sendKeyboardReport(h, d, report)) Log.w(TAG, "tapKeys 报告发送失败")
+        // 稍微延时后释放所有按键，形成一次"点按"
+        mainHandler.postDelayed({
+            if (!sendKeyboardReport(h, d, ByteArray(8))) Log.w(TAG, "tapKeys 释放报告发送失败")
+        }, 30L)
     }
 
     /**
@@ -397,20 +398,10 @@ class HidDeviceManager(private val context: Context) {
             val press = ByteArray(8)
             press[0] = modifier.toByte()
             press[2] = key.toByte()
-            try {
-                @Suppress("MissingPermission")
-                h.sendReport(d, HidDescriptor.ID_KEYBOARD.toInt(), press)
-                mainHandler.postDelayed({
-                    try {
-                        @Suppress("MissingPermission")
-                        h.sendReport(d, HidDescriptor.ID_KEYBOARD.toInt(), ByteArray(8))
-                    } catch (e: SecurityException) {
-                        Log.e(TAG, "sleep tapExact 释放失败", e)
-                    }
-                }, hold)
-            } catch (e: SecurityException) {
-                Log.e(TAG, "sleep tapExact 按下失败", e)
-            }
+            if (!sendKeyboardReport(h, d, press)) Log.w(TAG, "sleep tapExact 按下报告发送失败")
+            mainHandler.postDelayed({
+                if (!sendKeyboardReport(h, d, ByteArray(8))) Log.w(TAG, "sleep tapExact 释放报告发送失败")
+            }, hold)
         }, at)
     }
 
@@ -419,34 +410,35 @@ class HidDeviceManager(private val context: Context) {
      * 每个字符按住 20ms 后释放，再发下一个。
      *
      * HID 键盘只能发按键扫描码，无法映射的字符（中文等）会被跳过。
+     * @param onResult 全部字符处理完后的真实结果回调 (成功字符数, 发送失败字符数)。
+     *                 v4.1.0 及以前只按「排队字符数」弹「已发送」，无法区分蓝牙栈投递失败。
      * @return 实际排队发送的字符数，调用方可据此给出明确提示，避免「假发送成功」。
      */
-    fun typeText(text: String, onProgress: ((Int, Int) -> Unit)? = null): Int {
+    fun typeText(
+        text: String,
+        onProgress: ((Int, Int) -> Unit)? = null,
+        onResult: ((Int, Int) -> Unit)? = null
+    ): Int {
         val h = hidDevice ?: return 0
         val d = connectedDevice ?: return 0
         val chars = text.filter { KeyMap.fromChar(it) != null }
         var delay = 0L
+        var finished = 0
+        var failed = 0
         chars.forEachIndexed { index, c ->
             val (mod, usage) = KeyMap.fromChar(c) ?: return@forEachIndexed
             mainHandler.postDelayed({
                 val press = ByteArray(8)
                 press[0] = mod.toByte()
                 press[2] = usage.toByte()
-                try {
-                    @Suppress("MissingPermission")
-                    h.sendReport(d, HidDescriptor.ID_KEYBOARD.toInt(), press)
-                    mainHandler.postDelayed({
-                        try {
-                            @Suppress("MissingPermission")
-                            h.sendReport(d, HidDescriptor.ID_KEYBOARD.toInt(), ByteArray(8))
-                        } catch (e: SecurityException) {
-                            Log.w(TAG, "typeText 释放按键缺少权限", e)
-                        }
-                    }, 20L)
-                } catch (e: SecurityException) {
-                    Log.e(TAG, "typeText 缺少权限", e)
-                }
-                onProgress?.invoke(index + 1, chars.length)
+                val okPress = sendKeyboardReport(h, d, press)
+                mainHandler.postDelayed({
+                    val okRelease = sendKeyboardReport(h, d, ByteArray(8))
+                    if (!okPress || !okRelease) failed++
+                    finished++
+                    onProgress?.invoke(index + 1, chars.length)
+                    if (finished == chars.length) onResult?.invoke(chars.length - failed, failed)
+                }, 20L)
             }, delay)
             delay += 45L
         }
