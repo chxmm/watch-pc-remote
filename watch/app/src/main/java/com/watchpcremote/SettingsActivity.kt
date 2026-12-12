@@ -29,7 +29,7 @@ class SettingsActivity : Activity() {
 
     companion object {
         const val EXTRA_CATEGORY = "settings_category"
-        private const val EMAIL = "xmm@fnnasnas.qzz.io"
+        private const val EMAIL = "xmm@chxmm.qzz.io"
         // 每个分类包含的选项行 id；null category（兼容旧入口）时显示全部
         private val CATEGORY_ROWS: Map<String, List<Int>> = mapOf(
             "display" to listOf(R.id.row_round_mode, R.id.row_big_buttons),

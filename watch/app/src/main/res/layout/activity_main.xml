@@ -95,12 +95,12 @@
                 android:layout_marginStart="6dp" />
         </LinearLayout>
 
-        <!-- 4.5.0：左键右键下面两行整宽按钮：中间键（滚轮按下）、回中（光标回屏幕正中间） -->
+        <!-- 4.5.0：左键右键下面两行整宽按钮：中键（滚轮按下）、回中（光标回屏幕正中间） -->
         <Button
             android:id="@+id/btn_middle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="中间键"
+            android:text="中键"
             android:textSize="13sp"
             android:textColor="#FFFFFF"
             android:background="@drawable/btn_round"

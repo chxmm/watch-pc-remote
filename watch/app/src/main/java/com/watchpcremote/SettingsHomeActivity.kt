@@ -28,7 +28,7 @@ class SettingsHomeActivity : Activity() {
 
     companion object {
         const val EXTRA_CATEGORY = "settings_category"
-        private const val EMAIL = "xmm@fnnasnas.qzz.io"
+        private const val EMAIL = "xmm@chxmm.qzz.io"
     }
 
     private var homeScroll: ScrollView? = null

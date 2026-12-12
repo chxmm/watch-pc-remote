@@ -241,7 +241,7 @@ class MainActivity : Activity() {
         btnNext = addFallbackButton(root, R.id.btn_next, "下一个", "#333338")
         btnLeft = addFallbackButton(root, R.id.btn_left, "左键", "#333338")
         btnRight = addFallbackButton(root, R.id.btn_right, "右键", "#333338")
-        btnMiddle = addFallbackButton(root, R.id.btn_middle, "中间键", "#333338")
+        btnMiddle = addFallbackButton(root, R.id.btn_middle, "中键", "#333338")
         btnRecenter = addFallbackButton(root, R.id.btn_recenter, "回中", "#333338")
         btnKeyboard = addFallbackButton(root, R.id.btn_keyboard, "键盘输入", "#333338")
         btnHide = addFallbackButton(root, R.id.btn_hide, "锁屏", "#A31824")
@@ -299,7 +299,7 @@ class MainActivity : Activity() {
             crownVibration() // 左右键点击也给反馈，并受「震动间隔」控制
         }
 
-        // 4.5.0「中间键」：鼠标中键（滚轮按下），buttons 位 2
+        // 4.5.0「中键」：鼠标中键（滚轮按下），buttons 位 2
         btnMiddle.setOnClickListener {
             if (!requireConnected()) return@setOnClickListener
             hid.sendMouse(false, false, true, 0, 0, 0)
@@ -478,7 +478,7 @@ class MainActivity : Activity() {
                 gesture.enabled = false
             }
         }
-        // 4.5.0：中间键 / 回中只属于鼠标模式
+        // 4.5.0：中键 / 回中只属于鼠标模式
         val mouseButtons = mode == MODE_MOUSE
         btnMiddle.visibility = if (mouseButtons) View.VISIBLE else View.GONE
         btnRecenter.visibility = if (mouseButtons) View.VISIBLE else View.GONE
