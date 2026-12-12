@@ -118,6 +118,10 @@ class MainActivity : Activity() {
         // 2) 权限、HID、手势引擎：各自独立，任何一个失败不影响其它
         safeStep("权限") { requestPermissionsIfNeeded() }
         safeStep("HID单例") { hid = HidDeviceManager.get(this) }
+        // 首页也静默注册 HID 服务（只注册 SDP，不连接任何设备）：
+        // 这样不进蓝牙管理页、直接在电脑上添加设备时也能发现本手表。
+        // init() 幂等，且注册成功不会再自动连接，符合「不要一进软件自动连接」的要求。
+        safeStep("HID注册") { hid.init() }
         safeStep("手势引擎") {
             gesture = GestureEngine(this) { dx, dy ->
                 try {

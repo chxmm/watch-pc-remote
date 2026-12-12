@@ -145,7 +145,14 @@ class HidDeviceManager(private val context: Context) {
                     HidDescriptor.ID_SLEEP -> byteArrayOf(0)
                     else -> null
                 }
-                if (report != null) hidDevice?.replyReport(device, type, id, report)
+                if (report != null) {
+                    try {
+                        @Suppress("MissingPermission")
+                        hidDevice?.replyReport(device, type, id, report)
+                    } catch (e: SecurityException) {
+                        Log.w(TAG, "replyReport 缺少权限", e)
+                    }
+                }
             }
         }
     }
@@ -410,11 +417,14 @@ class HidDeviceManager(private val context: Context) {
     /**
      * 输入一整段文本：用串行队列逐字符按下→抬起，避免连续输入时按键状态错乱。
      * 每个字符按住 20ms 后释放，再发下一个。
+     *
+     * HID 键盘只能发按键扫描码，无法映射的字符（中文等）会被跳过。
+     * @return 实际排队发送的字符数，调用方可据此给出明确提示，避免「假发送成功」。
      */
-    fun typeText(text: String, onProgress: ((Int, Int) -> Unit)? = null) {
-        val h = hidDevice ?: return
-        val d = connectedDevice ?: return
-        val chars = text.toList()
+    fun typeText(text: String, onProgress: ((Int, Int) -> Unit)? = null): Int {
+        val h = hidDevice ?: return 0
+        val d = connectedDevice ?: return 0
+        val chars = text.filter { KeyMap.fromChar(it) != null }
         var delay = 0L
         chars.forEachIndexed { index, c ->
             val (mod, usage) = KeyMap.fromChar(c) ?: return@forEachIndexed
@@ -426,16 +436,21 @@ class HidDeviceManager(private val context: Context) {
                     @Suppress("MissingPermission")
                     h.sendReport(d, HidDescriptor.ID_KEYBOARD.toInt(), press)
                     mainHandler.postDelayed({
-                        @Suppress("MissingPermission")
-                        h.sendReport(d, HidDescriptor.ID_KEYBOARD.toInt(), ByteArray(8))
+                        try {
+                            @Suppress("MissingPermission")
+                            h.sendReport(d, HidDescriptor.ID_KEYBOARD.toInt(), ByteArray(8))
+                        } catch (e: SecurityException) {
+                            Log.w(TAG, "typeText 释放按键缺少权限", e)
+                        }
                     }, 20L)
                 } catch (e: SecurityException) {
                     Log.e(TAG, "typeText 缺少权限", e)
                 }
-                onProgress?.invoke(index + 1, chars.size)
+                onProgress?.invoke(index + 1, chars.length)
             }, delay)
             delay += 45L
         }
+        return chars.length
     }
 
     fun release() {

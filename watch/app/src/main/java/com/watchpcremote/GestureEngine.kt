@@ -69,6 +69,8 @@ class GestureEngine(
     private var outRunning = false
     private val outRunnable = object : Runnable {
         override fun run() {
+            // stop() 之后不再自我续期，否则会留下每 10ms 空转的定时器（后台耗电 + 持有页面引用）
+            if (!outRunning) return
             if (enabled) {
                 flushSmooth()
             } else {

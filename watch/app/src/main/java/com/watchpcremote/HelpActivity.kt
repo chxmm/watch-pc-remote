@@ -107,7 +107,7 @@ class HelpActivity : Activity() {
             "直接锁屏 Win+L",
             "显示桌面 Win+D",
             "先桌面→再锁屏",
-            "关应用→桌面→锁屏→休眠"
+            "关应用→桌面→睡眠"
         )
         modes.forEachIndexed { index, label ->
             box.addView(
@@ -119,7 +119,7 @@ class HelpActivity : Activity() {
             )
         }
 
-        box.addView(sectionLabel("延迟时间（仅“先桌面→再锁屏”有效）"))
+        box.addView(sectionLabel("延迟时间（影响“先桌面→再锁屏”与“关应用→桌面→睡眠”）"))
         settings.lockDelayOptions.forEach { ms ->
             val label = if (ms % 1000 == 0) "${ms / 1000}秒" else "${ms / 1000.0}秒"
             box.addView(

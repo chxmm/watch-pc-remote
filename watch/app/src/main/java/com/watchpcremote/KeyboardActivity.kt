@@ -69,7 +69,20 @@ class KeyboardActivity : Activity() {
                 text = phrases[index]
                 setOnClickListener {
                     val phrase = phrases[index]
-                    if (hid.connected.value) hid.typeText(phrase) else editText.append(phrase)
+                    if (hid.connected.value) {
+                        // HID 键盘只能发扫描码，中文短语发不出去；不要静默失败
+                        val sent = hid.typeText(phrase)
+                        if (sent == 0) {
+                            editText.append(phrase)
+                            Toast.makeText(
+                                this@KeyboardActivity,
+                                "「$phrase」含中文，暂无法直接输入，已放入输入框",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    } else {
+                        editText.append(phrase)
+                    }
                 }
             }
         }
@@ -125,8 +138,18 @@ class KeyboardActivity : Activity() {
             toastNoConnection()
             return
         }
-        hid.typeText(text)
-        Toast.makeText(this, "已发送 $text", Toast.LENGTH_SHORT).show()
+        val sent = hid.typeText(text)
+        if (sent == 0) {
+            // 一个字符都发不出去：明确告知，且不清空输入框，避免「假发送成功」
+            Toast.makeText(this, "仅支持英文 / 数字 / 符号，中文暂无法输入", Toast.LENGTH_LONG).show()
+            return
+        }
+        val skipped = text.length - sent
+        Toast.makeText(
+            this,
+            if (skipped > 0) "已发送 $sent 个字符（跳过 $skipped 个不支持的字符）" else "已发送 $text",
+            Toast.LENGTH_SHORT
+        ).show()
         editText.text.clear()
     }
 

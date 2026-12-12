@@ -3,7 +3,8 @@
 
     <!-- 声明这是手表应用；手机上安装会被 Play 商店过滤 -->
     <uses-feature android:name="android.hardware.type.watch" />
-    <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
+    <!-- 本 App 只用经典蓝牙 HID，不依赖 BLE；设为非必需，避免商店过滤掉无 BLE 的设备 -->
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 
     <!-- 蓝牙权限：HID 设备注册与连接需要 CONNECT（Android 12+ 为运行时权限） -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
@@ -11,8 +12,9 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- 应用内扫描附近设备需要 SCAN（Android 12+） -->
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
-    <!-- 旧系统(Android 11-)扫描蓝牙需要定位权限 -->
+    <!-- 旧系统(Android 11-)扫描蓝牙需要定位权限；FINE 与 COARSE 需成对声明 -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="30" />
 
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -24,6 +26,11 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
+
+        <!-- 声明为 Wear OS 独立应用：无需配套手机 App，手表端商店可独立分发 -->
+        <meta-data
+            android:name="com.google.android.wearable.standalone"
+            android:value="true" />
 
         <!-- 入口：先看有没有上次崩溃记录，有就显示原因，没有再进主界面 -->
         <activity

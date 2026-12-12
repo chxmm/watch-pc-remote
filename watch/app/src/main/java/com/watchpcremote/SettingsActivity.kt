@@ -227,7 +227,9 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.btn_reset)?.setOnClickListener {
             try {
                 s.roundMode = false; s.bigButtons = false
-                s.sensitivityIndex = 2; s.deadzoneIndex = 1; s.axisIndex = 0
+                // axis 默认必须是 2（左右+上下）：Settings 的迁移专门把老值 0 升到 2，
+                // 因为 0=仅左右会导致手势上下动不了，恢复默认不能把这个老 bug 带回来
+                s.sensitivityIndex = 2; s.deadzoneIndex = 1; s.axisIndex = 2
                 s.wearIndex = 0; s.invertGestureX = false; s.invertGestureY = false
                 s.scrollIntervalIndex = 2; s.scrollStepIndex = 0; s.videoScrollIndex = 2
                 s.vibrationIndex = 2; s.vibrationEveryIndex = 0

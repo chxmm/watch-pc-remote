@@ -227,6 +227,16 @@ class BluetoothActivity : Activity() {
     private fun toggleScan() {
         val ad = adapter ?: return
         if (!ad.isEnabled) {
+            // 开启蓝牙需要 BLUETOOTH_CONNECT，先显式检查再发起（避免权限被拒时抛异常）
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                ActivityCompat.requestPermissions(
+                    this, arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 300
+                )
+                return
+            }
             try {
                 @Suppress("DEPRECATION")
                 startActivityForResult(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), 400)
@@ -303,9 +313,17 @@ class BluetoothActivity : Activity() {
                         val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
                         when (state) {
                             BluetoothDevice.BOND_BONDED -> {
-                                // 配对成功：清除超时计时，刷新列表
+                                // 配对成功：清除超时计时，同步扫描区状态后刷新列表
                                 if (device != null) {
                                     clearBondTimeout()
+                                    // 扫描结果里的 bonded 是发现时的快照，配对成功后要更新，
+                                    // 否则扫描区仍显示「未配对 · 点配对」，点了会重复发起配对
+                                    val addr = try { device.address } catch (e: SecurityException) { null }
+                                    if (addr != null) {
+                                        scanned[addr]?.let {
+                                            scanned[addr] = it.copy(bonded = true, name = safeName(device))
+                                        }
+                                    }
                                     toast("配对成功：" + safeName(device))
                                     loadPaired()
                                     renderScanned()
@@ -552,9 +570,10 @@ class BluetoothActivity : Activity() {
     }
 
     private fun safeName(device: BluetoothDevice): String = try {
-        device.name ?: device.address
+        device.name ?: safeAddress(device)
     } catch (e: SecurityException) {
-        device.address
+        // catch 里绝不能再访问 device.address（同样需要权限，会二次抛异常导致崩溃）
+        "未知设备"
     }
 
     /** 蓝牙 MAC 地址：无权限时给占位文字 */
