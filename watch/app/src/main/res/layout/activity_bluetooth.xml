@@ -87,10 +87,19 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="长按设备行可「隐藏（不显示）」或「删除设备」；隐藏的设备可用上方按钮恢复显示。如果配对失败，请尝试用电脑配对：在电脑蓝牙设置里搜索并添加本手表。"
+            android:text="长按设备行可「置顶」「隐藏（不显示）」或「删除设备」；隐藏的设备可用上方按钮恢复显示。"
             android:textSize="10sp"
             android:textColor="#888888"
             android:paddingTop="10dp" />
+
+        <!-- 4.7.0：与上方提示分成两段、中间空一行，配对失败引导更醒目 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="如果配对失败，请尝试用电脑配对：在电脑蓝牙设置里搜索并添加本手表。"
+            android:textSize="10sp"
+            android:textColor="#888888"
+            android:paddingTop="16dp" />
 
     </LinearLayout>
 </ScrollView>

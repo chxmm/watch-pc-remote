@@ -97,6 +97,34 @@ class BluetoothActivity : Activity() {
     }
     private fun clearHidden() = hiddenPrefs.edit().remove("addresses").apply()
 
+    // 4.7.0 长按「置顶」：把常用设备排在列表最前，只记地址、不动系统配对
+    private val pinnedPrefs by lazy {
+        getSharedPreferences("watchpc_pinned_devices", Context.MODE_PRIVATE)
+    }
+    private fun pinnedAddresses(): MutableSet<String> =
+        (pinnedPrefs.getStringSet("addresses", emptySet()) ?: emptySet()).toMutableSet()
+    private fun isPinned(addr: String?): Boolean = addr != null && pinnedAddresses().contains(addr)
+    /** 置顶/取消置顶切换，返回切换后是否处于置顶 */
+    private fun togglePin(addr: String?): Boolean {
+        if (addr == null) return false
+        val s = pinnedAddresses()
+        val nowPinned = if (s.contains(addr)) {
+            s.remove(addr)
+            false
+        } else {
+            s.add(addr)
+            true
+        }
+        pinnedPrefs.edit().putStringSet("addresses", s).apply()
+        return nowPinned
+    }
+    /** 隐藏或删除设备时同步移除置顶记录，避免暗藏不可见的置顶项 */
+    private fun clearPinned(addr: String?) {
+        if (addr == null) return
+        val s = pinnedAddresses()
+        if (s.remove(addr)) pinnedPrefs.edit().putStringSet("addresses", s).apply()
+    }
+
     // 扫描时设备是连续报上来的，合并 250ms 再重排一次，避免一秒重建几十次导致闪烁
     private val renderHandler = Handler(Looper.getMainLooper())
     private var renderPending = false
@@ -218,18 +246,22 @@ class BluetoothActivity : Activity() {
         if (bonded.isEmpty()) {
             listPaired.addView(hint("暂无已配对设备，先点下方扫描"))
         } else {
-            // 已配对设备没有实时信号，按名称排序让列表稳定，不会每次刷新乱跳
-            bonded.sortedBy { safeName(it).lowercase() }.forEach { device ->
+            // 4.7.0：置顶设备排最前，其余按名称排序让列表稳定，不会每次刷新乱跳
+            bonded.sortedWith(
+                compareByDescending<BluetoothDevice> { isPinned(safeAddress(it)) }
+                    .thenBy { safeName(it).lowercase() }
+            ).forEach { device ->
                 // 4.5.0：被长按「隐藏」的设备不显示（配对关系仍在）
                 if (isHidden(safeAddress(device))) return@forEach
                 // 用 MAC 地址判断是否为当前连接设备，比设备名更可靠（重名/无权限时名字可能为空）
                 val connected = hid.connected.value && try {
                     hid.connectedAddress() == device.address
                 } catch (e: SecurityException) { false }
+                val pinnedMark = if (isPinned(safeAddress(device))) "★ " else ""
                 listPaired.addView(
                     deviceRow(
                         device = device,
-                        subtitle = if (connected) "已连接 · 点断开" else "已配对 · 点连接",
+                        subtitle = pinnedMark + if (connected) "已连接 · 点断开" else "已配对 · 点连接",
                         rssiPercent = null,           // 已配对设备拿不到实时信号，显示状态
                         onClick = {
                             // v4.3.0：已连接设备再点一下即断开，与"点连接"形成 toggle
@@ -255,20 +287,29 @@ class BluetoothActivity : Activity() {
 
     // ---------------- 4.5.0 长按：隐藏 / 删除设备 ----------------
 
-    /** 长按设备：上面一项「隐藏（不显示）」，下面一项「删除设备」 */
+    /** 4.7.0 长按设备：从上到下「置顶/取消置顶」→「隐藏（不显示）」→「删除设备」 */
     private fun showDeviceActions(device: BluetoothDevice) {
         val name = safeName(device)
+        val addr = safeAddress(device)
+        val alreadyPinned = isPinned(addr)
+        val pinLabel = if (alreadyPinned) "取消置顶" else "置顶"
         try {
             AlertDialog.Builder(this)
                 .setTitle(name)
-                .setItems(arrayOf("隐藏（不显示）", "删除设备")) { _, which ->
+                .setItems(arrayOf(pinLabel, "隐藏（不显示）", "删除设备")) { _, which ->
                     when (which) {
                         0 -> {
-                            hideDevice(safeAddress(device))
+                            val nowPinned = togglePin(addr)
+                            toast(if (nowPinned) "已置顶 $name" else "已取消置顶 $name")
+                            refreshAll()
+                        }
+                        1 -> {
+                            hideDevice(addr)
+                            clearPinned(addr)   // 隐藏时同步移除置顶，避免暗藏不可见的置顶项
                             toast("已隐藏 $name，可在下方「显示已隐藏设备」恢复")
                             refreshAll()
                         }
-                        1 -> confirmRemove(device)
+                        2 -> confirmRemove(device)
                     }
                 }
                 .setNegativeButton("取消", null)
@@ -306,6 +347,7 @@ class BluetoothActivity : Activity() {
             // removeBond 是系统隐藏 API，用反射调用；被系统限制时给出手动取消配对的提示
             @Suppress("MissingPermission")
             val ok = device.javaClass.getMethod("removeBond").invoke(device) as? Boolean ?: false
+            if (ok) clearPinned(safeAddress(device))   // 删除时同步移除置顶记录
             toast(if (ok) "已删除 $name，需要重新配对" else "删除失败，请在系统蓝牙设置里取消配对")
             clearBondTimeout()
             refreshAll()
@@ -524,8 +566,10 @@ class BluetoothActivity : Activity() {
             return
         }
 
+        // 4.7.0：置顶设备排最前，其余按信号从强到弱、再按名称
         val sorted = scanned.values.sortedWith(
-            compareByDescending<Scanned> { it.rssi }
+            compareByDescending<Scanned> { isPinned(it.device.address) }
+                .thenByDescending { it.rssi }
                 .thenBy { it.name.lowercase() }
         )
 
@@ -535,10 +579,11 @@ class BluetoothActivity : Activity() {
             val thisConnected = hid.connected.value && try {
                 hid.connectedAddress() == item.device.address
             } catch (e: SecurityException) { false }
+            val pinnedMark = if (isPinned(item.device.address)) "★ " else ""
             listUnpaired.addView(
                 deviceRow(
                     device = item.device,
-                    subtitle = when {
+                    subtitle = pinnedMark + when {
                         thisConnected -> "已连接 · 点断开"
                         item.bonded -> "已配对 · 点连接"
                         else -> "未配对 · 点配对"
@@ -648,7 +693,7 @@ class BluetoothActivity : Activity() {
         val signal = TextView(this).apply {
             text = when {
                 rssiPercent != null -> "$rssiPercent%"
-                subtitle.startsWith("已连接") -> "已连接"
+                subtitle.contains("已连接") -> "已连接"   // 4.7.0：置顶项副标题带★前缀，用 contains
                 else -> "—"
             }
             textSize = 12f

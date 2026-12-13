@@ -3,9 +3,11 @@
 一款 **Wear OS 手表端 App**：通过蓝牙 HID 协议，把手表直接变成电脑的**无线鼠标 + 键盘**。
 **电脑端无需安装任何软件** —— 电脑把手表识别成一个普通蓝牙鼠标/键盘，Windows / macOS / Linux / ChromeOS 都支持。
 
+> **English:** WatchPCRemote turns a Wear OS watch into a wireless mouse and keyboard through Bluetooth HID. No software is needed on the computer — the watch is recognized as a standard Bluetooth mouse and keyboard, working with Windows, macOS, Linux and ChromeOS. It is fully offline, with no account and no data upload.
+
 > 原理与 GinKage 的开源项目 WearMouse 相同（Android `BluetoothHidDevice` API），但本工程用现代传感器 API 重写，规避老项目在三星 W7 上因过时原生库导致的闪退，并按需求增加了刷视频、可调表冠间隔/震动、一键隐藏等功能。
 
-> 📦 **下载安装包**：[v4.6.0_腕上鼠标.apk](apk/v4.6.0_腕上鼠标.apk) —— 点开后点右上角 `Download raw file` 下载，再传到手表上安装。
+> 📦 **下载安装包**：[v4.7.0_腕上鼠标.apk](apk/v4.7.0_腕上鼠标.apk) —— 点开后点右上角 `Download raw file` 下载，再传到手表上安装。
 
 ---
 
@@ -83,7 +85,7 @@ HID 设备**由电脑端发起配对**，手表端负责注册广播：
 
 **断线重连**：配对是一次性的；之后只要手表 App 在前台，电脑蓝牙开启，通常会自动重连。若没重连，在电脑蓝牙设置里点一下该设备"连接"。在手表 App 的「蓝牙设备管理」里点已配对设备即连接，**已连接再点一下就断开**，两处列表会自动刷新状态。
 
-**长按设备行**：弹出菜单，上面「隐藏（不显示）」、下面「删除设备」。隐藏只在 App 列表里隐藏，不动系统配对，可用底部「显示已隐藏设备（N）」一键恢复；点「删除设备」会再弹「你确认要删除吗」确认界面，点「删除」才解除配对（删除后需重新配对）。
+**长按设备行**：弹出菜单，从上到下依次是「置顶 / 取消置顶」「隐藏（不显示）」「删除设备」。置顶设备排在列表最前并带 ★ 标记；隐藏只在 App 列表里隐藏，不动系统配对，可用底部「显示已隐藏设备（N）」一键恢复；点「删除设备」会再弹「你确认要删除吗」确认界面，点「删除」才解除配对（删除后需重新配对）。页底两段提示已分开显示。
 
 > 💡 如果电脑搜不到手表：确认手表 App 在前台、蓝牙已开、权限已给；必要时重启 App 和电脑蓝牙。
 
