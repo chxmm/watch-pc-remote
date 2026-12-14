@@ -34,7 +34,7 @@ import androidx.core.content.ContextCompat
  *  0 = 不操控（默认，进应用先不动鼠标）
  *  1 = 鼠标模式：抬手左右摆动手腕控制鼠标
  *  2 = 刷视频模式：方向键 / W·S / 滚轮（设置里切换）+ 表冠翻页
- * - 键盘输入、锁屏（二次确认）、设置、蓝牙管理入口
+ * - 键盘/快捷键、锁屏（二次确认）、设置、蓝牙管理入口
  * - 表冠旋转(ACTION_SCROLL)在鼠标模式=滚轮，在刷视频模式=上下翻页
  */
 class MainActivity : Activity() {
@@ -243,7 +243,7 @@ class MainActivity : Activity() {
         btnRight = addFallbackButton(root, R.id.btn_right, "右键", "#333338")
         btnMiddle = addFallbackButton(root, R.id.btn_middle, "中键", "#333338")
         btnRecenter = addFallbackButton(root, R.id.btn_recenter, "回中", "#333338")
-        btnKeyboard = addFallbackButton(root, R.id.btn_keyboard, "键盘输入", "#333338")
+        btnKeyboard = addFallbackButton(root, R.id.btn_keyboard, "键盘/快捷键", "#333338")
         btnHide = addFallbackButton(root, R.id.btn_hide, "锁屏", "#A31824")
         btnBluetooth = addFallbackButton(root, R.id.btn_bluetooth, "蓝牙设备管理", "#333338")
         btnSettings = addFallbackButton(root, R.id.btn_settings, "设置", "#333338")

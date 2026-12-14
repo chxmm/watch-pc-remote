@@ -3,10 +3,14 @@ package com.watchpcremote
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Color
 import android.os.Bundle
 import android.text.InputType
+import android.util.Log
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
@@ -24,6 +28,7 @@ class KeyboardActivity : Activity() {
     private lateinit var hid: HidDeviceManager
     private lateinit var editText: EditText
     private lateinit var sp: SharedPreferences
+    private var crownScroll: CrownScrollHelper? = null
 
     /**
      * v4.3.0：标准 HID 键盘只发按键扫描码，无法传输中文/Unicode（网上方案均需主机端输入法、
@@ -48,6 +53,7 @@ class KeyboardActivity : Activity() {
 
         sp = getSharedPreferences("watchpc", Context.MODE_PRIVATE)
         phrases = loadPhrases()
+        crownScroll = CrownScrollHelper(this, Settings(this))
 
         editText = findViewById(R.id.edit_text)
         findViewById<Button>(R.id.btn_send).setOnClickListener { sendText() }
@@ -59,6 +65,10 @@ class KeyboardActivity : Activity() {
         findViewById<Button>(R.id.btn_back).setOnClickListener { finish() }
         findViewById<Button>(R.id.btn_edit_phrases).setOnClickListener { showPhraseEditor() }
         findViewById<Button>(R.id.btn_test_keyboard).setOnClickListener { showKeyboardSelfTest() }
+        // 4.9.0：快捷键面板入口（音量/播放/常用键）
+        findViewById<Button>(R.id.btn_shortcuts).setOnClickListener {
+            startActivity(Intent(this, ShortcutsActivity::class.java))
+        }
 
         refreshPhrases()
     }
@@ -217,6 +227,42 @@ class KeyboardActivity : Activity() {
 
     private fun toastNoConnection() {
         Toast.makeText(this, "请先与电脑配对连接", Toast.LENGTH_SHORT).show()
+    }
+
+    // ---------------- 表冠 / 上下键滚动 ----------------
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        return try {
+            if (event.action == MotionEvent.ACTION_SCROLL) {
+                val axis = event.getAxisValue(MotionEvent.AXIS_SCROLL)
+                if (axis != 0f) scrollContent(axis > 0)
+                return true
+            }
+            super.onGenericMotionEvent(event)
+        } catch (e: Throwable) {
+            Log.w("KeyboardActivity", "表冠滚动失败（已忽略）", e)
+            false
+        }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        return try {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_STEM_1 -> {
+                    if (event.action == KeyEvent.ACTION_DOWN) { scrollContent(false); return true }
+                }
+                KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_STEM_2 -> {
+                    if (event.action == KeyEvent.ACTION_DOWN) { scrollContent(true); return true }
+                }
+            }
+            super.dispatchKeyEvent(event)
+        } catch (e: Throwable) {
+            Log.w("KeyboardActivity", "按键滚动失败（已忽略）", e)
+            false
+        }
+    }
+
+    private fun scrollContent(forward: Boolean) {
+        crownScroll?.scroll(findViewById(R.id.keyboard_scroll), forward, 56, resources.displayMetrics.density)
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()

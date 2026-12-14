@@ -67,10 +67,21 @@ object KeyMap {
     const val X = 0x1B
     const val U = 0x18
 
-    // 媒体 / 消费者控制（走 consumer 报告更规范，这里简化为键盘映射）
+    // 媒体 / 消费者控制 —— 以下均为 HID Consumer Page(0x0C) 的标准 Usage ID，
+    // 4.9.0 起通过 HidDeviceManager.sendConsumer() 发送，电脑端免装软件即可识别。
     const val VOL_UP = 0xE9
     const val VOL_DOWN = 0xEA
     const val MUTE = 0xE2
+    const val PLAY_PAUSE = 0xCD
+    const val NEXT_TRACK = 0xB5
+    const val PREV_TRACK = 0xB6
+    const val STOP_TRACK = 0xB7
+    const val FAST_FORWARD = 0xB3
+    const val REWIND = 0xB4
+    const val BROWSER_HOME = 0x223
+    const val CALCULATOR = 0x192
+    const val EMAIL = 0x18A
+    const val SEARCH = 0x221
 
     private val lowerMap = mapOf(
         'a' to 0x04, 'b' to 0x05, 'c' to 0x06, 'd' to 0x07, 'e' to 0x08,

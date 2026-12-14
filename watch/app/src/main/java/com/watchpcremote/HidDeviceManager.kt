@@ -145,6 +145,7 @@ class HidDeviceManager(private val context: Context) {
                     HidDescriptor.ID_KEYBOARD -> ByteArray(8)
                     HidDescriptor.ID_BATTERY -> byteArrayOf(100)
                     HidDescriptor.ID_SLEEP -> byteArrayOf(0)
+                    HidDescriptor.ID_CONSUMER -> byteArrayOf(0, 0)
                     else -> null
                 }
                 if (report != null) {
@@ -378,6 +379,40 @@ class HidDeviceManager(private val context: Context) {
         mainHandler.postDelayed({
             if (!sendKeyboardReport(h, d, ByteArray(8))) Log.w(TAG, "tapKeys 释放报告发送失败")
         }, 30L)
+    }
+
+    /**
+     * 4.9.0 快捷键：发送一个 Consumer Control 16 位 usage（音量/静音/播放/切歌等）。
+     * 报告为 2 字节小端 usage id；按下后 40ms 发 0 释放，形成一次点按。
+     * @param usage HID Consumer Page(0x0C) 的 usage id，例如音量+=0xE9、静音=0xE2、播放暂停=0xCD。
+     * @return 是否至少成功投递了「按下」报告（未连接/发送失败返回 false）
+     */
+    fun sendConsumer(usage: Int): Boolean {
+        val h = hidDevice ?: return false
+        val d = connectedDevice ?: return false
+        val report = byteArrayOf(
+            (usage and 0xFF).toByte(),
+            ((usage shr 8) and 0xFF).toByte()
+        )
+        val pressed = try {
+            @Suppress("MissingPermission")
+            h.sendReport(d, HidDescriptor.ID_CONSUMER.toInt(), report)
+        } catch (e: SecurityException) {
+            Log.e(TAG, "Consumer 报告缺少权限", e)
+            false
+        } catch (e: Throwable) {
+            Log.e(TAG, "Consumer 报告发送异常", e)
+            false
+        }
+        mainHandler.postDelayed({
+            try {
+                @Suppress("MissingPermission")
+                h.sendReport(d, HidDescriptor.ID_CONSUMER.toInt(), byteArrayOf(0, 0))
+            } catch (e: Throwable) {
+                Log.w(TAG, "Consumer 报告释放失败", e)
+            }
+        }, 60L)
+        return pressed
     }
 
     /**

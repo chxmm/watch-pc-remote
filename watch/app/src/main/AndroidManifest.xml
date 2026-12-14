@@ -52,6 +52,7 @@
         <activity android:name=".SettingsHomeActivity" android:exported="false" />
         <activity android:name=".HelpActivity" android:exported="false" />
         <activity android:name=".KeyboardActivity" android:exported="false" />
+        <activity android:name=".ShortcutsActivity" android:exported="false" />
         <activity android:name=".BluetoothActivity" android:exported="false" />
         <activity android:name=".RewardActivity" android:exported="false" />
     </application>

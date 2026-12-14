@@ -13,6 +13,8 @@ object HidDescriptor {
     const val ID_BATTERY: Byte = 32
     // 2.3.0 新增：Consumer Control「Sleep」按钮，用于让电脑休眠熄屏（独立报告，不影响键鼠）
     const val ID_SLEEP: Byte = 33
+    // 4.9.0 新增：Consumer Control 16 位 usage（音量/静音/播放/切歌等），独立报告 ID，不影响键鼠
+    const val ID_CONSUMER: Byte = 34
 
     val REPORT_DESC = byteArrayOf(
         // ---------- Keyboard ----------
@@ -104,6 +106,22 @@ object HidDescriptor {
         0x75, 0x07,       //   Report size (7)
         0x95.toByte(), 0x01,       //   Report count (1)
         0x81.toByte(), 0x01,       //   Input (Constant) ; padding
+        0xC0.toByte(),              // End Collection
+
+        // ---------- Consumer Control: 音量/静音/播放/切歌等（4.9.0 追加）----------
+        // 16 位 Usage ID 数组，覆盖音量(0xE9/0xEA/0xE2)、播放(0xCD)、切歌(0xB5/0xB6)等。
+        // 独立 Application Collection + 独立 Report ID，追加在末尾，前面键鼠/电池/休眠字节一字未改。
+        0x05, 0x0C,       // Usage Page (Consumer)
+        0x09, 0x01,       // Usage (Consumer Control)
+        0xA1.toByte(), 0x01,       // Collection (Application)
+        0x85.toByte(), ID_CONSUMER,          //   Report ID
+        0x15, 0x00,       //   Logical minimum (0)
+        0x26, 0xFF.toByte(), 0x03, // Logical maximum (1023, 0x03FF)
+        0x19, 0x00,       //   Usage minimum (0)
+        0x2A, 0xFF.toByte(), 0x03, // Usage maximum (1023)
+        0x75, 0x10,       //   Report size (16)
+        0x95.toByte(), 0x01,       //   Report count (1)
+        0x81.toByte(), 0x00,       //   Input (Data, Array, Absolute) ; 2 字节 usage id
         0xC0.toByte(),              // End Collection
     )
 
