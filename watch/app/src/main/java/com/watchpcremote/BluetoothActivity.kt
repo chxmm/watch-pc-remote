@@ -20,9 +20,12 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
@@ -49,6 +52,10 @@ class BluetoothActivity : Activity() {
     private lateinit var titleUnpaired: TextView
     private lateinit var titlePaired: TextView
     private lateinit var btnScan: TextView
+
+    // 4.8.0：补上表冠/上下键滚动（此前本页漏接，圆屏下设备列表滑不动）
+    private var btScroll: ScrollView? = null
+    private var crownScroll: CrownScrollHelper? = null
 
     private val adapter: BluetoothAdapter? by lazy {
         (getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
@@ -173,6 +180,10 @@ class BluetoothActivity : Activity() {
         titlePaired = findViewById(R.id.title_paired)
         btnScan = findViewById(R.id.btn_scan)
 
+        // 4.8.0：绑定滚动容器 + 表冠辅助，与其他页面一致（含反转/震动）
+        btScroll = findViewById(R.id.bt_scroll)
+        crownScroll = CrownScrollHelper(this, settings)
+
         btnScan.setOnClickListener { toggleScan() }
         findViewById<TextView>(R.id.btn_bt_refresh)?.setOnClickListener { loadPaired() }
         findViewById<TextView>(R.id.btn_bt_back)?.setOnClickListener { finish() }
@@ -215,6 +226,52 @@ class BluetoothActivity : Activity() {
         val padH = (if (settings.roundMode) 34 else 10) * resources.displayMetrics.density
         val padV = (if (settings.roundMode) 44 else 10) * resources.displayMetrics.density
         root.setPadding(padH.toInt(), padV.toInt(), padH.toInt(), padV.toInt())
+    }
+
+    // ---------------- 4.8.0 表冠 / 上下键滚动（本页此前漏接） ----------------
+
+    /** 表冠 / 旋转表圈滚动（ACTION_SCROLL），与设置页、帮助页一致 */
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        return try {
+            if (event.action == MotionEvent.ACTION_SCROLL) {
+                val axis = event.getAxisValue(MotionEvent.AXIS_SCROLL)
+                if (axis != 0f) scrollBt(axis > 0)
+                return true
+            }
+            super.onGenericMotionEvent(event)
+        } catch (e: Throwable) {
+            Log.w("BluetoothActivity", "表冠滚动失败（已忽略）", e)
+            false
+        }
+    }
+
+    /** 部分手表把表冠上报为按键事件（上下键 / STEM 键） */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        return try {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_STEM_1 -> {
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        scrollBt(false)
+                        return true
+                    }
+                }
+                KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_STEM_2 -> {
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        scrollBt(true)
+                        return true
+                    }
+                }
+            }
+            super.dispatchKeyEvent(event)
+        } catch (e: Throwable) {
+            Log.w("BluetoothActivity", "按键滚动失败（已忽略）", e)
+            false
+        }
+    }
+
+    /** 真正滚动内容区：统一走 CrownScrollHelper（含表冠反转 + 震动） */
+    private fun scrollBt(forward: Boolean) {
+        crownScroll?.scroll(btScroll, forward, 56, resources.displayMetrics.density)
     }
 
     // ---------------- 已配对设备（下半区） ----------------
