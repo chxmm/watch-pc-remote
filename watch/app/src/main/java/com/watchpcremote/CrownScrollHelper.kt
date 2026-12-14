@@ -89,6 +89,24 @@ class CrownScrollHelper(
         }
     }
 
+    /**
+     * 立即停止正在进行的平滑滚动（快捷键页长按拖动时调用）。
+     * 否则表冠/上下键触发的缓动动画会在拖动过程中继续把列表慢慢推走，
+     * 导致被拖的格子位置漂移、排序错乱。
+     */
+    fun stop() {
+        try {
+            choreographer.removeFrameCallback(frame)
+            animating = false
+            viewRef?.let { v ->
+                target = v.scrollY.toFloat()
+                current = target
+            }
+        } catch (e: Throwable) {
+            // 忽略，停止动画失败不影响拖动
+        }
+    }
+
     private val frame = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
             val v = viewRef

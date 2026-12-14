@@ -51,18 +51,20 @@
             <Button
                 android:id="@+id/btn_edit_shortcuts"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="48dp"
                 android:layout_weight="1"
+                android:gravity="center"
                 android:text="编辑"
                 android:textSize="11sp" />
 
             <Button
                 android:id="@+id/btn_restore_hidden"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="48dp"
                 android:layout_weight="1"
                 android:layout_marginStart="6dp"
-                android:text="显示已隐藏快捷键"
+                android:gravity="center"
+                android:text="显示已隐藏"
                 android:textSize="11sp" />
         </LinearLayout>
 

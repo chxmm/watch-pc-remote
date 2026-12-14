@@ -17,17 +17,19 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.GridLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 
 /**
- * 5.1.0 快捷键面板：音量 / 静音 / 多媒体播放 / 常用系统快捷键。
+ * 5.3.0 快捷键面板：音量 / 静音 / 多媒体播放 / 常用系统快捷键。
  *
- * 交互（5.1.0 重构）：
+ * 交互（5.1.0 重构，5.3.0 修复对齐与拖动）：
  *  - 普通模式：点一下=发送；长按=进入编辑模式。
  *  - 编辑模式：每个快捷键右上角出现「－」，点它直接隐藏；长按拖动可调整位置；
  *    底部「编辑」变「完成」退出编辑。
- *  - 底部两个按钮并排：左「编辑 / 完成」，右「显示已隐藏快捷键」。
+ *  - 底部两个按钮并排且等高：左「编辑 / 完成」，右「显示已隐藏（数量）」。
+ *  - 5.3.0：拖动排序期间彻底禁止表冠 / 上下键 / 触摸引发的页面滚动，并停掉残留平滑滚动。
  *
  * 发送分两类：
  *  - Consumer 类走 sendConsumer()（音量、播放、切歌等，电脑端免装软件）；
@@ -166,7 +168,8 @@ class ShortcutsActivity : Activity() {
         }
 
         val hiddenCount = shortcuts.count { it.id in hiddenIds() }
-        btnRestore.text = if (hiddenCount > 0) "显示已隐藏快捷键（$hiddenCount）" else "显示已隐藏快捷键"
+        // 5.3.0：圆屏上「显示已隐藏快捷键」会折行导致两个按钮不等高，缩短文案并给数字计数
+        btnRestore.text = if (hiddenCount > 0) "显示已隐藏 $hiddenCount" else "显示已隐藏"
         btnEdit.text = if (editing) "完成" else "编辑"
     }
 
@@ -182,7 +185,11 @@ class ShortcutsActivity : Activity() {
                 toast("已进入编辑：点右上角－隐藏，长按可拖动排序")
                 return@Runnable
             }
-            // 编辑模式长按 → 开始拖动（记录初始屏幕位置，避免 translation 逐帧累加漂移）
+            // 编辑模式长按 → 开始拖动
+            // 5.3.0：先停掉表冠平滑滚动并禁止父 ScrollView 抢触摸，再记录初始屏幕位置，
+            // 否则手指一移动页面就上下滑，排序会被打乱、格子还会自己慢慢往上走。
+            crownScroll?.stop()
+            scrollView().requestDisallowInterceptTouchEvent(true)
             draggingId = s.id
             val startLoc = IntArray(2)
             cell.getLocationOnScreen(startLoc)
@@ -206,6 +213,8 @@ class ShortcutsActivity : Activity() {
                 }
                 MotionEvent.ACTION_MOVE -> {
                     if (draggingId == s.id) {
+                        // 每一帧都重申：拖动中不许 ScrollView 接管触摸
+                        scrollView().requestDisallowInterceptTouchEvent(true)
                         dragTo(cell, event.rawX, event.rawY)
                         true
                     } else {
@@ -221,6 +230,8 @@ class ShortcutsActivity : Activity() {
                     handler.removeCallbacks(longPress)
                     if (draggingId == s.id) {
                         finishDrag(cell)
+                        // 拖动结束后恢复父 ScrollView 的正常触摸处理
+                        scrollView().requestDisallowInterceptTouchEvent(false)
                         true
                     } else false
                 }
@@ -364,6 +375,8 @@ class ShortcutsActivity : Activity() {
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         return try {
             if (event.action == MotionEvent.ACTION_SCROLL) {
+                // 5.3.0：拖动排序时吃掉表冠事件，绝不滚动列表
+                if (draggingId != null) return true
                 val axis = event.getAxisValue(MotionEvent.AXIS_SCROLL)
                 if (axis != 0f) scrollContent(axis > 0)
                 return true
@@ -378,11 +391,15 @@ class ShortcutsActivity : Activity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         return try {
             when (event.keyCode) {
-                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_STEM_1 -> {
-                    if (event.action == KeyEvent.ACTION_DOWN) { scrollContent(false); return true }
-                }
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_STEM_1,
                 KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_STEM_2 -> {
-                    if (event.action == KeyEvent.ACTION_DOWN) { scrollContent(true); return true }
+                    // 5.3.0：拖动排序时连按下带抬起一起吃掉，防止上下键/侧键把页面推走
+                    if (draggingId != null) return true
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        scrollContent(event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN ||
+                            event.keyCode == KeyEvent.KEYCODE_STEM_2)
+                        return true
+                    }
                 }
             }
             super.dispatchKeyEvent(event)
@@ -393,8 +410,12 @@ class ShortcutsActivity : Activity() {
     }
 
     private fun scrollContent(forward: Boolean) {
-        crownScroll?.scroll(findViewById(R.id.shortcuts_scroll), forward, 56, resources.displayMetrics.density)
+        // 双保险：即使事件漏进来，拖动中也绝不滚动
+        if (draggingId != null) return
+        crownScroll?.scroll(scrollView(), forward, 56, resources.displayMetrics.density)
     }
+
+    private fun scrollView(): ScrollView = findViewById(R.id.shortcuts_scroll)
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
