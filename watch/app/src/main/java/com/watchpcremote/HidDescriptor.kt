@@ -3,18 +3,27 @@ package com.watchpcremote
 import android.bluetooth.BluetoothHidDevice
 
 /**
- * HID 报告描述符 —— 来自 Google 官方 WearMouse 示例，经过真机验证。
- * 描述符写错会导致电脑无法识别设备，因此这里逐字保留官方字节序列。
- * 复合设备：键盘(Report ID 1) + 鼠标(Report ID 2) + 电池(Report ID 32)。
+ * HID 报告描述符 —— 键盘/鼠标部分沿用 Google 官方 WearMouse 示例，逐字保留（真机验证过）。
+ *
+ * 5.2.0 调整（解决电脑端音量/多媒体键无反应）：
+ *  - 只保留 3 个顶层集合：键盘(Report ID 1) + 鼠标(Report ID 2) + 消费类控制(Report ID 3)。
+ *  - 旧版把「电池」「休眠」「音量」各自声明成一个 Usage Page(0x0C)/Usage(0x01) 的
+ *    Consumer Control 顶层集合（同一个 Usage 出现 3 次），Windows 的 HID 类驱动是按顶层集合
+ *    生成 PDO 的，系统只会把 HID_DEVICE_SYSTEM_CONSUMER 挂到其中一个上，加上旧配对会缓存
+ *    旧描述符，导致音量/静音/播放等报告主机根本不解析。
+ *  - 现在合并为唯一一个标准 Consumer Control 集合：16 位 Usage 数组（2 字节小端），
+ *    Usage/Logical 范围 0..0x3FF，覆盖音量(0xE9/0xEA/0xE2)、播放(0xCD)、切歌(0xB5/0xB6)、
+ *    休眠(0x82)、浏览器主页(0x223)、计算器(0x192) 等。这与常见多媒体蓝牙键盘的描述符一致。
+ *  - 电池报告从未真正发送过，直接不再声明，避免多出一个空的 Consumer 集合。
  */
 object HidDescriptor {
     const val ID_KEYBOARD: Byte = 1
     const val ID_MOUSE: Byte = 2
-    const val ID_BATTERY: Byte = 32
-    // 2.3.0 新增：Consumer Control「Sleep」按钮，用于让电脑休眠熄屏（独立报告，不影响键鼠）
-    const val ID_SLEEP: Byte = 33
-    // 4.9.0 新增：Consumer Control 16 位 usage（音量/静音/播放/切歌等），独立报告 ID，不影响键鼠
-    const val ID_CONSUMER: Byte = 34
+    // 5.2.0 起 Consumer Control 统一用 Report ID 3（与常见多媒体键盘一致）
+    const val ID_CONSUMER: Byte = 3
+
+    /** Consumer Page(0x0C) 的 Sleep 用法，让电脑休眠熄屏（兜底手段，主流程仍用 Win+X→U→S） */
+    const val USAGE_SLEEP = 0x82
 
     val REPORT_DESC = byteArrayOf(
         // ---------- Keyboard ----------
@@ -73,44 +82,8 @@ object HidDescriptor {
         0xC0.toByte(),              //   End Collection
         0xC0.toByte(),              // End Collection
 
-        // ---------- Battery ----------
-        0x05, 0x0C,       // Usage page (Consumer)
-        0x09, 0x01,       // Usage (Consumer Control)
-        0xA1.toByte(), 0x01,       // Collection (Application)
-        0x85.toByte(), ID_BATTERY,           //   Report ID
-        0x05, 0x01,       //   Usage page (Generic Desktop)
-        0x09, 0x06,       //   Usage (Keyboard)
-        0xA1.toByte(), 0x02,       //   Collection (Logical)
-        0x05, 0x06,       //     Usage page (Generic Device Controls)
-        0x09, 0x20,       //     Usage (Battery Strength)
-        0x15, 0x00,       //     Logical minimum (0)
-        0x26, 0xFF.toByte(), 0x00, // Logical maximum (255)
-        0x75, 0x08,       //     Report size (8)
-        0x95.toByte(), 0x01,       //     Report count (1)
-        0x81.toByte(), 0x02,       //     Input (Data, Variable, Absolute)
-        0xC0.toByte(),              //   End Collection
-        0xC0.toByte(),              // End Collection
-
-        // ---------- Consumer Control: Sleep（让电脑休眠熄屏）----------
-        // 独立 Application Collection + 独立 Report ID，追加在末尾，前面键鼠字节一字未改
-        0x05, 0x0C,       // Usage Page (Consumer)
-        0x09, 0x01,       // Usage (Consumer Control)
-        0xA1.toByte(), 0x01,       // Collection (Application)
-        0x85.toByte(), ID_SLEEP,             //   Report ID
-        0x09, 0x82.toByte(),       //   Usage (Sleep)
-        0x15, 0x00,       //   Logical minimum (0)
-        0x25, 0x01,       //   Logical maximum (1)
-        0x75, 0x01,       //   Report size (1)
-        0x95.toByte(), 0x01,       //   Report count (1)
-        0x81.toByte(), 0x02,       //   Input (Data, Variable, Absolute)
-        0x75, 0x07,       //   Report size (7)
-        0x95.toByte(), 0x01,       //   Report count (1)
-        0x81.toByte(), 0x01,       //   Input (Constant) ; padding
-        0xC0.toByte(),              // End Collection
-
-        // ---------- Consumer Control: 音量/静音/播放/切歌等（4.9.0 追加）----------
-        // 16 位 Usage ID 数组，覆盖音量(0xE9/0xEA/0xE2)、播放(0xCD)、切歌(0xB5/0xB6)等。
-        // 独立 Application Collection + 独立 Report ID，追加在末尾，前面键鼠/电池/休眠字节一字未改。
+        // ---------- Consumer Control（音量/静音/播放/切歌/休眠/应用键，唯一一个）----------
+        // 16 位 Usage 数组（2 字节小端），标准多媒体键盘写法，Windows / macOS / Linux 通用。
         0x05, 0x0C,       // Usage Page (Consumer)
         0x09, 0x01,       // Usage (Consumer Control)
         0xA1.toByte(), 0x01,       // Collection (Application)

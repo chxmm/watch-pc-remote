@@ -143,8 +143,6 @@ class HidDeviceManager(private val context: Context) {
                 val report = when (id) {
                     HidDescriptor.ID_MOUSE -> byteArrayOf(0, 0, 0, 0)
                     HidDescriptor.ID_KEYBOARD -> ByteArray(8)
-                    HidDescriptor.ID_BATTERY -> byteArrayOf(100)
-                    HidDescriptor.ID_SLEEP -> byteArrayOf(0)
                     HidDescriptor.ID_CONSUMER -> byteArrayOf(0, 0)
                     else -> null
                 }
@@ -383,7 +381,8 @@ class HidDeviceManager(private val context: Context) {
 
     /**
      * 4.9.0 快捷键：发送一个 Consumer Control 16 位 usage（音量/静音/播放/切歌等）。
-     * 报告为 2 字节小端 usage id；按下后 40ms 发 0 释放，形成一次点按。
+     * 5.2.0 起该报告统一走唯一的标准 Consumer 集合（Report ID 3，16 位小端）。
+     * 按下后 80ms 发 0 释放，形成一次点按；Windows 收到「按下」就会触发并弹出音量条。
      * @param usage HID Consumer Page(0x0C) 的 usage id，例如音量+=0xE9、静音=0xE2、播放暂停=0xCD。
      * @return 是否至少成功投递了「按下」报告（未连接/发送失败返回 false）
      */
@@ -404,6 +403,7 @@ class HidDeviceManager(private val context: Context) {
             Log.e(TAG, "Consumer 报告发送异常", e)
             false
         }
+        Log.d(TAG, "sendConsumer usage=0x${Integer.toHexString(usage)} pressed=$pressed")
         mainHandler.postDelayed({
             try {
                 @Suppress("MissingPermission")
@@ -411,32 +411,17 @@ class HidDeviceManager(private val context: Context) {
             } catch (e: Throwable) {
                 Log.w(TAG, "Consumer 报告释放失败", e)
             }
-        }, 60L)
+        }, 80L)
         return pressed
     }
 
     /**
-     * 让电脑休眠（睡眠并熄屏）：发送 Consumer Control 的 Sleep 按钮。
+     * 让电脑休眠（睡眠并熄屏）：发送 Consumer Control 的 Sleep 用法（0x82）。
      * 注意：很多台式机/部分笔记本不响应这个报告，故主流程改用 sleepByKeys()。
-     * 这里保留作为兜底手段之一。
+     * 这里保留作为兜底手段之一（5.2.0 起复用统一的 Consumer 报告）。
      */
     fun sleep() {
-        val h = hidDevice ?: return
-        val d = connectedDevice ?: return
-        try {
-            @Suppress("MissingPermission")
-            h.sendReport(d, HidDescriptor.ID_SLEEP.toInt(), byteArrayOf(1))
-            mainHandler.postDelayed({
-                try {
-                    @Suppress("MissingPermission")
-                    h.sendReport(d, HidDescriptor.ID_SLEEP.toInt(), byteArrayOf(0))
-                } catch (e: SecurityException) {
-                    Log.e(TAG, "sleep 释放缺少权限", e)
-                }
-            }, 40L)
-        } catch (e: SecurityException) {
-            Log.e(TAG, "sleep 缺少权限", e)
-        }
+        sendConsumer(HidDescriptor.USAGE_SLEEP)
     }
 
     /**
