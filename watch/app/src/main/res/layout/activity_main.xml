@@ -127,7 +127,7 @@
             android:text="切到刷视频"
             android:textSize="13sp"
             android:textColor="#FFFFFF"
-            android:background="@drawable/btn_round"
+            android:background="@drawable/btn_round_blue"
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
             android:layout_marginTop="6dp" />

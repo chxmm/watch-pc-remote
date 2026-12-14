@@ -2,6 +2,7 @@ package com.watchpcremote
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.graphics.Color
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Bundle
@@ -105,13 +106,13 @@ class ShortcutsActivity : Activity() {
                 text = if (s.id in pinned) "★ ${s.label}" else s.label
                 textSize = 11f
                 isAllCaps = false
-                setTextColor(resources.getColor(android.R.color.white, null))
+                setTextColor(Color.WHITE)
                 setBackgroundResource(R.drawable.card_bg)
             }
-            // -1 即 GridLayout.UNSPECIFIED：不指定行列，配合 1f 权重自动均分列宽
+            // UNDEFINED（Integer.MIN_VALUE）= 不指定行列；不能用 -1（会被当成非法起始索引引发布局崩溃）
             val lp = GridLayout.LayoutParams(
-                GridLayout.spec(-1, 1f),
-                GridLayout.spec(-1, 1f)
+                GridLayout.spec(GridLayout.UNDEFINED, 1f),
+                GridLayout.spec(GridLayout.UNDEFINED, 1f)
             ).apply {
                 width = 0
                 height = ViewGroup.LayoutParams.WRAP_CONTENT

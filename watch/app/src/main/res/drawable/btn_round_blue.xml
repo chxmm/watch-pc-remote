@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 模式切换专用：醒目的蓝色圆角按钮，避免与普通按钮混淆误按 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+
+    <solid android:color="#2F6FED" />
+    <stroke
+        android:width="1dp"
+        android:color="#88B4FF" />
+    <corners android:radius="18dp" />
+</shape>
