@@ -30,17 +30,33 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="点击发送 · 长按可置顶或隐藏"
+            android:text="点击发送 · 长按进入编辑（减号隐藏、拖动排序）"
             android:textSize="10sp"
             android:textColor="#888888" />
 
-        <Button
-            android:id="@+id/btn_restore_hidden"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="显示已隐藏快捷键"
-            android:textSize="11sp" />
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btn_edit_shortcuts"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="编辑"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btn_restore_hidden"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:text="显示已隐藏快捷键"
+                android:textSize="11sp" />
+        </LinearLayout>
 
         <Button
             android:id="@+id/btn_back_shortcuts"
