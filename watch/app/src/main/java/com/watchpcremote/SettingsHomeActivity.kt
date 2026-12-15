@@ -1,11 +1,15 @@
 package com.watchpcremote
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.app.ProgressDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
@@ -61,6 +65,7 @@ class SettingsHomeActivity : Activity() {
             }
 
             fillAbout()
+            bindCheckUpdate()
             applyRoundPadding()
         } catch (e: Throwable) {
             Log.e("SettingsHomeActivity", "设置首页加载失败", e)
@@ -115,6 +120,107 @@ class SettingsHomeActivity : Activity() {
         } catch (e: Throwable) {
             Log.w("SettingsHomeActivity", "填充关于卡片失败", e)
         }
+    }
+
+    // ===== 5.4.0 应用内检查更新 =====
+
+    private var updateDlg: AlertDialog? = null
+    private var progressDlg: ProgressDialog? = null
+
+    private fun bindCheckUpdate() {
+        try {
+            findViewById<View>(R.id.home_btn_check_update)?.setOnClickListener { startCheckUpdate() }
+        } catch (e: Throwable) {
+            Log.w("SettingsHomeActivity", "绑定检查更新失败", e)
+        }
+    }
+
+    private fun startCheckUpdate() {
+        val checking = ProgressDialog(this).apply {
+            setMessage("正在检查更新…")
+            setCancelable(false)
+            show()
+        }
+        UpdateManager.checkForUpdate(this) { info, error ->
+            try { checking.dismiss() } catch (e: Throwable) {}
+            when {
+                error != null -> Toast.makeText(this, "检查更新失败：$error", Toast.LENGTH_LONG).show()
+                info == null -> Toast.makeText(this, "已是最新版本", Toast.LENGTH_SHORT).show()
+                else -> showUpdateDialog(info)
+            }
+        }
+    }
+
+    private fun showUpdateDialog(info: UpdateManager.UpdateInfo) {
+        try {
+            val title = "发现新版本 v${info.versionName}"
+            val body = buildString {
+                if (info.notes.isNotBlank()) append(info.notes).append("\n\n")
+                append("点「下载并安装」后会自动下载；安装时请在系统界面点「安装」确认。")
+                append("\n覆盖安装不会清除已有设置。")
+            }
+            updateDlg = AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(body)
+                .setPositiveButton("下载并安装") { _, _ -> startDownload(info) }
+                .setNegativeButton("稍后", null)
+                .show()
+        } catch (e: Throwable) {
+            Log.w("SettingsHomeActivity", "显示更新提示失败", e)
+            Toast.makeText(this, "显示更新提示失败", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun startDownload(info: UpdateManager.UpdateInfo) {
+        if (!canInstall()) {
+            Toast.makeText(this, "请先允许本应用安装未知应用", Toast.LENGTH_LONG).show()
+            try {
+                startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            } catch (e: Throwable) {
+                try { startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)) } catch (e2: Throwable) {}
+            }
+            return
+        }
+        progressDlg = ProgressDialog(this).apply {
+            setTitle("下载中")
+            setMessage("正在下载 v${info.versionName}…")
+            setProgressStyle(ProgressDialog.STYLE_HORIZONTAL)
+            max = 100
+            setCancelable(false)
+            show()
+        }
+        UpdateManager.download(this, info,
+            progress = { p -> try { progressDlg?.progress = p } catch (e: Throwable) {} },
+            done = { file, error ->
+                try { progressDlg?.dismiss() } catch (e: Throwable) {}
+                progressDlg = null
+                if (error != null || file == null) {
+                    Toast.makeText(this, "下载失败：$error", Toast.LENGTH_LONG).show()
+                    return@download
+                }
+                installApk(file)
+            }
+        )
+    }
+
+    private fun canInstall(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+        return try { packageManager.canRequestPackageInstalls() } catch (e: Throwable) { false }
+    }
+
+    private fun installApk(file: java.io.File) {
+        try {
+            UpdateManager.install(this, file)
+        } catch (e: Throwable) {
+            Log.e("SettingsHomeActivity", "调起安装失败", e)
+            Toast.makeText(this, "调起安装失败：${e.message ?: e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onDestroy() {
+        try { updateDlg?.dismiss() } catch (e: Throwable) {}
+        try { progressDlg?.dismiss() } catch (e: Throwable) {}
+        super.onDestroy()
     }
 
     /** 长按邮箱：复制到剪贴板并提示 */

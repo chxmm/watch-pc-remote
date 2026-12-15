@@ -1,0 +1,11 @@
+{
+  "versionCode": 5040,
+  "versionName": "5.4.0",
+  "build": 50,
+  "notes": "新增应用内检查更新：在「设置-关于」版本号左侧点「（检查更新）」即可检测新版本并一键下载安装。覆盖安装会保留已有设置，签名不变。",
+  "apkUrls": [
+    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v5.4.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
+    "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
+  ],
+  "md5": "3bb0e804475a3a6ff8055986764995de"
+}
