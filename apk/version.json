@@ -1,11 +1,11 @@
 {
-  "versionCode": 6040,
-  "versionName": "6.4.0",
-  "build": 60,
-  "notes": "① 快捷键面板底部两个按钮固定平分、始终显示：右侧「显示已隐藏 N」即使 N=0 也不再隐藏，下方小字「（长按重置）」不变；② 修复编辑模式下右上角红色「－」点了没反应的问题：红色减号改由页面统一触摸分发直接判定并隐藏，同时把点击区域加大到 30dp、按住减号不再误触发拖动。覆盖安装保留设置，签名不变。",
+  "versionCode": 6050,
+  "versionName": "6.5.0",
+  "build": 61,
+  "notes": "① 快捷键面板普通模式改为：点一下发送一次，按住 320ms 后开始每 180ms 连续发送，直到松手为止，方便一直按住调音量/切歌；连续发送时不弹 Toast 刷屏，抬手的那一下也不再额外多发一次。② 长按不再自动进入编辑模式，编辑只能点底部「编辑」按钮进入；编辑模式内长按仍然是拖动排序，红色「－」隐藏、底部按钮与长按重置均不变。③ 安装弹窗中间的图标不再用 emoji 字符（在手表上会渲染成灰色方块），改为内嵌一张白色下载箭头 PNG 图片，蓝色圆圈与点按调起安装的方式不变。覆盖安装保留设置，签名不变。",
   "apkUrls": [
-    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v6.4.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
+    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v6.5.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "2cff86e6d757a91d575afb292c28fce4"
+  "md5": "944fb53c7b8723a1105c0fe9f8c5a9ea"
 }

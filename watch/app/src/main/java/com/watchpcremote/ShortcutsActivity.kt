@@ -28,7 +28,8 @@ import android.widget.Toast
  * 5.3.0 快捷键面板：音量 / 静音 / 多媒体播放 / 常用系统快捷键。
  *
  * 交互（5.1.0 重构，5.3.0 修复对齐与拖动）：
- *  - 普通模式：点一下=发送；长按=进入编辑模式。
+ *  - 普通模式：点一下=发送一次；6.5.0 起长按=连续发送（每 180ms 一次），不再自动进入编辑；
+ *    编辑只能点底部「编辑 / 完成」按钮进入。
  *  - 编辑模式：每个快捷键右上角出现「－」，点它直接隐藏；长按拖动可调整位置；
  *    底部「编辑」变「完成」退出编辑。
  *  - 底部仅两个等宽按钮：左「编辑 / 完成」，右「显示已隐藏（长按重置）」；
@@ -76,7 +77,23 @@ class ShortcutsActivity : Activity() {
     private var touchDownY = 0f
     private var touchMoved = false
     private val longPress = Runnable { onLongPressFired() }
+    // 6.5.0：普通模式长按 = 连续发送（每 REPEAT_INTERVAL_MS 一次），不再自动进编辑
+    private val repeatPress = Runnable { repeatTick() }
+    private var repeatSending = false
+
+    /** 连续发送一次并排下一次；放在函数里避免 Runnable 初始化时自我引用导致类型递归 */
+    private fun repeatTick() {
+        val id = touchCellId ?: return
+        val s = shortcuts.find { it.id == id } ?: return
+        repeatSending = true
+        sendShortcut(s, silent = true)
+        handler.postDelayed(repeatPress, REPEAT_INTERVAL_MS)
+    }
     private var dragHoverId: String? = null   // 当前悬停覆盖的目标格子（避免重复重绘）
+
+    companion object {
+        private const val REPEAT_INTERVAL_MS = 180L   // 连续发送间隔
+    }
 
     // 内置快捷键清单（id 顺序即默认显示顺序）
     private val shortcuts = listOf(
@@ -212,6 +229,8 @@ class ShortcutsActivity : Activity() {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 handler.removeCallbacks(longPress)
+                handler.removeCallbacks(repeatPress)
+                repeatSending = false
                 touchMoved = false
                 dragHoverId = null
                 touchMinusId = null
@@ -221,7 +240,15 @@ class ShortcutsActivity : Activity() {
                     touchMinusId = minusIdUnder(event.rawX, event.rawY)
                     touchDownX = event.rawX
                     touchDownY = event.rawY
-                    if (touchCellId != null && touchMinusId == null) handler.postDelayed(longPress, 320L)
+                    if (touchCellId != null && touchMinusId == null) {
+                        if (editing) {
+                            // 编辑模式：长按拖动排序
+                            handler.postDelayed(longPress, 320L)
+                        } else {
+                            // 6.5.0 普通模式：长按连续发送，编辑只能点底部「编辑」进入
+                            handler.postDelayed(repeatPress, 320L)
+                        }
+                    }
                 } else {
                     touchCellId = null
                 }
@@ -238,6 +265,8 @@ class ShortcutsActivity : Activity() {
                         kotlin.math.abs(event.rawY - touchDownY) > dp(10)) {
                         touchMoved = true
                         handler.removeCallbacks(longPress)  // 移动过大：当作滚动，取消长按
+                        handler.removeCallbacks(repeatPress) // 6.5.0：同时停止连续发送
+                        repeatSending = false
                     } else {
                         // 未超阈值的微小移动：跟随更新，拖动开始时贴住手指不跳变
                         touchDownX = event.rawX
@@ -247,9 +276,19 @@ class ShortcutsActivity : Activity() {
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 handler.removeCallbacks(longPress)
+                handler.removeCallbacks(repeatPress)
                 if (draggingId != null) {
                     finishDrag()
                     scrollView().requestDisallowInterceptTouchEvent(false)
+                    touchMinusId = null
+                    touchCellId = null
+                    repeatSending = false
+                    return true
+                }
+                // 6.5.0：长按连续发送时，抬手那一下不要再触发一次普通点击（避免多发一次）
+                val wasRepeating = repeatSending
+                repeatSending = false
+                if (event.actionMasked == MotionEvent.ACTION_UP && wasRepeating) {
                     touchMinusId = null
                     touchCellId = null
                     return true
@@ -269,15 +308,10 @@ class ShortcutsActivity : Activity() {
         return super.dispatchTouchEvent(event)
     }
 
-    /** 320ms 长按到点：普通模式→进编辑；编辑模式→开始拖动当前按下的格子 */
+    /** 320ms 长按到点：仅编辑模式下开始拖动；普通模式长按已改为连续发送，不再进入编辑 */
     private fun onLongPressFired() {
+        if (!editing) return
         val id = touchCellId ?: return
-        if (!editing) {
-            editing = true
-            renderShortcuts()
-            toast("已进入编辑：点右上角－隐藏，长按可拖动排序")
-            return
-        }
         startDrag(id)
     }
 
@@ -424,10 +458,10 @@ class ShortcutsActivity : Activity() {
         renderShortcuts()
     }
 
-    /** 发送一个快捷键：Consumer 或键盘组合 */
-    private fun sendShortcut(s: Shortcut) {
+    /** 发送一个快捷键：Consumer 或键盘组合；silent=连续发送时不弹 Toast 以免刷屏 */
+    private fun sendShortcut(s: Shortcut, silent: Boolean = false) {
         if (!hid.connected.value) {
-            toast("请先与电脑配对连接")
+            if (!silent) toast("请先与电脑配对连接")
             return
         }
         val ok = if (s.kind == 0) {
@@ -437,7 +471,7 @@ class ShortcutsActivity : Activity() {
             else hid.tapKeys(s.modifier, s.code)
             true
         }
-        toast(if (ok || s.kind == 1) "已发送：${s.label}" else "发送失败，请删除设备后重新配对")
+        if (!silent) toast(if (ok || s.kind == 1) "已发送：${s.label}" else "发送失败，请删除设备后重新配对")
     }
 
     /** 恢复隐藏的快捷键：逐项点选恢复 */

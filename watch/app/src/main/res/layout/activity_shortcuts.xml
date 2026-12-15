@@ -30,7 +30,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="点击发送 · 长按进入编辑（减号隐藏、拖动排序）"
+            android:text="点击发送 · 长按连续发送；编辑请点下方「编辑」"
             android:textSize="10sp"
             android:textColor="#888888" />
 
