@@ -51,49 +51,35 @@
             <Button
                 android:id="@+id/btn_edit_shortcuts"
                 android:layout_width="0dp"
-                android:layout_height="48dp"
+                android:layout_height="54dp"
                 android:layout_weight="1"
                 android:minWidth="0dp"
+                android:minHeight="0dp"
                 android:paddingStart="2dp"
                 android:paddingEnd="2dp"
+                android:paddingTop="0dp"
+                android:paddingBottom="0dp"
                 android:gravity="center"
-                android:singleLine="true"
-                android:maxLines="1"
-                android:ellipsize="end"
+                android:includeFontPadding="false"
                 android:text="编辑"
-                android:textSize="11sp" />
-
-            <Button
-                android:id="@+id/btn_reset_shortcuts"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_weight="1"
-                android:layout_marginStart="6dp"
-                android:minWidth="0dp"
-                android:paddingStart="2dp"
-                android:paddingEnd="2dp"
-                android:gravity="center"
-                android:singleLine="true"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:text="重置"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
 
             <Button
                 android:id="@+id/btn_restore_hidden"
                 android:layout_width="0dp"
-                android:layout_height="48dp"
+                android:layout_height="54dp"
                 android:layout_weight="1"
                 android:layout_marginStart="6dp"
                 android:minWidth="0dp"
+                android:minHeight="0dp"
                 android:paddingStart="2dp"
                 android:paddingEnd="2dp"
+                android:paddingTop="0dp"
+                android:paddingBottom="0dp"
                 android:gravity="center"
-                android:singleLine="true"
-                android:maxLines="1"
-                android:ellipsize="end"
+                android:includeFontPadding="false"
                 android:text="显示已隐藏"
-                android:textSize="9sp" />
+                android:textSize="11sp" />
         </LinearLayout>
 
         <Button

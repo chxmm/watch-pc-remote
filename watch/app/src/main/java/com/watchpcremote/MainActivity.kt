@@ -57,7 +57,7 @@ class MainActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var modeText: TextView
     private lateinit var mainScroll: ScrollView
-    // 6.0.0 顶部时间浮层（点击穿透；滑动时隐藏，3 秒后恢复）
+    // 6.0.0 顶部时间浮层（点击穿透）；6.2.0 起常驻显示，不随滑动/表冠隐藏
     private var topClock: TextView? = null
     private val clockHandler = Handler(Looper.getMainLooper())
     private val clockTickRunnable = object : Runnable {
@@ -66,7 +66,6 @@ class MainActivity : Activity() {
             clockHandler.postDelayed(this, 1000L)
         }
     }
-    private val clockShowRunnable = Runnable { topClock?.visibility = View.VISIBLE }
 
     // 懒初始化：对象构造期间不做任何可能抛异常的事（构造期崩溃没有任何 try-catch 拦得住）
     private val lockHandler: android.os.Handler by lazy { android.os.Handler(mainLooper) }
@@ -216,10 +215,6 @@ class MainActivity : Activity() {
         modeText = findViewById(R.id.mode)
         mainScroll = findViewById(R.id.main_scroll)
         topClock = try { findViewById<TextView>(R.id.top_clock) } catch (e: Throwable) { null }
-        // 触摸滚动时隐藏时间，停止 3 秒后恢复
-        try {
-            mainScroll.setOnScrollChangeListener { _, _, _, _, _ -> hideClockTemporarily() }
-        } catch (e: Throwable) { }
         btnMode = findViewById(R.id.btn_mode)
         btnPrev = findViewById(R.id.btn_prev)
         btnNext = findViewById(R.id.btn_next)
@@ -639,7 +634,6 @@ class MainActivity : Activity() {
     /** 6.0.0 顶部时间：离开前台停止刷新 */
     private fun stopTopClock() {
         clockHandler.removeCallbacks(clockTickRunnable)
-        clockHandler.removeCallbacks(clockShowRunnable)
     }
 
     /** 6.0.0 顶部时间：刷新当前 HH:mm */
@@ -652,20 +646,6 @@ class MainActivity : Activity() {
         } catch (e: Throwable) { }
     }
 
-    /** 滑动/滚动时隐藏顶部时间，3 秒后恢复 */
-    private fun hideClockTemporarily() {
-        val tv = topClock ?: return
-        try {
-            if (tv.visibility != View.VISIBLE) {
-                // 已经隐藏：只顺延恢复时间
-            } else {
-                tv.visibility = View.INVISIBLE
-            }
-            clockHandler.removeCallbacks(clockShowRunnable)
-            clockHandler.postDelayed(clockShowRunnable, 3000L)
-        } catch (e: Throwable) { }
-    }
-
     /** 表冠/旋转表圈事件：鼠标模式=滚轮；刷视频模式=翻页；不操控模式忽略 */
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         return try {
@@ -673,7 +653,6 @@ class MainActivity : Activity() {
             if (event.action == MotionEvent.ACTION_SCROLL) {
                 val axis = event.getAxisValue(MotionEvent.AXIS_SCROLL)
                 if (axis != 0f) {
-                    hideClockTemporarily()
                     handleCrown(axis > 0)
                 }
                 return true
@@ -688,8 +667,6 @@ class MainActivity : Activity() {
     /** 触摸屏幕也算用户操作，重置熄屏倒计时 */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         try { noteUserInteraction() } catch (e: Throwable) { }
-        // 6.0.0：触摸滑动时隐藏顶部时间
-        try { if (ev.actionMasked == MotionEvent.ACTION_MOVE) hideClockTemporarily() } catch (e: Throwable) { }
         return super.dispatchTouchEvent(ev)
     }
 

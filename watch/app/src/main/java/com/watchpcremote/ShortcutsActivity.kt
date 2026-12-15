@@ -8,6 +8,9 @@ import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.RelativeSizeSpan
 import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
@@ -28,7 +31,8 @@ import android.widget.Toast
  *  - 普通模式：点一下=发送；长按=进入编辑模式。
  *  - 编辑模式：每个快捷键右上角出现「－」，点它直接隐藏；长按拖动可调整位置；
  *    底部「编辑」变「完成」退出编辑。
- *  - 底部两个按钮并排且等高：左「编辑 / 完成」，右「显示已隐藏（数量）」。
+ *  - 底部仅两个等宽按钮：左「编辑 / 完成」，右「显示已隐藏（长按重置）」；
+ *    6.2.0 起右侧按钮内两行排版（第二行小字「（长按重置）」），没有隐藏快捷键时隐藏该按钮。
  *  - 5.3.0：拖动排序期间彻底禁止表冠 / 上下键 / 触摸引发的页面滚动，并停掉残留平滑滚动。
  *
  * 发送分两类：
@@ -112,9 +116,8 @@ class ShortcutsActivity : Activity() {
         btnRestore = findViewById(R.id.btn_restore_hidden)
         btnEdit = findViewById(R.id.btn_edit_shortcuts)
         btnRestore.setOnClickListener { showRestoreHidden() }
-        // 5.5.0：长按「显示已隐藏」恢复默认排序与显示状态；6.1.0 底部新增独立「重置」按钮（点它同样恢复默认）
+        // 长按「显示已隐藏」恢复默认排序与显示状态（6.2.0 取消独立「重置」按钮）
         btnRestore.setOnLongClickListener { resetToDefault(); true }
-        findViewById<Button>(R.id.btn_reset_shortcuts)?.setOnClickListener { resetToDefault() }
         btnEdit.setOnClickListener { toggleEditMode() }
         findViewById<Button>(R.id.btn_back_shortcuts).setOnClickListener { finish() }
 
@@ -177,8 +180,17 @@ class ShortcutsActivity : Activity() {
         }
 
         val hiddenCount = shortcuts.count { it.id in hiddenIds() }
-        // 5.3.0：圆屏上「显示已隐藏快捷键」会折行导致两个按钮不等高，缩短文案并给数字计数
-        btnRestore.text = if (hiddenCount > 0) "显示已隐藏 $hiddenCount" else "显示已隐藏"
+        // 6.2.0：底部只留两个按钮；右侧按钮两行显示（下方括号小字提示长按重置），无隐藏项时直接隐藏
+        if (hiddenCount > 0) {
+            btnRestore.visibility = View.VISIBLE
+            val sb = SpannableStringBuilder("显示已隐藏 $hiddenCount\n")
+            val start = sb.length
+            sb.append("（长按重置）")
+            sb.setSpan(RelativeSizeSpan(0.75f), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            btnRestore.text = sb
+        } else {
+            btnRestore.visibility = View.GONE
+        }
         btnEdit.text = if (editing) "完成" else "编辑"
     }
 

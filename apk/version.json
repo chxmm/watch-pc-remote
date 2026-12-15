@@ -1,11 +1,11 @@
 {
-  "versionCode": 6010,
-  "versionName": "6.1.0",
-  "build": 57,
-  "notes": "① 快捷键面板底部中间新增「重置」按钮，可一键恢复默认顺序并重新显示所有隐藏快捷键；② 新增「表冠滑动幅度」设置（表冠方向反转下方），实体表冠机型不再一滑就过头，默认调小；③ 修复设置二级页按返回键退不出去的 bug（不再重复新建设置首页）；④ 默认值调整：佩戴方式默认左手腕、电脑防熄屏默认关闭、手表熄屏时间默认30秒。覆盖安装保留设置，签名不变。",
+  "versionCode": 6020,
+  "versionName": "6.2.0",
+  "build": 58,
+  "notes": "① 快捷键面板底部只保留「编辑」与「显示已隐藏」两个等宽按钮，按钮更大更好按；右侧按钮内下方加了括号小字「（长按重置）」，长按即可一键恢复默认顺序并重新显示全部；② 没有隐藏的快捷键时，右侧按钮自动隐藏、不再占位；③ 主界面顶部时间改为常驻显示，滑动或转表冠时不再隐藏。覆盖安装保留设置，签名不变。",
   "apkUrls": [
-    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v6.1.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
+    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v6.2.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "06de3fddf767a2a50550d330ae8aac4a"
+  "md5": "9c777d5a3cc1a04cf76dca600a87e146"
 }
