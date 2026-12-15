@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 5.6.0 下载完成后的安装界面：中间一个圆形刷新按钮，点一下重新调起系统安装管理器；
-     三星睡眠模式下返回本界面后可反复点击重试，不再重新下载 -->
+<!-- 5.9.0 下载完成后的安装界面：圆圈严格居中。
+     原布局上方「标题+提示」两行、下方仅「说明」一行，导致圆圈被挤到偏下；
+     本版把「稍后」从系统按钮栏移到下方，使上下各两行高度对称，圆圈落在表盘正中心。
+     点圆圈重新调起系统安装管理器，三星睡眠模式下返回本界面可反复点，不再重新下载 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:gravity="center_horizontal"
-    android:paddingStart="18dp"
-    android:paddingEnd="18dp"
-    android:paddingTop="18dp"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="16dp"
     android:paddingBottom="16dp">
 
+    <!-- 上方两行：标题 + 提示 -->
     <TextView
         android:id="@+id/in_title"
         android:layout_width="wrap_content"
@@ -18,22 +21,27 @@
         android:text="已下载完成"
         android:textSize="15sp"
         android:textColor="#FFFFFF"
-        android:textStyle="bold" />
+        android:textStyle="bold"
+        android:singleLine="true"
+        android:maxLines="1" />
 
     <TextView
         android:id="@+id/in_hint"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="5dp"
-        android:text="点下方圆圈调起安装"
+        android:text="点圆圈调起安装"
         android:textSize="10sp"
-        android:textColor="#9E9E9E" />
+        android:textColor="#9E9E9E"
+        android:singleLine="true"
+        android:maxLines="1" />
 
+    <!-- 圆形重试按钮：上下的两行文字高度对称，使圆圈落在正中心 -->
     <FrameLayout
         android:id="@+id/in_retry"
         android:layout_width="72dp"
         android:layout_height="72dp"
-        android:layout_marginTop="14dp"
+        android:layout_marginTop="12dp"
         android:background="@drawable/circle_install"
         android:clickable="true"
         android:focusable="true">
@@ -47,11 +55,31 @@
             android:textColor="#FFFFFF" />
     </FrameLayout>
 
+    <!-- 下方两行：说明 + 稍后（与上方两行对称） -->
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:text="安装时请在系统界面点「安装」确认"
+        android:layout_marginTop="8dp"
+        android:text="在系统界面点「安装」确认"
         android:textSize="10sp"
-        android:textColor="#888888" />
+        android:textColor="#888888"
+        android:singleLine="true"
+        android:maxLines="1" />
+
+    <TextView
+        android:id="@+id/in_later"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="5dp"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="稍后"
+        android:textSize="10sp"
+        android:textColor="#64B5F6"
+        android:singleLine="true"
+        android:maxLines="1"
+        android:clickable="true"
+        android:focusable="true" />
 </LinearLayout>

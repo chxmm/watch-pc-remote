@@ -38,12 +38,26 @@
         android:textColor="#64B5F6"
         android:singleLine="true" />
 
+    <!-- 5.9.0：进度条上方新增百分比，只显示 0%-100%（不带斜杠），靠左对齐 -->
+    <TextView
+        android:id="@+id/dl_percent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="start|center_vertical"
+        android:text="0%"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:textColor="#64B5F6"
+        android:singleLine="true"
+        android:maxLines="1" />
+
     <ProgressBar
         android:id="@+id/dl_bar"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
         android:layout_height="8dp"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:max="100"
         android:progress="0" />
 </LinearLayout>

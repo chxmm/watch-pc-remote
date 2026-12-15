@@ -846,6 +846,7 @@ class MainActivity : Activity() {
             val bar = view.findViewById<ProgressBar>(R.id.dl_bar)
             val sizeTv = view.findViewById<TextView>(R.id.dl_size)
             val speedTv = view.findViewById<TextView>(R.id.dl_speed)
+            val percentTv = view.findViewById<TextView>(R.id.dl_percent)
             view.findViewById<TextView>(R.id.dl_title).text = "下载中 v${info.versionName}"
             bar.max = 100
             homeProgressDlg = AlertDialog.Builder(this).setView(view).setCancelable(false).show()
@@ -854,6 +855,7 @@ class MainActivity : Activity() {
                     try {
                         val pct = if (p.total > 0) (p.downloaded * 100f / p.total).roundToInt().coerceIn(0, 100) else 0
                         bar.progress = pct
+                        percentTv.text = "$pct%"
                         sizeTv.text = String.format(Locale.US, "%.1f / %.1f MB",
                             p.downloaded / 1048576f, p.total / 1048576f)
                         speedTv.text = formatHomeSpeedEta(p.speedBps, p.etaSec)
@@ -888,10 +890,11 @@ class MainActivity : Activity() {
                 try { UpdateManager.install(this, apk) }
                 catch (e: Throwable) { Toast.makeText(this, "调起安装失败：${e.message}", Toast.LENGTH_LONG).show() }
             }
+            // 5.9.0：「稍后」放进布局内底部，取消系统按钮栏，避免把居中的圆圈挤出正中
+            view.findViewById<View>(R.id.in_later).setOnClickListener { homeInstallDlg = null; pendingUpdateApk = null }
             homeInstallDlg = AlertDialog.Builder(this)
                 .setView(view)
                 .setCancelable(true)
-                .setNegativeButton("稍后") { _, _ -> homeInstallDlg = null; pendingUpdateApk = null }
                 .setOnCancelListener { homeInstallDlg = null; pendingUpdateApk = null }
                 .show()
         } catch (e: Throwable) {

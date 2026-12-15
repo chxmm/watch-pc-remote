@@ -224,6 +224,7 @@ class SettingsHomeActivity : Activity() {
             val bar = view.findViewById<ProgressBar>(R.id.dl_bar)
             val sizeTv = view.findViewById<TextView>(R.id.dl_size)
             val speedTv = view.findViewById<TextView>(R.id.dl_speed)
+            val percentTv = view.findViewById<TextView>(R.id.dl_percent)
             bar.max = 100
             progressDlg = AlertDialog.Builder(this)
                 .setView(view)
@@ -234,6 +235,7 @@ class SettingsHomeActivity : Activity() {
                     try {
                         val pct = if (p.total > 0) (p.downloaded * 100f / p.total).roundToInt().coerceIn(0, 100) else 0
                         bar.progress = pct
+                        percentTv.text = "$pct%"
                         sizeTv.text = String.format(Locale.US, "%.1f / %.1f MB",
                             p.downloaded / 1048576f, p.total / 1048576f)
                         speedTv.text = formatSpeedEta(p.speedBps, p.etaSec)
@@ -265,10 +267,11 @@ class SettingsHomeActivity : Activity() {
             view.findViewById<TextView>(R.id.in_title).text = "v${info.versionName} 已下载完成"
             val retry = view.findViewById<View>(R.id.in_retry)
             retry.setOnClickListener { installApk(pendingApk ?: return@setOnClickListener) }
+            // 5.9.0：「稍后」放进布局内底部，取消系统按钮栏，避免把居中的圆圈挤出正中
+            view.findViewById<View>(R.id.in_later).setOnClickListener { clearPending() }
             installDlg = AlertDialog.Builder(this)
                 .setView(view)
                 .setCancelable(true)
-                .setNegativeButton("稍后") { _, _ -> clearPending() }
                 .setOnCancelListener { clearPending() }
                 .show()
         } catch (e: Throwable) {

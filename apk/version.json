@@ -1,11 +1,11 @@
 {
-  "versionCode": 5080,
-  "versionName": "5.8.0",
-  "build": 54,
-  "notes": "修复「设置-关于」版本行：去掉「自动更新」文字、改用小开关放左侧，「检查更新」与版本号可完整显示不再被截断；自动检测更新改为打开应用检查一次、本次使用期间不再重复检查（去掉30分钟节流）。覆盖安装保留设置，签名不变。",
+  "versionCode": 5090,
+  "versionName": "5.9.0",
+  "build": 55,
+  "notes": "下载完成安装弹窗：圆形按钮改为严格居中（上下两行对称），不再偏下，说明文字缩短避免被裁；下载进度弹窗在进度条上方新增 0%-100% 百分比（不带斜杠），进度更直观。覆盖安装保留设置，签名不变。",
   "apkUrls": [
-    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v5.8.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
+    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v5.9.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "1d06e4a55d4957686ca4c056fa694d01"
+  "md5": "639225ce109a47fba8b384c850e1cf6e"
 }
