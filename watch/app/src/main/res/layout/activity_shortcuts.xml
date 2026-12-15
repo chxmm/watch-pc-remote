@@ -42,16 +42,19 @@
             android:textSize="10sp"
             android:textColor="#888888" />
 
+        <!-- 6.6.0：baselineAligned=false，避免右侧两行文字把按钮按文字基线往下压导致与「编辑」错位 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
+            android:baselineAligned="false"
             android:orientation="horizontal">
 
             <Button
                 android:id="@+id/btn_edit_shortcuts"
                 android:layout_width="0dp"
-                android:layout_height="54dp"
+                android:layout_height="56dp"
+                android:layout_gravity="center_vertical"
                 android:layout_weight="1"
                 android:minWidth="0dp"
                 android:minHeight="0dp"
@@ -67,7 +70,8 @@
             <Button
                 android:id="@+id/btn_restore_hidden"
                 android:layout_width="0dp"
-                android:layout_height="54dp"
+                android:layout_height="56dp"
+                android:layout_gravity="center_vertical"
                 android:layout_weight="1"
                 android:layout_marginStart="6dp"
                 android:minWidth="0dp"

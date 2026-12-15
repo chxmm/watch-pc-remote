@@ -5,6 +5,9 @@ import android.app.AlertDialog
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Color
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -56,6 +59,9 @@ class ShortcutsActivity : Activity() {
 
     private lateinit var hid: HidDeviceManager
     private lateinit var settings: Settings
+    private val vibrator: Vibrator? by lazy {
+        try { getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator } catch (e: Throwable) { null }
+    }
     private lateinit var sp: SharedPreferences
     private var crownScroll: CrownScrollHelper? = null
     private lateinit var grid: GridLayout
@@ -472,6 +478,22 @@ class ShortcutsActivity : Activity() {
             true
         }
         if (!silent) toast(if (ok || s.kind == 1) "已发送：${s.label}" else "发送失败，请删除设备后重新配对")
+        // 6.6.0：点一下震一下；长按连续发送时每发一次震一下（180ms 间隔，形成「当、当、当」的节奏）
+        // 时长跟随设置里的震动强度，选「关闭」时不震
+        if (ok || s.kind == 1) feedback(settings.vibrationMs)
+    }
+
+    private fun feedback(ms: Long) {
+        if (ms <= 0L) return
+        try {
+            val v = vibrator ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+            } else {
+                @Suppress("DEPRECATION")
+                v.vibrate(ms)
+            }
+        } catch (e: Throwable) { }
     }
 
     /** 恢复隐藏的快捷键：逐项点选恢复 */
