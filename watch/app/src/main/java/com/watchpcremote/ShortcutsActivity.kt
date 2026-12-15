@@ -60,12 +60,18 @@ class ShortcutsActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private var editing = false
 
-    // 拖拽状态：按住某按钮超过阈值后进入拖动
+    // ===== 5.5.0 拖拽状态（重写）=====
+    // 关键修复：旧版在 GridLayout 子视图上调 bringToFront()，会把该子视图移到 child 列表末尾，
+    // 从而改变它在 GridLayout 中的行列位置——表现就是「只有最后一个能拖，其他一拖就跳位」。
+    // 新方案：由 Activity 的 dispatchTouchEvent 统一处理拖动，用 translationZ 提升视觉层级，
+    // 绝不动 child 索引；命中目标后直接改数据顺序并实时重绘，让其他格子自动让位。
     private var draggingId: String? = null
-    private var dragDownX = 0f
-    private var dragDownY = 0f
-    private var dragOriginX = 0f   // 拖动开始时 cell 的屏幕左上角（不含 translation）
-    private var dragOriginY = 0f
+    private var touchCellId: String? = null   // 当前按下落在哪个格子上
+    private var touchDownX = 0f
+    private var touchDownY = 0f
+    private var touchMoved = false
+    private val longPress = Runnable { onLongPressFired() }
+    private var dragHoverId: String? = null   // 当前悬停覆盖的目标格子（避免重复重绘）
 
     // 内置快捷键清单（id 顺序即默认显示顺序）
     private val shortcuts = listOf(
@@ -106,6 +112,8 @@ class ShortcutsActivity : Activity() {
         btnRestore = findViewById(R.id.btn_restore_hidden)
         btnEdit = findViewById(R.id.btn_edit_shortcuts)
         btnRestore.setOnClickListener { showRestoreHidden() }
+        // 5.5.0：长按「显示已隐藏」恢复默认排序与显示状态
+        btnRestore.setOnLongClickListener { resetToDefault(); true }
         btnEdit.setOnClickListener { toggleEditMode() }
         findViewById<Button>(R.id.btn_back_shortcuts).setOnClickListener { finish() }
 
@@ -174,93 +182,147 @@ class ShortcutsActivity : Activity() {
     }
 
     /**
-     * 单元格触摸：普通模式点=发送、长按=进编辑；编辑模式长按=拖动重排。
-     * 用 Runnable 做 320ms 长按判定；拖动时按手指位置实时交换顺序。
+     * 5.5.0：按钮只保留「点击发送」。长按与拖动统一在 Activity 级 dispatchTouchEvent 处理，
+     * 这样无论哪个格子都能被拖动，也不会因重建视图丢失长按回调。
      */
     private fun attachCellTouch(cell: FrameLayout, btn: Button, s: Shortcut) {
-        val longPress = Runnable {
-            if (!editing) {
-                editing = true
-                renderShortcuts()
-                toast("已进入编辑：点右上角－隐藏，长按可拖动排序")
-                return@Runnable
-            }
-            // 编辑模式长按 → 开始拖动
-            // 5.3.0：先停掉表冠平滑滚动并禁止父 ScrollView 抢触摸，再记录初始屏幕位置，
-            // 否则手指一移动页面就上下滑，排序会被打乱、格子还会自己慢慢往上走。
-            crownScroll?.stop()
-            scrollView().requestDisallowInterceptTouchEvent(true)
-            draggingId = s.id
-            val startLoc = IntArray(2)
-            cell.getLocationOnScreen(startLoc)
-            dragOriginX = startLoc[0].toFloat()
-            dragOriginY = startLoc[1].toFloat()
-            cell.bringToFront()
-            cell.alpha = 0.85f
-        }
         btn.setOnClickListener {
-            if (editing) return@setOnClickListener   // 编辑模式点身体不发送，避免误触
+            if (editing || draggingId != null) return@setOnClickListener  // 编辑/拖动中不发送
             sendShortcut(s)
-        }
-        btn.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    // 记录屏幕坐标，供移动阈值判断（RAW 坐标与 cell.x 相对坐标不可混用）
-                    dragDownX = event.rawX
-                    dragDownY = event.rawY
-                    handler.postDelayed(longPress, 320L)
-                    false // 不拦截，让 onClick 仍可触发
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    if (draggingId == s.id) {
-                        // 每一帧都重申：拖动中不许 ScrollView 接管触摸
-                        scrollView().requestDisallowInterceptTouchEvent(true)
-                        dragTo(cell, event.rawX, event.rawY)
-                        true
-                    } else {
-                        // 手指移动超过阈值就取消长按（当作滚动/无效）
-                        if (kotlin.math.abs(event.rawX - dragDownX) > dp(12) ||
-                            kotlin.math.abs(event.rawY - dragDownY) > dp(12)) {
-                            handler.removeCallbacks(longPress)
-                        }
-                        false
-                    }
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    handler.removeCallbacks(longPress)
-                    if (draggingId == s.id) {
-                        finishDrag(cell)
-                        // 拖动结束后恢复父 ScrollView 的正常触摸处理
-                        scrollView().requestDisallowInterceptTouchEvent(false)
-                        true
-                    } else false
-                }
-                else -> false
-            }
         }
     }
 
-    /** 拖动中：把 cell 平移到手指处，并按其中心命中的另一个 cell 实时交换顺序（数据层，松手统一重绘） */
-    private fun dragTo(cell: FrameLayout, rawX: Float, rawY: Float) {
-        // 用初始屏幕位置计算位移，不含上一帧 translation，避免漂移
-        cell.translationX = rawX - dragOriginX - cell.width / 2f
-        cell.translationY = rawY - dragOriginY - cell.height / 2f
+    // ===== 统一触摸分发：长按进编辑 / 编辑模式长按拖动 =====
 
-        val target = cellUnder(rawX, rawY, excludeId = draggingId)
-        if (target != null) {
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        // 只接管落在快捷键网格区域内的触摸，其余（按钮、空白）交给系统默认处理
+        val inGrid = isInsideGrid(event.rawX, event.rawY)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                handler.removeCallbacks(longPress)
+                touchMoved = false
+                dragHoverId = null
+                if (inGrid) {
+                    touchCellId = cellIdUnder(event.rawX, event.rawY)
+                    touchDownX = event.rawX
+                    touchDownY = event.rawY
+                    if (touchCellId != null) handler.postDelayed(longPress, 320L)
+                } else {
+                    touchCellId = null
+                }
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (draggingId != null) {
+                    // 拖动中：紧跟手指 + 实时让位；彻底禁止父 ScrollView 抢触摸
+                    scrollView().requestDisallowInterceptTouchEvent(true)
+                    dragTo(event.rawX, event.rawY)
+                    return true
+                }
+                if (touchCellId != null && !touchMoved) {
+                    if (kotlin.math.abs(event.rawX - touchDownX) > dp(10) ||
+                        kotlin.math.abs(event.rawY - touchDownY) > dp(10)) {
+                        touchMoved = true
+                        handler.removeCallbacks(longPress)  // 移动过大：当作滚动，取消长按
+                    } else {
+                        // 未超阈值的微小移动：跟随更新，拖动开始时贴住手指不跳变
+                        touchDownX = event.rawX
+                        touchDownY = event.rawY
+                    }
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                handler.removeCallbacks(longPress)
+                if (draggingId != null) {
+                    finishDrag()
+                    scrollView().requestDisallowInterceptTouchEvent(false)
+                    return true
+                }
+                touchCellId = null
+            }
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
+    /** 320ms 长按到点：普通模式→进编辑；编辑模式→开始拖动当前按下的格子 */
+    private fun onLongPressFired() {
+        val id = touchCellId ?: return
+        if (!editing) {
+            editing = true
+            renderShortcuts()
+            toast("已进入编辑：点右上角－隐藏，长按可拖动排序")
+            return
+        }
+        startDrag(id)
+    }
+
+    private fun startDrag(id: String) {
+        crownScroll?.stop()
+        scrollView().requestDisallowInterceptTouchEvent(true)
+        draggingId = id
+        dragHoverId = id
+        val cell = cellById(id) ?: return
+        // 5.5.0：用 translationZ 提升层级，绝不用 bringToFront（后者会打乱 GridLayout 位置）
+        cell.translationZ = 1000f
+        cell.alpha = 0.88f
+        moveDragCell(touchDownX, touchDownY)
+    }
+
+    /** 拖动中：把被拖格子平移到手指处，并按命中目标实时换位重绘，让其他格子让位 */
+    private fun dragTo(rawX: Float, rawY: Float) {
+        moveDragCell(rawX, rawY)
+        val target = cellIdUnder(rawX, rawY, excludeId = draggingId)
+        if (target != null && target != dragHoverId) {
+            dragHoverId = target
+            val id = draggingId ?: return
             val cur = savedOrder().toMutableList()
-            val from = cur.indexOf(draggingId)
+            val from = cur.indexOf(id)
             val to = cur.indexOf(target)
             if (from >= 0 && to >= 0 && from != to) {
+                // 真正的「插入」语义：从原位置取出，插到目标位置，其余格子顺次补位
                 val moved = cur.removeAt(from)
                 cur.add(to, moved)
                 saveOrder(cur)
+                renderShortcuts()
+                // 重绘后重新找到被拖格子，恢复悬浮状态并贴住手指
+                cellById(id)?.apply {
+                    translationZ = 1000f
+                    alpha = 0.88f
+                }
+                moveDragCell(rawX, rawY)
             }
         }
     }
 
-    /** 找到手指下另一个单元格的 id（屏幕坐标命中，排除正在拖动的那个） */
-    private fun cellUnder(rawX: Float, rawY: Float, excludeId: String?): String? {
+    /** 把被拖格子平移到手指处（居中于手指） */
+    private fun moveDragCell(rawX: Float, rawY: Float) {
+        val id = draggingId ?: return
+        val cell = cellById(id) ?: return
+        val loc = IntArray(2)
+        cell.getLocationOnScreen(loc)
+        // loc 已包含上一次 translation，用增量方式计算，避免逐帧累加漂移
+        cell.translationX += rawX - (loc[0] + cell.width / 2f)
+        cell.translationY += rawY - (loc[1] + cell.height / 2f)
+    }
+
+    private fun finishDrag() {
+        draggingId = null
+        dragHoverId = null
+        renderShortcuts()   // 清掉 translation 并落定最终顺序
+    }
+
+    private fun cellById(id: String): View? = (0 until grid.childCount)
+        .map { grid.getChildAt(it) }
+        .firstOrNull { (it.tag as? String) == id }
+
+    private fun isInsideGrid(rawX: Float, rawY: Float): Boolean {
+        val loc = IntArray(2)
+        grid.getLocationOnScreen(loc)
+        return rawX >= loc[0] && rawX <= loc[0] + grid.width &&
+               rawY >= loc[1] && rawY <= loc[1] + grid.height
+    }
+
+    /** 找到手指下另一个格子的 id（屏幕坐标命中，排除正在拖动的那个） */
+    private fun cellIdUnder(rawX: Float, rawY: Float, excludeId: String? = null): String? {
         for (i in 0 until grid.childCount) {
             val child = grid.getChildAt(i)
             val id = child.tag as? String ?: continue
@@ -273,14 +335,6 @@ class ShortcutsActivity : Activity() {
             }
         }
         return null
-    }
-
-    private fun finishDrag(cell: FrameLayout) {
-        draggingId = null
-        cell.translationX = 0f
-        cell.translationY = 0f
-        cell.alpha = 1f
-        renderShortcuts()
     }
 
     private fun toggleEditMode() {
@@ -334,6 +388,32 @@ class ShortcutsActivity : Activity() {
             }
             .setNegativeButton("完成", null)
             .show()
+    }
+
+    /**
+     * 5.5.0：长按「显示已隐藏」恢复出厂默认——顺序回到内置清单顺序、所有快捷键重新显示。
+     * 用确认弹窗避免误触，清空 order / pinned / hidden 三个持久化键。
+     */
+    private fun resetToDefault() {
+        try {
+            AlertDialog.Builder(this)
+                .setTitle("恢复默认布局")
+                .setMessage("把所有快捷键恢复到最初的默认顺序，并重新显示所有已隐藏的快捷键？")
+                .setPositiveButton("恢复默认") { _, _ ->
+                    sp.edit()
+                        .remove("order")
+                        .remove("pinned")
+                        .remove("hidden")
+                        .apply()
+                    editing = false
+                    renderShortcuts()
+                    toast("已恢复默认顺序与显示")
+                }
+                .setNegativeButton("取消", null)
+                .show()
+        } catch (e: Throwable) {
+            Log.w("ShortcutsActivity", "恢复默认失败", e)
+        }
     }
 
     // ---------------- 持久化 ----------------
