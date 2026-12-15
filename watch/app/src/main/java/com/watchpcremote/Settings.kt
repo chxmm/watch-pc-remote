@@ -196,6 +196,22 @@ class Settings(context: Context) {
         set(v) = sp.edit().putInt("screen_off_timeout_index", v.coerceIn(0, screenOffTimeoutLevels.lastIndex)).apply()
     val screenOffTimeoutMs: Long get() = screenOffTimeoutLevels[screenOffTimeoutIndex]
 
+    // ---------- 5.7.0 自动检测更新 ----------
+    /** 打开应用时自动检测更新，默认开 */
+    var autoCheckUpdate: Boolean
+        get() = sp.getBoolean("auto_check_update", true)
+        set(v) = sp.edit().putBoolean("auto_check_update", v).apply()
+
+    /** 已选择「本次不更新」的版本号：该版本不再自动弹窗，出现更高版本仍会提示（0=未忽略） */
+    var ignoredUpdateCode: Int
+        get() = sp.getInt("ignored_update_code", 0)
+        set(v) = sp.edit().putInt("ignored_update_code", v).apply()
+
+    /** 上次自动检测时间戳，用于冷启动节流，避免短时间反复请求网络 */
+    var lastAutoCheckMs: Long
+        get() = sp.getLong("last_auto_check_ms", 0L)
+        set(v) = sp.edit().putLong("last_auto_check_ms", v).apply()
+
     var deviceName: String
         get() {
             val saved = sp.getString("device_name", null)

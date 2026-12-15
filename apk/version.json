@@ -1,11 +1,11 @@
 {
-  "versionCode": 5060,
-  "versionName": "5.6.0",
-  "build": 52,
-  "notes": "检查更新提速（双源并行）；下载进度改为已下载/总MB并显示速度与剩余时间；修复三星睡眠模式下安装被打断后重复下载的问题，下载完可反复调起安装。覆盖安装保留设置，签名不变。",
+  "versionCode": 5070,
+  "versionName": "5.7.0",
+  "build": 53,
+  "notes": "新增自动检测更新（默认开，设置页可开关并有提示）：打开应用发现新版本时首页弹出可滑动窗口，可选下载安装/稍后/本次不更新/关闭自动更新。覆盖安装保留设置，签名不变。",
   "apkUrls": [
-    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v5.6.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
+    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v5.7.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "eb0707ae6feb88fde728006bc43c8382"
+  "md5": "ffd3a2912b73ebc80f49d29a63bc242f"
 }

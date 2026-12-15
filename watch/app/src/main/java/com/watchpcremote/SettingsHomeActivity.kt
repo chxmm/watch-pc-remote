@@ -107,7 +107,8 @@ class SettingsHomeActivity : Activity() {
             emailTv.setOnLongClickListener { copyEmail(); true }
             findViewById<TextView>(R.id.home_about_credit).text =
                 "感谢开源：手势算法参考 ginkage 的 WearMouse 开源项目（GitHub）"
-            findViewById<TextView>(R.id.home_about_version).text = "版本 " + appVersion()
+            // 5.7.0：去掉「版本 」前缀给左侧开关腾地方，vX.Y.Z（Build N）已能表明含义
+            findViewById<TextView>(R.id.home_about_version).text = appVersion()
 
             // 头像裁剪成圆形
             try {
@@ -140,6 +141,15 @@ class SettingsHomeActivity : Activity() {
     private fun bindCheckUpdate() {
         try {
             findViewById<View>(R.id.home_btn_check_update)?.setOnClickListener { startCheckUpdate() }
+            // 5.7.0 自动检测更新开关：默认开，切换用小窗（Toast）提示
+            val sw = findViewById<android.widget.Switch>(R.id.home_sw_auto_update)
+            sw.isChecked = settings.autoCheckUpdate
+            sw.setOnCheckedChangeListener { _, checked ->
+                settings.autoCheckUpdate = checked
+                Toast.makeText(this,
+                    if (checked) "自动检测更新 已开启" else "自动检测更新 已关闭",
+                    Toast.LENGTH_SHORT).show()
+            }
         } catch (e: Throwable) {
             Log.w("SettingsHomeActivity", "绑定检查更新失败", e)
         }

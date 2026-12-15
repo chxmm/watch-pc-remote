@@ -3,11 +3,13 @@ package com.watchpcremote
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.ProgressDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -22,12 +24,16 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import android.util.Log
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import java.io.File
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * 主界面，三种模式循环切换：
@@ -84,6 +90,15 @@ class MainActivity : Activity() {
     private var crownCount = 0
     // 不操控模式的页面滚动用平滑跟随（震动仍走首页 crownVibration 统一节流）
     private var idleScroll: CrownScrollHelper? = null
+
+    // ===== 5.7.0 首页自动检测更新 =====
+    private var updateDlg: AlertDialog? = null       // 发现新版本弹窗
+    private var homeProgressDlg: AlertDialog? = null // 下载进度弹窗
+    private var homeInstallDlg: AlertDialog? = null  // 下载完成安装弹窗
+    private var pendingUpdateInfo: UpdateManager.UpdateInfo? = null
+    private var pendingUpdateApk: File? = null
+    private var autoCheckDone = false               // 本次启动已自动检测过（避免 onResume 重复触发）
+    private val updatePermissionCode = 1002
 
     /**
      * 启动兜底：任何一步初始化异常都曾导致一打开就闪退。
@@ -155,6 +170,8 @@ class MainActivity : Activity() {
         safeStep("模式界面") { updateModeUI() }
         safeStep("控件状态") { updateControls() }
         safeStep("圆屏留白") { applyRoundPadding() }
+        // 5.7.0：冷启动时若开启自动检测且距上次检查已超过 30 分钟，则后台检查一次
+        safeStep("自动检测更新") { maybeAutoCheckUpdate() }
     }
 
     /** 主动刷新一次连接状态（进页面/回前台时调用） */
@@ -726,6 +743,10 @@ class MainActivity : Activity() {
         safeStep("onResume-留白") { applyRoundPadding() }
         safeStep("onResume-状态") { refreshStatus() }
         safeStep("onResume-手表常亮") { refreshScreenOn() }
+        // 5.7.0：从设置页返回等场景，若本次启动还没自动检测过则补一次
+        safeStep("onResume-自动检测更新") { maybeAutoCheckUpdate() }
+        // 5.7.0：安装界面被系统覆盖（如三星睡眠模式）返回后，恢复安装弹窗
+        safeStep("onResume-恢复安装界面") { restoreHomeInstall() }
         // 能走到这里说明主页跑起来了，清掉历史崩溃记录，避免下次启动又弹诊断页
         safeStep("onResume-清除崩溃记录") { CrashHandler.clear(this) }
     }
@@ -743,7 +764,176 @@ class MainActivity : Activity() {
         safeStep("onDestroy-手势") { gesture.stop() }
         safeStep("onDestroy-停心跳") { hid.stopKeepAwake() }
         safeStep("onDestroy-取消熄屏计时") { screenHandler.removeCallbacks(screenOffRunnable) }
+        try { updateDlg?.dismiss() } catch (e: Throwable) {}
+        try { homeProgressDlg?.dismiss() } catch (e: Throwable) {}
+        try { homeInstallDlg?.dismiss() } catch (e: Throwable) {}
         // 不 release：切到键盘页等场景主页可能被销毁，需保持 HID 注册与连接
+    }
+
+    // ===== 5.7.0 首页自动检测更新 =====
+
+    /** 冷启动/回前台时判断是否需要自动检测：开关开、本次未检测过、距上次 >30 分钟 */
+    private fun maybeAutoCheckUpdate() {
+        if (autoCheckDone) return
+        if (!settings.autoCheckUpdate) return
+        val now = System.currentTimeMillis()
+        if (now - settings.lastAutoCheckMs < 30 * 60 * 1000L) return
+        autoCheckDone = true
+        settings.lastAutoCheckMs = now
+        UpdateManager.checkForUpdate(this) { info, error ->
+            // 自动检测静默进行：失败/已是最新不打扰用户，仅有新版本才弹窗
+            if (error == null && info != null && info.versionCode != settings.ignoredUpdateCode) {
+                showHomeUpdateDialog(info)
+            }
+        }
+    }
+
+    /** 首页可滚动更新弹窗：下载并安装 / 稍后 / 本次不更新 / 关闭自动更新 */
+    private fun showHomeUpdateDialog(info: UpdateManager.UpdateInfo) {
+        try {
+            if (updateDlg?.isShowing == true) return
+            pendingUpdateInfo = info
+            val view = layoutInflater.inflate(R.layout.dialog_update_home, null)
+            view.findViewById<TextView>(R.id.du_title).text = "发现新版本 v${info.versionName}"
+            if (info.notes.isNotBlank()) {
+                view.findViewById<TextView>(R.id.du_notes).text = info.notes
+            }
+            view.findViewById<Button>(R.id.du_install).setOnClickListener {
+                try { updateDlg?.dismiss() } catch (e: Throwable) {}
+                startHomeDownload(info)
+            }
+            view.findViewById<Button>(R.id.du_later).setOnClickListener {
+                try { updateDlg?.dismiss() } catch (e: Throwable) {}
+            }
+            view.findViewById<Button>(R.id.du_skip).setOnClickListener {
+                settings.ignoredUpdateCode = info.versionCode  // 该版本不再提示，出更高版本仍提示
+                try { updateDlg?.dismiss() } catch (e: Throwable) {}
+                Toast.makeText(this, "已跳过本版本，发现更新版本时会再次提示", Toast.LENGTH_SHORT).show()
+            }
+            view.findViewById<Button>(R.id.du_disable).setOnClickListener {
+                settings.autoCheckUpdate = false
+                try { updateDlg?.dismiss() } catch (e: Throwable) {}
+                Toast.makeText(this, "自动检测更新 已关闭", Toast.LENGTH_SHORT).show()
+            }
+            updateDlg = AlertDialog.Builder(this).setView(view).setCancelable(true).show()
+        } catch (e: Throwable) {
+            Log.w("MainActivity", "显示首页更新弹窗失败", e)
+        }
+    }
+
+    /** 首页下载：先查安装权限，再扫缓存，否则显示进度弹窗下载 */
+    private fun startHomeDownload(info: UpdateManager.UpdateInfo) {
+        if (!canInstallHome()) {
+            Toast.makeText(this, "请先允许本应用安装未知应用", Toast.LENGTH_LONG).show()
+            try {
+                startActivityForResult(
+                    Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")),
+                    updatePermissionCode
+                )
+            } catch (e: Throwable) {
+                try { startActivityForResult(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS), updatePermissionCode) } catch (e2: Throwable) {}
+            }
+            return
+        }
+        val cached = UpdateManager.cachedApk(this, info)
+        if (cached != null) {
+            pendingUpdateApk = cached
+            showHomeInstallDialog(info)
+            return
+        }
+        try {
+            val view = layoutInflater.inflate(R.layout.dialog_download, null)
+            val bar = view.findViewById<ProgressBar>(R.id.dl_bar)
+            val sizeTv = view.findViewById<TextView>(R.id.dl_size)
+            val speedTv = view.findViewById<TextView>(R.id.dl_speed)
+            view.findViewById<TextView>(R.id.dl_title).text = "下载中 v${info.versionName}"
+            bar.max = 100
+            homeProgressDlg = AlertDialog.Builder(this).setView(view).setCancelable(false).show()
+            UpdateManager.download(this, info,
+                progress = { p ->
+                    try {
+                        val pct = if (p.total > 0) (p.downloaded * 100f / p.total).roundToInt().coerceIn(0, 100) else 0
+                        bar.progress = pct
+                        sizeTv.text = String.format(Locale.US, "%.1f / %.1f MB",
+                            p.downloaded / 1048576f, p.total / 1048576f)
+                        speedTv.text = formatHomeSpeedEta(p.speedBps, p.etaSec)
+                    } catch (e: Throwable) {}
+                },
+                done = { file, error ->
+                    try { homeProgressDlg?.dismiss() } catch (e: Throwable) {}
+                    homeProgressDlg = null
+                    if (error != null || file == null) {
+                        Toast.makeText(this, "下载失败：$error", Toast.LENGTH_LONG).show()
+                        return@download
+                    }
+                    pendingUpdateApk = file
+                    showHomeInstallDialog(info)
+                }
+            )
+        } catch (e: Throwable) {
+            Log.e("MainActivity", "首页显示下载框失败", e)
+            Toast.makeText(this, "显示下载框失败", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** 首页下载完成安装弹窗：圆形按钮可反复调起安装 */
+    private fun showHomeInstallDialog(info: UpdateManager.UpdateInfo) {
+        try {
+            if (homeInstallDlg?.isShowing == true) return
+            pendingUpdateInfo = info
+            val view = layoutInflater.inflate(R.layout.dialog_install, null)
+            view.findViewById<TextView>(R.id.in_title).text = "v${info.versionName} 已下载完成"
+            view.findViewById<View>(R.id.in_retry).setOnClickListener {
+                val apk = pendingUpdateApk ?: return@setOnClickListener
+                try { UpdateManager.install(this, apk) }
+                catch (e: Throwable) { Toast.makeText(this, "调起安装失败：${e.message}", Toast.LENGTH_LONG).show() }
+            }
+            homeInstallDlg = AlertDialog.Builder(this)
+                .setView(view)
+                .setCancelable(true)
+                .setNegativeButton("稍后") { _, _ -> homeInstallDlg = null; pendingUpdateApk = null }
+                .setOnCancelListener { homeInstallDlg = null; pendingUpdateApk = null }
+                .show()
+        } catch (e: Throwable) {
+            Log.e("MainActivity", "首页显示安装框失败", e)
+        }
+    }
+
+    private fun restoreHomeInstall() {
+        try {
+            if (pendingUpdateApk != null && pendingUpdateApk!!.exists() && homeInstallDlg?.isShowing != true) {
+                pendingUpdateInfo?.let { showHomeInstallDialog(it) }
+            }
+        } catch (e: Throwable) {
+            Log.w("MainActivity", "恢复安装界面失败", e)
+        }
+    }
+
+    private fun canInstallHome(): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return true
+        return try { packageManager.canRequestPackageInstalls() } catch (e: Throwable) { false }
+    }
+
+    private fun formatHomeSpeedEta(speed: Long, etaSec: Long): String {
+        val speedText = when {
+            speed >= 1048576L -> String.format(Locale.US, "%.1f MB/s", speed / 1048576f)
+            speed >= 1024L -> String.format(Locale.US, "%.0f KB/s", speed / 1024f)
+            speed > 0 -> "$speed B/s"
+            else -> "计算中…"
+        }
+        val etaText = when {
+            etaSec < 0 -> "预计剩余 --"
+            etaSec >= 60 -> "预计剩余 ${etaSec / 60}分${etaSec % 60}秒"
+            else -> "预计剩余 ${etaSec}秒"
+        }
+        return "$speedText · $etaText"
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != updatePermissionCode) return
+        val info = pendingUpdateInfo ?: return
+        if (canInstallHome()) startHomeDownload(info)
     }
 
     private fun requestPermissionsIfNeeded() {
