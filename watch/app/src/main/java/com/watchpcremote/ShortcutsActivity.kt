@@ -267,29 +267,57 @@ class ShortcutsActivity : Activity() {
         moveDragCell(touchDownX, touchDownY)
     }
 
-    /** 拖动中：把被拖格子平移到手指处，并按命中目标实时换位重绘，让其他格子让位 */
+    /**
+     * 拖动中：把被拖格子平移到手指处，并按命中目标实时交换重绘。
+     * 6.0.0 起改为「网格方向约束」：
+     *  - 上下拖 → 仅在同列内上下交换，绝不动另一列；
+     *  - 左右拖 → 仅交换同一行的左右两个；
+     *  - 斜向拖 → 按主移动方向取同列（上下）或同行（左右）的目标，不跨列串联。
+     * 采用「两两交换」而非整体插入，避免右边一列跟着顺移。
+     */
     private fun dragTo(rawX: Float, rawY: Float) {
         moveDragCell(rawX, rawY)
-        val target = cellIdUnder(rawX, rawY, excludeId = draggingId)
-        if (target != null && target != dragHoverId) {
-            dragHoverId = target
-            val id = draggingId ?: return
-            val cur = savedOrder().toMutableList()
-            val from = cur.indexOf(id)
-            val to = cur.indexOf(target)
-            if (from >= 0 && to >= 0 && from != to) {
-                // 真正的「插入」语义：从原位置取出，插到目标位置，其余格子顺次补位
-                val moved = cur.removeAt(from)
-                cur.add(to, moved)
-                saveOrder(cur)
-                renderShortcuts()
-                // 重绘后重新找到被拖格子，恢复悬浮状态并贴住手指
-                cellById(id)?.apply {
-                    translationZ = 1000f
-                    alpha = 0.88f
-                }
-                moveDragCell(rawX, rawY)
+        val id = draggingId ?: return
+        val target = cellIdUnder(rawX, rawY, excludeId = id) ?: return
+        if (target == dragHoverId) return
+        val vis = orderedVisible().map { it.id }
+        val from = vis.indexOf(id)
+        val to = vis.indexOf(target)
+        if (from < 0 || to < 0 || from == to) return
+        val fromRow = from / 2
+        val fromCol = from % 2
+        val toRow = to / 2
+        val toCol = to % 2
+        // 计算真正要交换的目标索引：同列→to；同行→to；斜向→按主方向取同列/同行
+        val swapIdx = when {
+            fromCol == toCol -> to                       // 同列上下
+            fromRow == toRow -> to                       // 同行左右
+            kotlin.math.abs(rawY - touchDownY) >= kotlin.math.abs(rawX - touchDownX) -> {
+                val idx = toRow * 2 + fromCol            // 纵向为主：取目标行、原列
+                if (idx in vis.indices) idx else -1
             }
+            else -> {
+                val idx = fromRow * 2 + toCol            // 横向为主：取原行、目标列
+                if (idx in vis.indices) idx else -1
+            }
+        }
+        if (swapIdx < 0 || swapIdx >= vis.size || swapIdx == from) return
+        val otherId = vis[swapIdx]
+        dragHoverId = target
+        val cur = savedOrder().toMutableList()
+        val a = cur.indexOf(id)
+        val b = cur.indexOf(otherId)
+        if (a >= 0 && b >= 0 && a != b) {
+            cur[a] = otherId
+            cur[b] = id
+            saveOrder(cur)
+            renderShortcuts()
+            // 重绘后重新找到被拖格子，恢复悬浮状态并贴住手指
+            cellById(id)?.apply {
+                translationZ = 1000f
+                alpha = 0.88f
+            }
+            moveDragCell(rawX, rawY)
         }
     }
 

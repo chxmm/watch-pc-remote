@@ -57,6 +57,16 @@ class MainActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var modeText: TextView
     private lateinit var mainScroll: ScrollView
+    // 6.0.0 顶部时间浮层（点击穿透；滑动时隐藏，3 秒后恢复）
+    private var topClock: TextView? = null
+    private val clockHandler = Handler(Looper.getMainLooper())
+    private val clockTickRunnable = object : Runnable {
+        override fun run() {
+            updateClockText()
+            clockHandler.postDelayed(this, 1000L)
+        }
+    }
+    private val clockShowRunnable = Runnable { topClock?.visibility = View.VISIBLE }
 
     // 懒初始化：对象构造期间不做任何可能抛异常的事（构造期崩溃没有任何 try-catch 拦得住）
     private val lockHandler: android.os.Handler by lazy { android.os.Handler(mainLooper) }
@@ -206,6 +216,11 @@ class MainActivity : Activity() {
         statusText = findViewById(R.id.status)
         modeText = findViewById(R.id.mode)
         mainScroll = findViewById(R.id.main_scroll)
+        topClock = try { findViewById<TextView>(R.id.top_clock) } catch (e: Throwable) { null }
+        // 触摸滚动时隐藏时间，停止 3 秒后恢复
+        try {
+            mainScroll.setOnScrollChangeListener { _, _, _, _, _ -> hideClockTemporarily() }
+        } catch (e: Throwable) { }
         btnMode = findViewById(R.id.btn_mode)
         btnPrev = findViewById(R.id.btn_prev)
         btnNext = findViewById(R.id.btn_next)
@@ -613,13 +628,55 @@ class MainActivity : Activity() {
         }
     }
 
+    /** 6.0.0 顶部时间：进入前台开始刷新并显示 */
+    private fun startTopClock() {
+        val tv = topClock ?: return
+        tv.visibility = View.VISIBLE
+        updateClockText()
+        clockHandler.removeCallbacks(clockTickRunnable)
+        clockHandler.post(clockTickRunnable)
+    }
+
+    /** 6.0.0 顶部时间：离开前台停止刷新 */
+    private fun stopTopClock() {
+        clockHandler.removeCallbacks(clockTickRunnable)
+        clockHandler.removeCallbacks(clockShowRunnable)
+    }
+
+    /** 6.0.0 顶部时间：刷新当前 HH:mm */
+    private fun updateClockText() {
+        try {
+            val tv = topClock ?: return
+            val cal = java.util.Calendar.getInstance()
+            tv.text = String.format(Locale.US, "%02d:%02d",
+                cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE))
+        } catch (e: Throwable) { }
+    }
+
+    /** 滑动/滚动时隐藏顶部时间，3 秒后恢复 */
+    private fun hideClockTemporarily() {
+        val tv = topClock ?: return
+        try {
+            if (tv.visibility != View.VISIBLE) {
+                // 已经隐藏：只顺延恢复时间
+            } else {
+                tv.visibility = View.INVISIBLE
+            }
+            clockHandler.removeCallbacks(clockShowRunnable)
+            clockHandler.postDelayed(clockShowRunnable, 3000L)
+        } catch (e: Throwable) { }
+    }
+
     /** 表冠/旋转表圈事件：鼠标模式=滚轮；刷视频模式=翻页；不操控模式忽略 */
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         return try {
             noteUserInteraction()
             if (event.action == MotionEvent.ACTION_SCROLL) {
                 val axis = event.getAxisValue(MotionEvent.AXIS_SCROLL)
-                if (axis != 0f) handleCrown(axis > 0)
+                if (axis != 0f) {
+                    hideClockTemporarily()
+                    handleCrown(axis > 0)
+                }
                 return true
             }
             super.onGenericMotionEvent(event)
@@ -632,6 +689,8 @@ class MainActivity : Activity() {
     /** 触摸屏幕也算用户操作，重置熄屏倒计时 */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         try { noteUserInteraction() } catch (e: Throwable) { }
+        // 6.0.0：触摸滑动时隐藏顶部时间
+        try { if (ev.actionMasked == MotionEvent.ACTION_MOVE) hideClockTemporarily() } catch (e: Throwable) { }
         return super.dispatchTouchEvent(ev)
     }
 
@@ -749,6 +808,8 @@ class MainActivity : Activity() {
         safeStep("onResume-自动检测更新") { maybeAutoCheckUpdate() }
         // 5.7.0：安装界面被系统覆盖（如三星睡眠模式）返回后，恢复安装弹窗
         safeStep("onResume-恢复安装界面") { restoreHomeInstall() }
+        // 6.0.0：顶部时间显示与刷新
+        safeStep("onResume-顶部时间") { startTopClock() }
         // 能走到这里说明主页跑起来了，清掉历史崩溃记录，避免下次启动又弹诊断页
         safeStep("onResume-清除崩溃记录") { CrashHandler.clear(this) }
     }
@@ -759,6 +820,7 @@ class MainActivity : Activity() {
         safeStep("onPause-手势停止") { gesture.stop() }
         safeStep("onPause-停心跳") { hid.stopKeepAwake() }
         safeStep("onPause-取消熄屏计时") { screenHandler.removeCallbacks(screenOffRunnable) }
+        safeStep("onPause-停顶部时间") { stopTopClock() }
     }
 
     override fun onDestroy() {
@@ -766,6 +828,7 @@ class MainActivity : Activity() {
         safeStep("onDestroy-手势") { gesture.stop() }
         safeStep("onDestroy-停心跳") { hid.stopKeepAwake() }
         safeStep("onDestroy-取消熄屏计时") { screenHandler.removeCallbacks(screenOffRunnable) }
+        safeStep("onDestroy-停顶部时间") { stopTopClock() }
         try { updateDlg?.dismiss() } catch (e: Throwable) {}
         try { homeProgressDlg?.dismiss() } catch (e: Throwable) {}
         try { homeInstallDlg?.dismiss() } catch (e: Throwable) {}
@@ -793,6 +856,8 @@ class MainActivity : Activity() {
         try {
             if (updateDlg?.isShowing == true) return
             pendingUpdateInfo = info
+            // 6.0.0：更新弹窗弹出时后台测两个下载源延迟，选最快的供稍后下载使用
+            UpdateManager.probeFastestUrl(info)
             val view = layoutInflater.inflate(R.layout.dialog_update_home, null)
             view.findViewById<TextView>(R.id.du_title).text = "发现新版本 v${info.versionName}"
             if (info.notes.isNotBlank()) {

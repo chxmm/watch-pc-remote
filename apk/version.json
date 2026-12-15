@@ -1,11 +1,11 @@
 {
-  "versionCode": 5090,
-  "versionName": "5.9.0",
-  "build": 55,
-  "notes": "下载完成安装弹窗：圆形按钮改为严格居中（上下两行对称），不再偏下，说明文字缩短避免被裁；下载进度弹窗在进度条上方新增 0%-100% 百分比（不带斜杠），进度更直观。覆盖安装保留设置，签名不变。",
+  "versionCode": 6000,
+  "versionName": "6.0.0",
+  "build": 56,
+  "notes": "① 快捷键拖动排序：上下拖只在同一列内上下交换、左右拖只交换同一行左右两个，不再带动另一列；② 主界面顶部新增时间显示，点击可穿透到下方按钮不影响操作，滑动/滚表盘时自动隐藏、约3秒后恢复；③ 更新弹窗弹出时后台测两个下载地址的延迟，自动选延迟更小的源下载。覆盖安装保留设置，签名不变。",
   "apkUrls": [
-    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v5.9.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
+    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v6.0.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "639225ce109a47fba8b384c850e1cf6e"
+  "md5": "c2166506482cf6d2ac19fde2be67f0a0"
 }

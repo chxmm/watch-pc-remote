@@ -58,6 +58,80 @@ object UpdateManager {
 
     private val main = Handler(Looper.getMainLooper())
 
+    // ===== 6.0.0 下载源测速：更新弹窗出现时并发测两个 APK 地址的延迟，优先用最快的 =====
+    @Volatile private var fastestUrl: String? = null
+    @Volatile private var fastestForVersion: Int = -1
+
+    /**
+     * 并发探测 info.apkUrls 中各下载地址的延迟（连接+首字节耗时），记录最快的源。
+     * 在更新弹窗弹出时（用户看更新日志的空档）后台调用，下载时优先用评测结果。
+     * 任何异常都静默忽略，测速失败时下载仍按原地址顺序回退。
+     */
+    fun probeFastestUrl(info: UpdateInfo) {
+        val urls = info.apkUrls
+        if (urls.size < 2) return
+        Thread {
+            try {
+                val n = urls.size
+                val latencies = LongArray(n) { Long.MAX_VALUE }
+                val threads = arrayOfNulls<Thread>(n)
+                for (i in 0 until n) {
+                    val idx = i
+                    threads[i] = Thread {
+                        latencies[idx] = measureLatencyMs(urls[idx])
+                    }.apply { start() }
+                }
+                // 最多等 3 秒，未返回的视为不可用
+                val deadline = System.currentTimeMillis() + 3000
+                for (t in threads) {
+                    val remain = deadline - System.currentTimeMillis()
+                    if (remain > 0) {
+                        try { t?.join(remain) } catch (e: InterruptedException) { }
+                    }
+                }
+                var bestIdx = -1
+                var best = Long.MAX_VALUE
+                for (i in 0 until n) {
+                    if (latencies[i] < best) {
+                        best = latencies[i]
+                        bestIdx = i
+                    }
+                }
+                if (bestIdx >= 0 && best < Long.MAX_VALUE) {
+                    fastestUrl = urls[bestIdx]
+                    fastestForVersion = info.versionCode
+                    Log.i(TAG, "下载源测速：最快 ${urls[bestIdx]} (${best}ms)")
+                }
+            } catch (e: Throwable) {
+                Log.w(TAG, "下载源测速失败（忽略）", e)
+            }
+        }.start()
+    }
+
+    /** 测一个地址的延迟（毫秒）：建立连接并拿到响应头/首字节即断开，失败返回 Long.MAX_VALUE */
+    private fun measureLatencyMs(url: String): Long {
+        var conn: HttpURLConnection? = null
+        return try {
+            val start = System.nanoTime()
+            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 2500
+                readTimeout = 2500
+                requestMethod = "GET"
+                instanceFollowRedirects = true
+                // 只要 1 个字节，拿到响应即算通
+                setRequestProperty("Range", "bytes=0-0")
+            }
+            conn.connect()
+            conn.inputStream.use { it.read() }
+            val ms = (System.nanoTime() - start) / 1_000_000L
+            if (ms <= 0) 1L else ms
+        } catch (e: Throwable) {
+            Long.MAX_VALUE
+        } finally {
+            try { conn?.disconnect() } catch (e: Throwable) { }
+        }
+    }
+
     /**
      * 检查是否有新版本（5.6.0：两个源并行，谁先成功用谁；都失败才回报错误）。
      * cb(info, error)：有新版本 → (info, null)；已是最新 → (null, null)；失败 → (null, 错误描述)
@@ -169,7 +243,15 @@ object UpdateManager {
         Thread {
             val out = File(context.cacheDir, "update.apk")
             var lastError = "没有可用的下载地址"
-            for (url in info.apkUrls) {
+            // 6.0.0：若已对当前版本完成测速，把最快的源排到最前，其余保持原顺序兜底
+            val orderedUrls = buildList {
+                val pref = fastestUrl
+                if (fastestForVersion == info.versionCode && pref != null && pref in info.apkUrls) {
+                    add(pref)
+                }
+                info.apkUrls.forEach { if (!contains(it)) add(it) }
+            }
+            for (url in orderedUrls) {
                 try {
                     val conn = URL(url).openConnection() as HttpURLConnection
                     conn.connectTimeout = 8000

@@ -174,6 +174,8 @@ class SettingsHomeActivity : Activity() {
     private fun showUpdateDialog(info: UpdateManager.UpdateInfo) {
         try {
             pendingInfo = info
+            // 6.0.0：更新弹窗弹出时后台测两个下载源延迟，选最快的供稍后下载使用
+            UpdateManager.probeFastestUrl(info)
             val title = "发现新版本 v${info.versionName}"
             val body = buildString {
                 if (info.notes.isNotBlank()) append(info.notes).append("\n\n")
