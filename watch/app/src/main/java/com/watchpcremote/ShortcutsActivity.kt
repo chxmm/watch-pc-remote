@@ -71,6 +71,7 @@ class ShortcutsActivity : Activity() {
     // 绝不动 child 索引；命中目标后直接改数据顺序并实时重绘，让其他格子自动让位。
     private var draggingId: String? = null
     private var touchCellId: String? = null   // 当前按下落在哪个格子上
+    private var touchMinusId: String? = null  // 6.4.0：当前按下是否落在编辑模式的红色「－」上
     private var touchDownX = 0f
     private var touchDownY = 0f
     private var touchMoved = false
@@ -162,17 +163,19 @@ class ShortcutsActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
             // 编辑模式：右上角「－」直接隐藏该快捷键
+            // 6.4.0：不再依赖 TextView 自己的 OnClickListener（会被网格统一触摸分发干扰），
+            // 改为打 tag 后在 dispatchTouchEvent 的 ACTION_UP 里直接判定并隐藏
             if (editing) {
                 val minus = TextView(this).apply {
+                    tag = "minus:${s.id}"
                     text = "－"
                     textSize = 15f
                     setTextColor(Color.WHITE)
                     gravity = Gravity.CENTER
                     setBackgroundColor(Color.parseColor("#D64545"))
                     contentDescription = "隐藏 ${s.label}"
-                    setOnClickListener { hideShortcut(s) }
                 }
-                cell.addView(minus, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.TOP or Gravity.END).apply {
+                cell.addView(minus, FrameLayout.LayoutParams(dp(30), dp(30), Gravity.TOP or Gravity.END).apply {
                     setMargins(0, dp(2), dp(2), 0)
                 })
             }
@@ -180,17 +183,13 @@ class ShortcutsActivity : Activity() {
         }
 
         val hiddenCount = shortcuts.count { it.id in hiddenIds() }
-        // 6.2.0：底部只留两个按钮；右侧按钮两行显示（下方括号小字提示长按重置），无隐藏项时直接隐藏
-        if (hiddenCount > 0) {
-            btnRestore.visibility = View.VISIBLE
-            val sb = SpannableStringBuilder("显示已隐藏 $hiddenCount\n")
-            val start = sb.length
-            sb.append("（长按重置）")
-            sb.setSpan(RelativeSizeSpan(0.75f), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            btnRestore.text = sb
-        } else {
-            btnRestore.visibility = View.GONE
-        }
+        // 6.4.0：底部固定两个等宽按钮，右侧始终显示（即使 0 个隐藏也显示「显示已隐藏 0」）
+        btnRestore.visibility = View.VISIBLE
+        val sb = SpannableStringBuilder("显示已隐藏 $hiddenCount\n")
+        val start = sb.length
+        sb.append("（长按重置）")
+        sb.setSpan(RelativeSizeSpan(0.75f), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        btnRestore.text = sb
         btnEdit.text = if (editing) "完成" else "编辑"
     }
 
@@ -215,11 +214,14 @@ class ShortcutsActivity : Activity() {
                 handler.removeCallbacks(longPress)
                 touchMoved = false
                 dragHoverId = null
+                touchMinusId = null
                 if (inGrid) {
                     touchCellId = cellIdUnder(event.rawX, event.rawY)
+                    // 6.4.0：按在红色「－」上时不启动长按拖动，改为抬手时直接隐藏
+                    touchMinusId = minusIdUnder(event.rawX, event.rawY)
                     touchDownX = event.rawX
                     touchDownY = event.rawY
-                    if (touchCellId != null) handler.postDelayed(longPress, 320L)
+                    if (touchCellId != null && touchMinusId == null) handler.postDelayed(longPress, 320L)
                 } else {
                     touchCellId = null
                 }
@@ -248,8 +250,19 @@ class ShortcutsActivity : Activity() {
                 if (draggingId != null) {
                     finishDrag()
                     scrollView().requestDisallowInterceptTouchEvent(false)
+                    touchMinusId = null
+                    touchCellId = null
                     return true
                 }
+                // 6.4.0：红色「－」由这里直接处理，绕开网格长按/拖动分发导致的点击丢失
+                val minusId = touchMinusId
+                if (event.actionMasked == MotionEvent.ACTION_UP && minusId != null && !touchMoved) {
+                    touchMinusId = null
+                    touchCellId = null
+                    shortcuts.find { it.id == minusId }?.let { hideShortcut(it) }
+                    return true
+                }
+                touchMinusId = null
                 touchCellId = null
             }
         }
@@ -349,6 +362,25 @@ class ShortcutsActivity : Activity() {
         draggingId = null
         dragHoverId = null
         renderShortcuts()   // 清掉 translation 并落定最终顺序
+    }
+
+    /** 6.4.0：找到手指下编辑模式的红色「－」对应的快捷键 id（屏幕坐标命中） */
+    private fun minusIdUnder(rawX: Float, rawY: Float): String? {
+        for (i in 0 until grid.childCount) {
+            val group = grid.getChildAt(i) as? ViewGroup ?: continue
+            for (j in 0 until group.childCount) {
+                val child = group.getChildAt(j) ?: continue
+                val tag = child.tag as? String ?: continue
+                if (!tag.startsWith("minus:")) continue
+                val loc = IntArray(2)
+                child.getLocationOnScreen(loc)
+                if (rawX >= loc[0] && rawX <= loc[0] + child.width &&
+                    rawY >= loc[1] && rawY <= loc[1] + child.height) {
+                    return tag.removePrefix("minus:")
+                }
+            }
+        }
+        return null
     }
 
     private fun cellById(id: String): View? = (0 until grid.childCount)

@@ -1,11 +1,11 @@
 {
-  "versionCode": 6030,
-  "versionName": "6.3.0",
-  "build": 59,
-  "notes": "① 修复下载完成安装弹窗中间的图标显示问题：原来用文本符号「↻」在手表上渲染不理想，改用表情式下载图标「⬇️」；② 蓝色圆形按钮的位置与功能不变，仍是上下文字对称、圆圈居中，点一下即可反复调起系统安装界面，在系统界面点「安装」确认即可。覆盖安装保留设置，签名不变。",
+  "versionCode": 6040,
+  "versionName": "6.4.0",
+  "build": 60,
+  "notes": "① 快捷键面板底部两个按钮固定平分、始终显示：右侧「显示已隐藏 N」即使 N=0 也不再隐藏，下方小字「（长按重置）」不变；② 修复编辑模式下右上角红色「－」点了没反应的问题：红色减号改由页面统一触摸分发直接判定并隐藏，同时把点击区域加大到 30dp、按住减号不再误触发拖动。覆盖安装保留设置，签名不变。",
   "apkUrls": [
-    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v6.3.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
+    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v6.4.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "1af7d09f8f57bebc8b8dfd280faa4ea8"
+  "md5": "2cff86e6d757a91d575afb292c28fce4"
 }
