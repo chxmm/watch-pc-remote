@@ -81,6 +81,9 @@ class MainActivity : Activity() {
         private const val MODE_VIDEO = 2
         // 首页表冠滚动步幅：与设置页/帮助页保持一致（3.3.0 由 18 上调为 56）
         private const val IDLE_SCROLL_STEP_DP = 56
+        // 5.8.0：进程级「本次打开已自动检查」标志——冷启动检查一次后，本次使用期间
+        // 切页面/回前台都不再重复检查；只有下次真正重新打开应用（进程重启）才再查一次。
+        private var autoCheckDone = false
     }
 
     private val videoMode: Boolean get() = mode == MODE_VIDEO
@@ -97,7 +100,6 @@ class MainActivity : Activity() {
     private var homeInstallDlg: AlertDialog? = null  // 下载完成安装弹窗
     private var pendingUpdateInfo: UpdateManager.UpdateInfo? = null
     private var pendingUpdateApk: File? = null
-    private var autoCheckDone = false               // 本次启动已自动检测过（避免 onResume 重复触发）
     private val updatePermissionCode = 1002
 
     /**
@@ -170,7 +172,7 @@ class MainActivity : Activity() {
         safeStep("模式界面") { updateModeUI() }
         safeStep("控件状态") { updateControls() }
         safeStep("圆屏留白") { applyRoundPadding() }
-        // 5.7.0：冷启动时若开启自动检测且距上次检查已超过 30 分钟，则后台检查一次
+        // 5.8.0：打开应用时若开启自动检测，后台检查一次（本次使用期间不再重复）
         safeStep("自动检测更新") { maybeAutoCheckUpdate() }
     }
 
@@ -743,7 +745,7 @@ class MainActivity : Activity() {
         safeStep("onResume-留白") { applyRoundPadding() }
         safeStep("onResume-状态") { refreshStatus() }
         safeStep("onResume-手表常亮") { refreshScreenOn() }
-        // 5.7.0：从设置页返回等场景，若本次启动还没自动检测过则补一次
+        // 5.8.0：回前台兜底——本次进程若还没检查过则补一次（已检查过直接跳过）
         safeStep("onResume-自动检测更新") { maybeAutoCheckUpdate() }
         // 5.7.0：安装界面被系统覆盖（如三星睡眠模式）返回后，恢复安装弹窗
         safeStep("onResume-恢复安装界面") { restoreHomeInstall() }
@@ -772,14 +774,12 @@ class MainActivity : Activity() {
 
     // ===== 5.7.0 首页自动检测更新 =====
 
-    /** 冷启动/回前台时判断是否需要自动检测：开关开、本次未检测过、距上次 >30 分钟 */
+    /** 5.8.0：打开应用时检查一次——开关开、本次进程未检测过即可，不再有 30 分钟节流 */
     private fun maybeAutoCheckUpdate() {
         if (autoCheckDone) return
         if (!settings.autoCheckUpdate) return
-        val now = System.currentTimeMillis()
-        if (now - settings.lastAutoCheckMs < 30 * 60 * 1000L) return
         autoCheckDone = true
-        settings.lastAutoCheckMs = now
+        settings.lastAutoCheckMs = System.currentTimeMillis()
         UpdateManager.checkForUpdate(this) { info, error ->
             // 自动检测静默进行：失败/已是最新不打扰用户，仅有新版本才弹窗
             if (error == null && info != null && info.versionCode != settings.ignoredUpdateCode) {

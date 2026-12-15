@@ -245,8 +245,9 @@
                 android:textSize="10sp"
                 android:textColor="#8BC34A" />
 
-            <!-- 版本行：自动更新开关 + 检查更新 + 版本号，同一行左对齐紧凑排列，禁止换行。
-                 5.7.0：最左侧加「自动检测更新」开关（默认开）；5.5.0 起缩小字号保证版本显示完整。 -->
+            <!-- 版本行：小开关 + 检查更新 + 版本号，同一行左对齐紧凑排列，禁止换行。
+                 5.8.0：去掉「自动更新」文字、改用小开关（无文字标签）放最左，
+                 把省下的宽度留给「检查更新」与完整版本号，圆屏上不再被截断。 -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -258,16 +259,18 @@
                     android:id="@+id/home_sw_auto_update"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="自动更新"
-                    android:textSize="9sp"
-                    android:textColor="#AAAAAA"
-                    android:switchMinWidth="30dp" />
+                    android:showText="false"
+                    android:switchMinWidth="0dp"
+                    android:thumb="@drawable/switch_thumb_small"
+                    android:track="@drawable/switch_track_small"
+                    android:minHeight="0dp"
+                    android:minWidth="0dp" />
 
                 <TextView
                     android:id="@+id/home_btn_check_update"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
+                    android:layout_marginStart="6dp"
                     android:text="检查更新"
                     android:textSize="9sp"
                     android:textColor="#64B5F6"
@@ -280,7 +283,7 @@
                     android:id="@+id/home_about_version"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="5dp"
                     android:singleLine="true"
                     android:maxLines="1"
                     android:textSize="9sp"

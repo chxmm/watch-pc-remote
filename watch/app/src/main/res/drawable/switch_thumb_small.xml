@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 关于页「自动更新」专用小开关滑块：小圆点，开启白色、关闭浅灰 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <shape android:shape="oval">
+            <size android:width="13dp" android:height="13dp" />
+            <solid android:color="#FFFFFF" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="oval">
+            <size android:width="13dp" android:height="13dp" />
+            <solid android:color="#E0E0E0" />
+        </shape>
+    </item>
+</selector>

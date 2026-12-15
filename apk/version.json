@@ -1,11 +1,11 @@
 {
-  "versionCode": 5070,
-  "versionName": "5.7.0",
-  "build": 53,
-  "notes": "新增自动检测更新（默认开，设置页可开关并有提示）：打开应用发现新版本时首页弹出可滑动窗口，可选下载安装/稍后/本次不更新/关闭自动更新。覆盖安装保留设置，签名不变。",
+  "versionCode": 5080,
+  "versionName": "5.8.0",
+  "build": 54,
+  "notes": "修复「设置-关于」版本行：去掉「自动更新」文字、改用小开关放左侧，「检查更新」与版本号可完整显示不再被截断；自动检测更新改为打开应用检查一次、本次使用期间不再重复检查（去掉30分钟节流）。覆盖安装保留设置，签名不变。",
   "apkUrls": [
-    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v5.7.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
+    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v5.8.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "ffd3a2912b73ebc80f49d29a63bc242f"
+  "md5": "1d06e4a55d4957686ca4c056fa694d01"
 }
