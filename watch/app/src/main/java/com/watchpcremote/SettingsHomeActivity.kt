@@ -18,10 +18,14 @@ import android.view.View
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory
+import java.io.File
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * 设置分类首页（2.12.0 新增）。
@@ -125,7 +129,13 @@ class SettingsHomeActivity : Activity() {
     // ===== 5.4.0 应用内检查更新 =====
 
     private var updateDlg: AlertDialog? = null
-    private var progressDlg: ProgressDialog? = null
+    private var progressDlg: AlertDialog? = null   // 5.6.0 自定义下载对话框
+    private var installDlg: AlertDialog? = null    // 5.6.0 下载完成后的安装对话框
+    private var pendingInfo: UpdateManager.UpdateInfo? = null  // 当前待安装的版本信息
+    private var pendingApk: File? = null           // 已下载/已缓存的安装包，返回后可重试安装
+
+    // 权限设置页返回后继续流程
+    private var permissionRequestCode = 1001
 
     private fun bindCheckUpdate() {
         try {
@@ -153,6 +163,7 @@ class SettingsHomeActivity : Activity() {
 
     private fun showUpdateDialog(info: UpdateManager.UpdateInfo) {
         try {
+            pendingInfo = info
             val title = "发现新版本 v${info.versionName}"
             val body = buildString {
                 if (info.notes.isNotBlank()) append(info.notes).append("\n\n")
@@ -175,32 +186,101 @@ class SettingsHomeActivity : Activity() {
         if (!canInstall()) {
             Toast.makeText(this, "请先允许本应用安装未知应用", Toast.LENGTH_LONG).show()
             try {
-                startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                startActivityForResult(
+                    Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")),
+                    permissionRequestCode
+                )
             } catch (e: Throwable) {
-                try { startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)) } catch (e2: Throwable) {}
+                try {
+                    startActivityForResult(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS), permissionRequestCode)
+                } catch (e2: Throwable) {}
             }
             return
         }
-        progressDlg = ProgressDialog(this).apply {
-            setTitle("下载中")
-            setMessage("正在下载 v${info.versionName}…")
-            setProgressStyle(ProgressDialog.STYLE_HORIZONTAL)
-            max = 100
-            setCancelable(false)
-            show()
+        // 5.6.0：先扫缓存——之前下过且校验通过就直接用，不重复下载（防三星睡眠模式反复下）
+        val cached = UpdateManager.cachedApk(this, info)
+        if (cached != null) {
+            pendingApk = cached
+            showInstallDialog(info)
+            return
         }
-        UpdateManager.download(this, info,
-            progress = { p -> try { progressDlg?.progress = p } catch (e: Throwable) {} },
-            done = { file, error ->
-                try { progressDlg?.dismiss() } catch (e: Throwable) {}
-                progressDlg = null
-                if (error != null || file == null) {
-                    Toast.makeText(this, "下载失败：$error", Toast.LENGTH_LONG).show()
-                    return@download
+        showDownloadDialog(info)
+    }
+
+    /** 自定义下载对话框：MB 进度 + 速度 + 预计剩余时间 */
+    private fun showDownloadDialog(info: UpdateManager.UpdateInfo) {
+        try {
+            val view = layoutInflater.inflate(R.layout.dialog_download, null)
+            val bar = view.findViewById<ProgressBar>(R.id.dl_bar)
+            val sizeTv = view.findViewById<TextView>(R.id.dl_size)
+            val speedTv = view.findViewById<TextView>(R.id.dl_speed)
+            bar.max = 100
+            progressDlg = AlertDialog.Builder(this)
+                .setView(view)
+                .setCancelable(false)
+                .show()
+            UpdateManager.download(this, info,
+                progress = { p ->
+                    try {
+                        val pct = if (p.total > 0) (p.downloaded * 100f / p.total).roundToInt().coerceIn(0, 100) else 0
+                        bar.progress = pct
+                        sizeTv.text = String.format(Locale.US, "%.1f / %.1f MB",
+                            p.downloaded / 1048576f, p.total / 1048576f)
+                        speedTv.text = formatSpeedEta(p.speedBps, p.etaSec)
+                    } catch (e: Throwable) {}
+                },
+                done = { file, error ->
+                    try { progressDlg?.dismiss() } catch (e: Throwable) {}
+                    progressDlg = null
+                    if (error != null || file == null) {
+                        Toast.makeText(this, "下载失败：$error", Toast.LENGTH_LONG).show()
+                        return@download
+                    }
+                    pendingApk = file
+                    showInstallDialog(info)
                 }
-                installApk(file)
-            }
-        )
+            )
+        } catch (e: Throwable) {
+            Log.e("SettingsHomeActivity", "显示下载框失败", e)
+            Toast.makeText(this, "显示下载框失败", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** 5.6.0：下载完成后的安装界面，中间圆形按钮可反复点，重新调起系统安装管理器 */
+    private fun showInstallDialog(info: UpdateManager.UpdateInfo) {
+        try {
+            pendingInfo = info
+            if (installDlg?.isShowing == true) return
+            val view = layoutInflater.inflate(R.layout.dialog_install, null)
+            view.findViewById<TextView>(R.id.in_title).text = "v${info.versionName} 已下载完成"
+            val retry = view.findViewById<View>(R.id.in_retry)
+            retry.setOnClickListener { installApk(pendingApk ?: return@setOnClickListener) }
+            installDlg = AlertDialog.Builder(this)
+                .setView(view)
+                .setCancelable(true)
+                .setNegativeButton("稍后") { _, _ -> clearPending() }
+                .setOnCancelListener { clearPending() }
+                .show()
+        } catch (e: Throwable) {
+            Log.e("SettingsHomeActivity", "显示安装框失败", e)
+            Toast.makeText(this, "显示安装框失败", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** 速度 + 预计剩余时间，小字一行 */
+    private fun formatSpeedEta(speed: Long, etaSec: Long): String {
+        val speedText = when {
+            speed >= 1048576L -> String.format(Locale.US, "%.1f MB/s", speed / 1048576f)
+            speed >= 1024L -> String.format(Locale.US, "%.0f KB/s", speed / 1024f)
+            speed > 0 -> "$speed B/s"
+            else -> "计算中…"
+        }
+        val etaText = when {
+            etaSec < 0 -> "预计剩余 --"
+            etaSec >= 60 -> "预计剩余 ${etaSec / 60}分${etaSec % 60}秒"
+            else -> "预计剩余 ${etaSec}秒"
+        }
+        return "$speedText · $etaText"
     }
 
     private fun canInstall(): Boolean {
@@ -208,7 +288,7 @@ class SettingsHomeActivity : Activity() {
         return try { packageManager.canRequestPackageInstalls() } catch (e: Throwable) { false }
     }
 
-    private fun installApk(file: java.io.File) {
+    private fun installApk(file: File) {
         try {
             UpdateManager.install(this, file)
         } catch (e: Throwable) {
@@ -217,9 +297,39 @@ class SettingsHomeActivity : Activity() {
         }
     }
 
+    /** 5.6.0：用户主动退出安装界面——清空待装状态，但保留 cacheDir/update.apk 供下次直接安装 */
+    private fun clearPending() {
+        installDlg = null
+        pendingApk = null
+    }
+
+    /** 从权限设置页返回后：已授权且有待安装信息 → 继续下载/安装流程，回到更新界面 */
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != permissionRequestCode) return
+        val info = pendingInfo ?: return
+        if (canInstall()) {
+            try { updateDlg?.dismiss() } catch (e: Throwable) {}
+            startDownload(info)
+        }
+    }
+
+    /** 5.6.0：安装界面/权限页被系统覆盖（如三星睡眠模式）返回后，恢复更新界面 */
+    override fun onResume() {
+        super.onResume()
+        try {
+            if (pendingApk != null && pendingApk!!.exists() && installDlg?.isShowing != true) {
+                pendingInfo?.let { showInstallDialog(it) }
+            }
+        } catch (e: Throwable) {
+            Log.w("SettingsHomeActivity", "恢复安装界面失败", e)
+        }
+    }
+
     override fun onDestroy() {
         try { updateDlg?.dismiss() } catch (e: Throwable) {}
         try { progressDlg?.dismiss() } catch (e: Throwable) {}
+        try { installDlg?.dismiss() } catch (e: Throwable) {}
         super.onDestroy()
     }
 

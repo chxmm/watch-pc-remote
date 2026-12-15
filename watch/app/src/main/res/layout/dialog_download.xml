@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 5.6.0 下载进度：速度/剩余时间在上是小字；中间显示「已下 MB / 总 MB」与水平进度条 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="center_horizontal"
+    android:paddingStart="18dp"
+    android:paddingEnd="18dp"
+    android:paddingTop="16dp"
+    android:paddingBottom="14dp">
+
+    <TextView
+        android:id="@+id/dl_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="下载中"
+        android:textSize="15sp"
+        android:textColor="#FFFFFF"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/dl_speed"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="准备中…"
+        android:textSize="10sp"
+        android:textColor="#9E9E9E" />
+
+    <TextView
+        android:id="@+id/dl_size"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="0 / 0 MB"
+        android:textSize="13sp"
+        android:textColor="#64B5F6"
+        android:singleLine="true" />
+
+    <ProgressBar
+        android:id="@+id/dl_bar"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="8dp"
+        android:layout_marginTop="8dp"
+        android:max="100"
+        android:progress="0" />
+</LinearLayout>

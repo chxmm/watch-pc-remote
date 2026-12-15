@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 5.6.0 下载完成后的安装界面：中间一个圆形刷新按钮，点一下重新调起系统安装管理器；
+     三星睡眠模式下返回本界面后可反复点击重试，不再重新下载 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="center_horizontal"
+    android:paddingStart="18dp"
+    android:paddingEnd="18dp"
+    android:paddingTop="18dp"
+    android:paddingBottom="16dp">
+
+    <TextView
+        android:id="@+id/in_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="已下载完成"
+        android:textSize="15sp"
+        android:textColor="#FFFFFF"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/in_hint"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="5dp"
+        android:text="点下方圆圈调起安装"
+        android:textSize="10sp"
+        android:textColor="#9E9E9E" />
+
+    <FrameLayout
+        android:id="@+id/in_retry"
+        android:layout_width="72dp"
+        android:layout_height="72dp"
+        android:layout_marginTop="14dp"
+        android:background="@drawable/circle_install"
+        android:clickable="true"
+        android:focusable="true">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:text="↻"
+            android:textSize="34sp"
+            android:textColor="#FFFFFF" />
+    </FrameLayout>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="安装时请在系统界面点「安装」确认"
+        android:textSize="10sp"
+        android:textColor="#888888" />
+</LinearLayout>
