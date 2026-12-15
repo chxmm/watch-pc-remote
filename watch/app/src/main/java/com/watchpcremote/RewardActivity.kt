@@ -152,7 +152,7 @@ class RewardActivity : Activity() {
     }
 
     private fun scrollReward(forward: Boolean) {
-        crownScroll?.scroll(rewardScroll, forward, 56, resources.displayMetrics.density)
+        crownScroll?.scroll(rewardScroll, forward, settings.crownStepDp, resources.displayMetrics.density)
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()

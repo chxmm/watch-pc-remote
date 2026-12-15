@@ -410,7 +410,7 @@ class SettingsHomeActivity : Activity() {
     }
 
     private fun scrollHome(forward: Boolean) {
-        crownScroll?.scroll(homeScroll, forward, 56, resources.displayMetrics.density)
+        crownScroll?.scroll(homeScroll, forward, settings.crownStepDp, resources.displayMetrics.density)
     }
 
     private fun appVersion(): String = try {

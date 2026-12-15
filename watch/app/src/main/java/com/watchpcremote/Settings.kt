@@ -43,6 +43,11 @@ class Settings(context: Context) {
     val scrollStepLevels = listOf(1, 2, 3, 5, 8)
     val scrollStepLabels = listOf("1格", "2格", "3格", "5格", "8格")
 
+    // 6.1.0 表冠/滚动每条指令的滑动幅度（dp）。小米 Watch 5 等实体表冠机型一次上报表冠位移偏大，
+    // 原来固定 56dp 会「一碰就滑很远」，这里做成可调，默认调小到 20dp（小）。
+    val crownStepLevels = listOf(12, 20, 32, 46, 56)
+    val crownStepLabels = listOf("极小", "小", "标准", "大", "很大")
+
     // 刷视频翻页方式：0=方向键上/下 1=W/S 键 2=鼠标滚轮
     // 不同 App/网页只认其中一种（有的只认方向键、有的只认 WASD、有的只认滚轮），故做成可切换
     val videoScrollLabels = listOf("方向键 ↑↓", "W / S 键", "鼠标滚轮")
@@ -75,7 +80,7 @@ class Settings(context: Context) {
     val recenterScreenSizes = listOf(1280 to 720, 1920 to 1080, 2560 to 1440, 3840 to 2160)
 
     // 佩戴方式：陀螺仪坐标系固定在表上，戴手腕相对"拿在手上"朝向变了，需做镜像补偿
-    // 0=拿在手上(默认,保持旧行为) 1=左手腕 2=右手腕
+    // 0=拿在手上 1=左手腕(6.1.0 起默认) 2=右手腕
     val wearLabels = listOf("拿在手上", "左手腕", "右手腕")
 
     // ---------- 当前值（索引，读取时一律钳制）----------
@@ -94,6 +99,12 @@ class Settings(context: Context) {
     var scrollStepIndex: Int
         get() = sp.getInt("scroll_step", 0).coerceIn(0, scrollStepLevels.lastIndex)
         set(v) = sp.edit().putInt("scroll_step", v.coerceIn(0, scrollStepLevels.lastIndex)).apply()
+
+    /** 表冠/滚动幅度档位索引：默认 1 = 小（20dp），解决实体表冠一次滑太远 */
+    var crownStepIndex: Int
+        get() = sp.getInt("crown_step", 1).coerceIn(0, crownStepLevels.lastIndex)
+        set(v) = sp.edit().putInt("crown_step", v.coerceIn(0, crownStepLevels.lastIndex)).apply()
+    val crownStepDp: Int get() = crownStepLevels[crownStepIndex]
 
     var vibrationIndex: Int
         get() = sp.getInt("vibration", 2).coerceIn(0, vibrationLevels.lastIndex)
@@ -122,9 +133,9 @@ class Settings(context: Context) {
         set(v) = sp.edit().putInt("recenter_screen", v.coerceIn(0, recenterScreenLabels.lastIndex)).apply()
     val recenterScreen: Pair<Int, Int> get() = recenterScreenSizes[recenterScreenIndex]
 
-    /** 佩戴方式索引：默认 0=拿在手上，保持旧版行为不变；读取一律钳制 */
+    /** 佩戴方式索引：6.1.0 起默认 1=左手腕；读取一律钳制 */
     var wearIndex: Int
-        get() = sp.getInt("wear", 0).coerceIn(0, wearLabels.lastIndex)
+        get() = sp.getInt("wear", 1).coerceIn(0, wearLabels.lastIndex)
         set(v) = sp.edit().putInt("wear", v.coerceIn(0, wearLabels.lastIndex)).apply()
 
     /** 手势方向微调：戴左手/右手/拿手上时，若某方向反了可用这两个开关单独翻转 */
@@ -167,9 +178,9 @@ class Settings(context: Context) {
         get() = sp.getBoolean("watch_keep_awake", true)
         set(v) = sp.edit().putBoolean("watch_keep_awake", v).apply()
 
-    /** 遥控防熄屏（发给电脑）：鼠标模式下定时发无害心跳，阻止电脑息屏/睡眠（默认开） */
+    /** 遥控防熄屏（发给电脑）：鼠标模式下定时发无害心跳，阻止电脑息屏/睡眠。6.1.0 起默认关 */
     var keepAwake: Boolean
-        get() = sp.getBoolean("keep_awake", true)
+        get() = sp.getBoolean("keep_awake", false)
         set(v) = sp.edit().putBoolean("keep_awake", v).apply()
 
     /**
@@ -186,13 +197,13 @@ class Settings(context: Context) {
 
     /**
      * 手表熄屏时间：开启「手表常亮」后，无操作多久让手表屏幕熄灭（毫秒）。
-     * 0 = 一直常亮（只要 App 在前台）。默认 0。
+     * 0 = 一直常亮（只要 App 在前台）。6.1.0 起默认 2 = 30秒（不再默认常亮）。
      * 到点后清除 FLAG_KEEP_SCREEN_ON 让系统熄屏；再有任何操作会自动重新点亮并重新计时。
      */
     val screenOffTimeoutLevels = listOf(0L, 15000L, 30000L, 60000L, 120000L)
     val screenOffTimeoutLabels = listOf("常亮不熄", "15秒", "30秒", "60秒", "2分钟")
     var screenOffTimeoutIndex: Int
-        get() = sp.getInt("screen_off_timeout_index", 0).coerceIn(0, screenOffTimeoutLevels.lastIndex)
+        get() = sp.getInt("screen_off_timeout_index", 2).coerceIn(0, screenOffTimeoutLevels.lastIndex)
         set(v) = sp.edit().putInt("screen_off_timeout_index", v.coerceIn(0, screenOffTimeoutLevels.lastIndex)).apply()
     val screenOffTimeoutMs: Long get() = screenOffTimeoutLevels[screenOffTimeoutIndex]
 

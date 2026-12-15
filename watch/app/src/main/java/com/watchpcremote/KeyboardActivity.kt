@@ -262,7 +262,7 @@ class KeyboardActivity : Activity() {
     }
 
     private fun scrollContent(forward: Boolean) {
-        crownScroll?.scroll(findViewById(R.id.keyboard_scroll), forward, 56, resources.displayMetrics.density)
+        crownScroll?.scroll(findViewById(R.id.keyboard_scroll), forward, Settings(this).crownStepDp, resources.displayMetrics.density)
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()

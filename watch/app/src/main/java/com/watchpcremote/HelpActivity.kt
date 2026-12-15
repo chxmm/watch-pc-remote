@@ -200,7 +200,7 @@ class HelpActivity : Activity() {
 
     /** 真正滚动内容区：统一走 CrownScrollHelper（含表冠反转 + 震动），60ms 节流 */
     private fun scrollHelp(forward: Boolean) {
-        crownScroll?.scroll(helpScroll, forward, 56, resources.displayMetrics.density)
+        crownScroll?.scroll(helpScroll, forward, settings.crownStepDp, resources.displayMetrics.density)
     }
 
     /** 圆屏模式下上下左右留白，内容不被圆边裁切。加在内容容器上，随内容一起滚动 */

@@ -42,7 +42,7 @@ class SettingsActivity : Activity() {
             ),
             "scroll" to listOf(
                 R.id.row_scroll_interval, R.id.row_scroll_step, R.id.row_video_scroll,
-                R.id.row_invert_scroll, R.id.row_invert_crown
+                R.id.row_invert_scroll, R.id.row_invert_crown, R.id.row_crown_step
             ),
             "vibration" to listOf(R.id.row_vibration, R.id.row_vibration_every),
             "lock" to listOf(R.id.row_hide_trigger)
@@ -141,6 +141,7 @@ class SettingsActivity : Activity() {
         R.id.help_hide_trigger to "hide_trigger",
         R.id.help_invert_scroll to "invert_scroll",
         R.id.help_invert_crown to "invert_crown",
+        R.id.help_crown_step to "crown_step",
         R.id.help_keep_awake to "keep_awake",
         R.id.help_keep_awake_interval to "keep_awake_interval",
         R.id.help_watch_keep_awake to "watch_keep_awake",
@@ -165,8 +166,9 @@ class SettingsActivity : Activity() {
         Row(R.id.row_hide_trigger, "锁屏方式") { s.hideActionLabels[s.hideActionIndex] },
         Row(R.id.row_invert_scroll, "翻页方向反转") { if (s.invertScroll) "开" else "关" },
         Row(R.id.row_invert_crown, "表冠方向反转") { if (s.invertCrown) "开" else "关" },
+        Row(R.id.row_crown_step, "表冠滑动幅度") { s.crownStepLabels[s.crownStepIndex] },
         Row(R.id.row_keep_awake, "电脑防熄屏") { if (s.keepAwake) "开" else "关" },
-        Row(R.id.row_keep_awake_interval, "电脑心跳间隔") { s.keepAwakeIntervalLabels[s.keepAwakeIntervalIndex] },
+        Row(R.id.row_keep_awake_interval, "心跳间隔") { s.keepAwakeIntervalLabels[s.keepAwakeIntervalIndex] },
         Row(R.id.row_watch_keep_awake, "手表常亮") { if (s.watchKeepAwake) "开" else "关" },
         Row(R.id.row_screen_off_timeout, "熄屏时间") { s.screenOffTimeoutLabels[s.screenOffTimeoutIndex] }
     )
@@ -213,6 +215,7 @@ class SettingsActivity : Activity() {
             R.id.row_hide_trigger to { s.hideActionIndex = (s.hideActionIndex + 1) % s.hideActionLabels.size },
             R.id.row_invert_scroll to { s.invertScroll = !s.invertScroll },
             R.id.row_invert_crown to { s.invertCrown = !s.invertCrown },
+            R.id.row_crown_step to { s.crownStepIndex = (s.crownStepIndex + 1) % s.crownStepLevels.size },
             R.id.row_keep_awake to { s.keepAwake = !s.keepAwake },
             R.id.row_keep_awake_interval to { s.keepAwakeIntervalIndex = (s.keepAwakeIntervalIndex + 1) % s.keepAwakeIntervalLevels.size },
             R.id.row_watch_keep_awake to { s.watchKeepAwake = !s.watchKeepAwake },
@@ -234,12 +237,13 @@ class SettingsActivity : Activity() {
                 // 因为 0=仅左右会导致手势上下动不了，恢复默认不能把这个老 bug 带回来
                 s.sensitivityIndex = 2; s.deadzoneIndex = 1; s.axisIndex = 2
                 s.recenterScreenIndex = 1
-                s.wearIndex = 0; s.invertGestureX = false; s.invertGestureY = false
+                s.wearIndex = 1; s.invertGestureX = false; s.invertGestureY = false
                 s.scrollIntervalIndex = 2; s.scrollStepIndex = 0; s.videoScrollIndex = 2
                 s.vibrationIndex = 2; s.vibrationEveryIndex = 0
                 s.hideActionIndex = 0; s.invertScroll = false; s.invertCrown = false
-                s.keepAwake = true; s.keepAwakeIntervalIndex = 0
-                s.watchKeepAwake = true; s.screenOffTimeoutIndex = 0
+                s.crownStepIndex = 1
+                s.keepAwake = false; s.keepAwakeIntervalIndex = 0
+                s.watchKeepAwake = true; s.screenOffTimeoutIndex = 2
                 refresh()
                 Toast.makeText(this, "已恢复默认", Toast.LENGTH_SHORT).show()
             } catch (e: Throwable) {
@@ -247,14 +251,10 @@ class SettingsActivity : Activity() {
             }
         }
         findViewById<Button>(R.id.btn_back)?.setOnClickListener {
-            // 从分类首页进来的，返回分类首页；兼容旧直接入口则结束本页
-            if (intent.hasExtra(EXTRA_CATEGORY)) {
-                try {
-                    startActivity(Intent(this, SettingsHomeActivity::class.java))
-                } catch (e: Throwable) {
-                    Log.e("SettingsActivity", "返回分类首页失败", e)
-                }
-            }
+            // 6.1.0：直接 finish() 回到上一层的设置首页。
+            // 旧代码在这里再 startActivity(SettingsHomeActivity)，返回栈变成
+            // 「首页 → 二级页 → 新首页」，在新首页点返回会回到二级页、二级页再返回又新建首页，
+            // 表现就是「返回键在设置里来回打转、退不出去」。手势返回不会新建页面所以没这个问题。
             finish()
         }
 
@@ -342,9 +342,9 @@ class SettingsActivity : Activity() {
         }
     }
 
-    /** 真正滚动：统一走 CrownScrollHelper（含表冠反转 + 震动），60ms 节流、每次 72dp */
+    /** 真正滚动：统一走 CrownScrollHelper（含表冠反转 + 震动），幅度按「表冠滑动幅度」设置 */
     private fun scrollSettings(forward: Boolean) {
-        crownScroll?.scroll(settingsScroll, forward, 56, resources.displayMetrics.density)
+        crownScroll?.scroll(settingsScroll, forward, s.crownStepDp, resources.displayMetrics.density)
     }
 
     private fun appVersion(): String = try {

@@ -112,8 +112,9 @@ class ShortcutsActivity : Activity() {
         btnRestore = findViewById(R.id.btn_restore_hidden)
         btnEdit = findViewById(R.id.btn_edit_shortcuts)
         btnRestore.setOnClickListener { showRestoreHidden() }
-        // 5.5.0：长按「显示已隐藏」恢复默认排序与显示状态
+        // 5.5.0：长按「显示已隐藏」恢复默认排序与显示状态；6.1.0 底部新增独立「重置」按钮（点它同样恢复默认）
         btnRestore.setOnLongClickListener { resetToDefault(); true }
+        findViewById<Button>(R.id.btn_reset_shortcuts)?.setOnClickListener { resetToDefault() }
         btnEdit.setOnClickListener { toggleEditMode() }
         findViewById<Button>(R.id.btn_back_shortcuts).setOnClickListener { finish() }
 
@@ -520,7 +521,7 @@ class ShortcutsActivity : Activity() {
     private fun scrollContent(forward: Boolean) {
         // 双保险：即使事件漏进来，拖动中也绝不滚动
         if (draggingId != null) return
-        crownScroll?.scroll(scrollView(), forward, 56, resources.displayMetrics.density)
+        crownScroll?.scroll(scrollView(), forward, settings.crownStepDp, resources.displayMetrics.density)
     }
 
     private fun scrollView(): ScrollView = findViewById(R.id.shortcuts_scroll)

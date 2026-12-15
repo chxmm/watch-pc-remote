@@ -271,7 +271,7 @@ class BluetoothActivity : Activity() {
 
     /** 真正滚动内容区：统一走 CrownScrollHelper（含表冠反转 + 震动） */
     private fun scrollBt(forward: Boolean) {
-        crownScroll?.scroll(btScroll, forward, 56, resources.displayMetrics.density)
+        crownScroll?.scroll(btScroll, forward, settings.crownStepDp, resources.displayMetrics.density)
     }
 
     // ---------------- 已配对设备（下半区） ----------------

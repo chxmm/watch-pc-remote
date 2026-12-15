@@ -89,8 +89,7 @@ class MainActivity : Activity() {
         private const val MODE_IDLE = 0
         private const val MODE_MOUSE = 1
         private const val MODE_VIDEO = 2
-        // 首页表冠滚动步幅：与设置页/帮助页保持一致（3.3.0 由 18 上调为 56）
-        private const val IDLE_SCROLL_STEP_DP = 56
+        // 6.1.0：首页表冠滚动步幅改为读「表冠滑动幅度」设置（settings.crownStepDp），不再写死 56dp
         // 5.8.0：进程级「本次打开已自动检查」标志——冷启动检查一次后，本次使用期间
         // 切页面/回前台都不再重复检查；只有下次真正重新打开应用（进程重启）才再查一次。
         private var autoCheckDone = false
@@ -732,7 +731,7 @@ class MainActivity : Activity() {
         // 3.2.0 起改为平滑跟随：表冠只累加目标位置，动画逐帧逼近，连续跟手、不再一顿一顿。
         if (mode == MODE_IDLE) {
             val moved = idleScroll?.scroll(
-                mainScroll, forward, IDLE_SCROLL_STEP_DP, resources.displayMetrics.density
+                mainScroll, forward, settings.crownStepDp, resources.displayMetrics.density
             ) ?: false
             if (moved) crownVibration()
             return
