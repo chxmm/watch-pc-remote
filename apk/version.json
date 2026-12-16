@@ -1,11 +1,11 @@
 {
-  "versionCode": 6080,
-  "versionName": "6.8.0",
-  "build": 64,
-  "notes": "① 锁屏延迟时间默认值从 0.5 秒调整为 0.3 秒（更稳妥、不容易漏步）；②「锁屏与安全」页在「锁屏方式」下方延长出一块：加一行说明「点击高级设置调整锁屏方式与延迟时间」和一个「高级设置」按钮，点它直接进入高级设置（与右侧 ? 帮助按钮指向同一个页面、同一份数据，改一处两处同步）；问号按钮保持不动。覆盖安装保留设置，签名不变。",
+  "versionCode": 6090,
+  "versionName": "6.9.0",
+  "build": 65,
+  "notes": "① 从「锁屏与安全」页的「高级设置」按钮进入后，直接显示模式与延迟时间设置，跳过原来那一大段介绍文字，标题改为「高级设置」，更快更好用；② 右侧「?」仍进完整帮助说明页（介绍照旧保留），两个入口的设置数据完全一致；③ 设置页「高级设置」上方的提示字号调大到与按钮一致并加括号：（点击高级设置调整锁屏方式与延迟时间）。覆盖安装保留设置，签名不变。",
   "apkUrls": [
-    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v6.8.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
+    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v6.9.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "968209ae076ac5eed7c3e0bf72e0214b"
+  "md5": "f2704bd2206dae0d54a3233b89126d0b"
 }

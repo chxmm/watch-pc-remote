@@ -23,6 +23,8 @@ class HelpActivity : Activity() {
 
     companion object {
         const val EXTRA_KEY = "help_key"
+        // 6.9.0：从设置页「高级设置」按钮进入时只显示模式+延迟，跳过那一大段介绍文字
+        const val EXTRA_ONLY_ADVANCED = "only_advanced"
     }
 
     private lateinit var settings: Settings
@@ -38,16 +40,23 @@ class HelpActivity : Activity() {
 
             val key = intent.getStringExtra(EXTRA_KEY)
             val entry = HelpContent.get(key)
-
-            // 顶部标题 = 所点选项的名称
-            findViewById<TextView>(R.id.help_title).text = entry.title
-            findViewById<TextView>(R.id.help_summary).text = entry.summary
+            // 6.9.0：从「高级设置」按钮进来，只显示模式+延迟，不要介绍文字
+            val onlyAdvanced = intent.getBooleanExtra(EXTRA_ONLY_ADVANCED, false)
             helpScroll = findViewById(R.id.help_scroll)
 
-            renderPoints(entry)
-
-            // 只有锁屏方式才显示页内高级设置
-            if (key == "hide_trigger") renderLockExtras()
+            if (onlyAdvanced) {
+                // 精简页：标题改「高级设置」，隐藏简介与说明条目，直接渲染高级设置
+                findViewById<TextView>(R.id.help_title).text = "高级设置"
+                findViewById<View>(R.id.help_summary).visibility = View.GONE
+                findViewById<View>(R.id.help_points).visibility = View.GONE
+                renderLockExtras()
+            } else {
+                // 完整帮助页（右侧 ? 入口）：标题=选项名，含介绍与说明条目
+                findViewById<TextView>(R.id.help_title).text = entry.title
+                findViewById<TextView>(R.id.help_summary).text = entry.summary
+                renderPoints(entry)
+                if (key == "hide_trigger") renderLockExtras()
+            }
 
             applyRoundPadding()
             findViewById<Button>(R.id.btn_help_back)?.setOnClickListener { finish() }

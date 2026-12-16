@@ -285,13 +285,14 @@ class SettingsActivity : Activity() {
             }
         }
 
-        // 6.8.0：锁屏方式下方的「高级设置」按钮 → 与右侧 ? 同一个帮助页（页内含模式+延迟高级设置）
+        // 6.9.0：锁屏方式下方的「高级设置」按钮 → 直接进入精简页（只显示模式+延迟，无介绍文字）
         try {
             findViewById<View>(R.id.btn_lock_advanced)?.setOnClickListener {
                 try {
                     startActivity(
                         Intent(this, HelpActivity::class.java)
                             .putExtra(HelpActivity.EXTRA_KEY, "hide_trigger")
+                            .putExtra(HelpActivity.EXTRA_ONLY_ADVANCED, true)
                     )
                 } catch (e: Throwable) {
                     Log.e("SettingsActivity", "打开高级设置失败", e)
