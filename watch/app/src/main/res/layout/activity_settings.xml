@@ -616,6 +616,36 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
+        <!-- 6.8.0：锁屏方式下方延长出高级设置入口，点它进入调整模式与延迟时间（与右侧 ? 同一个功能、同一份数据） -->
+        <LinearLayout
+            android:id="@+id/lock_advanced_area"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="点击高级设置调整锁屏方式与延迟时间"
+                android:textSize="9sp"
+                android:textColor="#9E9E9E"
+                android:singleLine="true" />
+
+            <Button
+                android:id="@+id/btn_lock_advanced"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="高级设置"
+                android:textSize="11sp"
+                android:background="@drawable/btn_round"
+                android:textColor="#FFFFFF"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp" />
+        </LinearLayout>
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

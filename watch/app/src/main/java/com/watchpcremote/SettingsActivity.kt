@@ -90,6 +90,14 @@ class SettingsActivity : Activity() {
                 Log.w("SettingsActivity", "过滤行失败 id=${row.btnId}", e)
             }
         }
+        // 6.8.0：锁屏方式的「高级设置」入口只在「锁屏与安全」页出现（无分类的全部设置页也显示）
+        try {
+            val lockAreaShow = category == null || category == "lock"
+            findViewById<View>(R.id.lock_advanced_area)?.visibility =
+                if (lockAreaShow) View.VISIBLE else View.GONE
+        } catch (e: Throwable) {
+            Log.w("SettingsActivity", "高级设置入口显隐失败", e)
+        }
         // 关于卡片已移到分类首页
         findViewById<View>(R.id.about_card)?.visibility = View.GONE
 
@@ -275,6 +283,23 @@ class SettingsActivity : Activity() {
             } catch (e: Throwable) {
                 Log.w("SettingsActivity", "绑定说明按钮失败 id=$viewId", e)
             }
+        }
+
+        // 6.8.0：锁屏方式下方的「高级设置」按钮 → 与右侧 ? 同一个帮助页（页内含模式+延迟高级设置）
+        try {
+            findViewById<View>(R.id.btn_lock_advanced)?.setOnClickListener {
+                try {
+                    startActivity(
+                        Intent(this, HelpActivity::class.java)
+                            .putExtra(HelpActivity.EXTRA_KEY, "hide_trigger")
+                    )
+                } catch (e: Throwable) {
+                    Log.e("SettingsActivity", "打开高级设置失败", e)
+                    Toast.makeText(this, "无法打开高级设置", Toast.LENGTH_SHORT).show()
+                }
+            }
+        } catch (e: Throwable) {
+            Log.w("SettingsActivity", "绑定高级设置按钮失败", e)
         }
 
         // 底部关于卡片：反馈邮箱 / 开发者 / 头像 / 版本

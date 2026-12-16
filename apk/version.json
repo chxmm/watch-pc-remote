@@ -1,11 +1,11 @@
 {
-  "versionCode": 6070,
-  "versionName": "6.7.0",
-  "build": 63,
-  "notes": "① 下载进度弹窗在进度条下方新增一行「下载线路：GitHub / 分享页」，实时显示本次实际使用的下载地址；测速选出的最快源被占用或失败自动回退时，线路名也会随之更新。覆盖安装保留设置，签名不变。",
+  "versionCode": 6080,
+  "versionName": "6.8.0",
+  "build": 64,
+  "notes": "① 锁屏延迟时间默认值从 0.5 秒调整为 0.3 秒（更稳妥、不容易漏步）；②「锁屏与安全」页在「锁屏方式」下方延长出一块：加一行说明「点击高级设置调整锁屏方式与延迟时间」和一个「高级设置」按钮，点它直接进入高级设置（与右侧 ? 帮助按钮指向同一个页面、同一份数据，改一处两处同步）；问号按钮保持不动。覆盖安装保留设置，签名不变。",
   "apkUrls": [
-    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v6.7.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
+    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v6.8.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "b3211aeed7098b53d61fa890e78f835c"
+  "md5": "968209ae076ac5eed7c3e0bf72e0214b"
 }

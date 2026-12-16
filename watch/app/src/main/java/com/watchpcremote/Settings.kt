@@ -120,7 +120,7 @@ class Settings(context: Context) {
 
     /** 先显示桌面后，过多久自动锁屏（毫秒）。限制在 50~10000ms（支持 0.1/0.2 秒） */
     var lockDelayMs: Int
-        get() = sp.getInt("lock_delay_ms", 500).coerceIn(50, 10000)
+        get() = sp.getInt("lock_delay_ms", 300).coerceIn(50, 10000)
         set(v) = sp.edit().putInt("lock_delay_ms", v.coerceIn(50, 10000)).apply()
 
     var axisIndex: Int
