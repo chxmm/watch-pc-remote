@@ -8,7 +8,13 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.AbsoluteSizeSpan
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.util.Log
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -283,6 +289,50 @@ class SettingsActivity : Activity() {
             } catch (e: Throwable) {
                 Log.w("SettingsActivity", "绑定说明按钮失败 id=$viewId", e)
             }
+        }
+
+        // 7.0.0：高级设置按钮排版——标题「高级设置」放大居中，说明文字并入按钮内部、按可用宽度自适应字号并换行不截断
+        try {
+            val adv = findViewById<Button>(R.id.btn_lock_advanced)
+            val title = "高级设置"
+            val hint = "点击调整锁屏方式与延迟时间"
+            adv.post {
+                try {
+                    val availW = (adv.width - adv.paddingLeft - adv.paddingRight)
+                        .coerceAtLeast(40).toFloat()
+                    val dm = resources.displayMetrics
+                    val paint = android.text.TextPaint()
+                    // 从大到小挑一个能把说明压进最多两行、又尽量大的字号（sp）
+                    var hintSp = 11
+                    for (cand in intArrayOf(11, 10, 9, 8, 7)) {
+                        paint.textSize = TypedValue.applyDimension(
+                            TypedValue.COMPLEX_UNIT_SP, cand.toFloat(), dm)
+                        val lines = Math.ceil((paint.measureText("（$hint）") / availW).toDouble()).toInt()
+                        if (lines <= 2) { hintSp = cand; break }
+                        hintSp = cand
+                    }
+                    val sb = SpannableStringBuilder()
+                    sb.append(title)
+                    sb.setSpan(StyleSpan(Typeface.BOLD), 0, title.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    sb.setSpan(
+                        AbsoluteSizeSpan(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14f, dm).toInt(), false),
+                        0, title.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    sb.append('\n')
+                    val hStart = sb.length
+                    sb.append("（$hint）")
+                    sb.setSpan(
+                        AbsoluteSizeSpan(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, hintSp.toFloat(), dm).toInt(), false),
+                        hStart, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    sb.setSpan(
+                        ForegroundColorSpan(Color.parseColor("#CFCFCF")),
+                        hStart, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    adv.text = sb
+                } catch (e: Throwable) {
+                    Log.w("SettingsActivity", "高级设置按钮排版失败", e)
+                }
+            }
+        } catch (e: Throwable) {
+            Log.w("SettingsActivity", "高级设置按钮排版初始化失败", e)
         }
 
         // 6.9.0：锁屏方式下方的「高级设置」按钮 → 直接进入精简页（只显示模式+延迟，无介绍文字）

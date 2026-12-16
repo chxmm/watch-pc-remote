@@ -1,11 +1,11 @@
 {
-  "versionCode": 6090,
-  "versionName": "6.9.0",
-  "build": 65,
-  "notes": "① 从「锁屏与安全」页的「高级设置」按钮进入后，直接显示模式与延迟时间设置，跳过原来那一大段介绍文字，标题改为「高级设置」，更快更好用；② 右侧「?」仍进完整帮助说明页（介绍照旧保留），两个入口的设置数据完全一致；③ 设置页「高级设置」上方的提示字号调大到与按钮一致并加括号：（点击高级设置调整锁屏方式与延迟时间）。覆盖安装保留设置，签名不变。",
+  "versionCode": 7000,
+  "versionName": "7.0.0",
+  "build": 66,
+  "notes": "①「锁屏与安全」页排版调整：「锁屏方式」去掉右侧问号、占满整行成一个完整按钮；问号移到下方「高级设置」这一行右边；② 括号内的说明文字并入「高级设置」按钮内部作为第二行小字，字号按可用宽度自动缩放、不截断（放不下自动换行，最多两行）；「高级设置」四个字放大加粗居中。③ 两个入口功能不变：点按钮进精简设置页、点问号进完整帮助说明页，数据同步。覆盖安装保留设置，签名不变。",
   "apkUrls": [
-    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v6.9.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
+    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v7.0.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "f2704bd2206dae0d54a3233b89126d0b"
+  "md5": "3b5e33c724ab8c8cbef78b4b99f20c98"
 }
