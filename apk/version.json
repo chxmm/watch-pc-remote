@@ -1,11 +1,11 @@
 {
-  "versionCode": 7000,
-  "versionName": "7.0.0",
-  "build": 66,
-  "notes": "①「锁屏与安全」页排版调整：「锁屏方式」去掉右侧问号、占满整行成一个完整按钮；问号移到下方「高级设置」这一行右边；② 括号内的说明文字并入「高级设置」按钮内部作为第二行小字，字号按可用宽度自动缩放、不截断（放不下自动换行，最多两行）；「高级设置」四个字放大加粗居中。③ 两个入口功能不变：点按钮进精简设置页、点问号进完整帮助说明页，数据同步。覆盖安装保留设置，签名不变。",
+  "versionCode": 7010,
+  "versionName": "7.1.0",
+  "build": 67,
+  "notes": "① 修复快捷短语大小写：在设置里输入的小写字母（如 doyin），外层按钮现在原样显示小写，不再被强制变成大写。② 长按重置确认框顶部新增「显示已隐藏」按钮，可直接在确认页查看并恢复已隐藏的快捷键，无需退出再操作。③ 修复编辑模式拖动排序的让位 bug：连续拖动时，经过的每个按键都会依次闪避让位，不再出现拖到第二个按键就不动的问题。④ 新增拖动到屏幕边缘自动滚动：长按拖动时手指滑到屏幕顶部/底部，页面会自动滚动，可以把按键拖到最顶部或最底部。覆盖安装保留原有设置，签名不变。",
   "apkUrls": [
-    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v7.0.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
+    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v7.1.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "3b5e33c724ab8c8cbef78b4b99f20c98"
+  "md5": "1101a6e4cd9df9ac7c70eca6ded683d5"
 }

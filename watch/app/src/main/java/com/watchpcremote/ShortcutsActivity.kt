@@ -23,6 +23,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.GridLayout
+import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -96,9 +97,14 @@ class ShortcutsActivity : Activity() {
         handler.postDelayed(repeatPress, REPEAT_INTERVAL_MS)
     }
     private var dragHoverId: String? = null   // 当前悬停覆盖的目标格子（避免重复重绘）
+    // 7.1.0：拖动到屏幕边缘自动滚动
+    private var lastDragX = 0f
+    private var lastDragY = 0f
+    private val autoScroll = Runnable { autoScrollTick() }
 
     companion object {
         private const val REPEAT_INTERVAL_MS = 180L   // 连续发送间隔
+        private const val AUTO_SCROLL_INTERVAL_MS = 30L
     }
 
     // 内置快捷键清单（id 顺序即默认显示顺序）
@@ -263,6 +269,8 @@ class ShortcutsActivity : Activity() {
                 if (draggingId != null) {
                     // 拖动中：紧跟手指 + 实时让位；彻底禁止父 ScrollView 抢触摸
                     scrollView().requestDisallowInterceptTouchEvent(true)
+                    lastDragX = event.rawX
+                    lastDragY = event.rawY
                     dragTo(event.rawX, event.rawY)
                     return true
                 }
@@ -284,6 +292,7 @@ class ShortcutsActivity : Activity() {
                 handler.removeCallbacks(longPress)
                 handler.removeCallbacks(repeatPress)
                 if (draggingId != null) {
+                    handler.removeCallbacks(autoScroll)
                     finishDrag()
                     scrollView().requestDisallowInterceptTouchEvent(false)
                     touchMinusId = null
@@ -330,7 +339,38 @@ class ShortcutsActivity : Activity() {
         // 5.5.0：用 translationZ 提升层级，绝不用 bringToFront（后者会打乱 GridLayout 位置）
         cell.translationZ = 1000f
         cell.alpha = 0.88f
+        lastDragX = touchDownX
+        lastDragY = touchDownY
+        handler.removeCallbacks(autoScroll)
+        handler.postDelayed(autoScroll, AUTO_SCROLL_INTERVAL_MS)
         moveDragCell(touchDownX, touchDownY)
+    }
+
+    /**
+     * 7.1.0：长按拖动到屏幕顶部/底部边缘时自动滚动页面，
+     * 解决「想把按钮拖到最上面，但页面不往上走」的问题。
+     * 跟随手指位置周期性滚动 ScrollView，并在滚动后继续做命中让位。
+     */
+    private fun autoScrollTick() {
+        if (draggingId == null) return
+        val sv = scrollView()
+        val rect = android.graphics.Rect()
+        sv.getGlobalVisibleRect(rect)
+        val edge = dp(72)                 // 触发边缘滚动的热区高度
+        val maxStep = dp(14)              // 每 tick 最大滚动像素
+        var dy = 0
+        if (lastDragY < rect.top + edge) {
+            val strength = ((rect.top + edge - lastDragY) / edge).coerceIn(0f, 1f)
+            dy = -(maxStep * strength).toInt().coerceAtMost(-1)
+        } else if (lastDragY > rect.bottom - edge) {
+            val strength = ((lastDragY - (rect.bottom - edge)) / edge).coerceIn(0f, 1f)
+            dy = (maxStep * strength).toInt().coerceAtLeast(1)
+        }
+        if (dy != 0 && sv.canScrollVertically(dy)) {
+            sv.scrollBy(0, dy)
+            dragTo(lastDragX, lastDragY)
+        }
+        handler.postDelayed(autoScroll, AUTO_SCROLL_INTERVAL_MS)
     }
 
     /**
@@ -345,7 +385,6 @@ class ShortcutsActivity : Activity() {
         moveDragCell(rawX, rawY)
         val id = draggingId ?: return
         val target = cellIdUnder(rawX, rawY, excludeId = id) ?: return
-        if (target == dragHoverId) return
         val vis = orderedVisible().map { it.id }
         val from = vis.indexOf(id)
         val to = vis.indexOf(target)
@@ -369,7 +408,10 @@ class ShortcutsActivity : Activity() {
         }
         if (swapIdx < 0 || swapIdx >= vis.size || swapIdx == from) return
         val otherId = vis[swapIdx]
-        dragHoverId = target
+        // 7.1.0：用「实际要交换的目标」去重，而不是手指命中的格子。
+        // 斜向拖动时 otherId≠target，旧代码记 target 导致下一个格子被误判为重复而不再让位。
+        if (otherId == dragHoverId) return
+        dragHoverId = otherId
         val cur = savedOrder().toMutableList()
         val a = cur.indexOf(id)
         val b = cur.indexOf(otherId)
@@ -525,9 +567,31 @@ class ShortcutsActivity : Activity() {
      */
     private fun resetToDefault() {
         try {
-            AlertDialog.Builder(this)
+            // 7.1.0：确认框顶部增加「显示已隐藏」按钮，长按重置进来即能直接恢复隐藏项
+            val pad = dp(20)
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(pad, dp(8), pad, 0)
+            }
+            val btnShowHidden = Button(this).apply {
+                text = "显示已隐藏"
+                isAllCaps = false
+                textSize = 13f
+            }
+            val message = TextView(this).apply {
+                text = "把所有快捷键恢复到最初的默认顺序，并重新显示所有已隐藏的快捷键？"
+                textSize = 13f
+                setTextColor(Color.WHITE)
+                setPadding(0, dp(14), 0, 0)
+            }
+            box.addView(btnShowHidden, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            box.addView(message, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+            val dlg = AlertDialog.Builder(this)
                 .setTitle("恢复默认布局")
-                .setMessage("把所有快捷键恢复到最初的默认顺序，并重新显示所有已隐藏的快捷键？")
+                .setView(box)
                 .setPositiveButton("恢复默认") { _, _ ->
                     sp.edit()
                         .remove("order")
@@ -540,6 +604,10 @@ class ShortcutsActivity : Activity() {
                 }
                 .setNegativeButton("取消", null)
                 .show()
+            btnShowHidden.setOnClickListener {
+                dlg.dismiss()
+                showRestoreHidden()
+            }
         } catch (e: Throwable) {
             Log.w("ShortcutsActivity", "恢复默认失败", e)
         }

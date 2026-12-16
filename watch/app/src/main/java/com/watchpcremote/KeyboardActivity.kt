@@ -93,6 +93,7 @@ class KeyboardActivity : Activity() {
         phraseIds.forEachIndexed { index, id ->
             findViewById<Button>(id)?.apply {
                 text = phrases[index]
+                isAllCaps = false   // 7.1.0：保留用户输入的大小写，避免设置页小写、外层按钮被主题强制显示成大写
                 setOnClickListener {
                     val phrase = phrases[index]
                     if (phrase.isEmpty()) {
