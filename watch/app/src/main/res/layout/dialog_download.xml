@@ -60,4 +60,15 @@
         android:layout_marginTop="6dp"
         android:max="100"
         android:progress="0" />
+
+    <!-- 6.7.0：进度条下方显示当前下载线路（GitHub / 分享页） -->
+    <TextView
+        android:id="@+id/dl_source"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="下载线路：连接中…"
+        android:textSize="10sp"
+        android:textColor="#9E9E9E"
+        android:singleLine="true" />
 </LinearLayout>

@@ -48,13 +48,21 @@ object UpdateManager {
         val md5: String?
     )
 
-    /** 5.6.0 下载进度：字节级，界面自行换算 MB / 速度 / 剩余时间 */
+    /** 5.6.0 下载进度：字节级，界面自行换算 MB / 速度 / 剩余时间；6.7.0 增加当前线路名 */
     data class Progress(
         val downloaded: Long,
         val total: Long,
         val speedBps: Long,
-        val etaSec: Long
+        val etaSec: Long,
+        val source: String = ""
     )
+
+    /** 6.7.0：把下载地址映射成给用户看的线路名 */
+    fun sourceLabel(url: String): String = when {
+        url.contains("githubusercontent", true) || url.contains("github.com", true) -> "GitHub"
+        url.contains("workbuddy.host", true) || url.contains("sharecode", true) -> "分享页"
+        else -> "其他线路"
+    }
 
     private val main = Handler(Looper.getMainLooper())
 
@@ -252,6 +260,7 @@ object UpdateManager {
                 info.apkUrls.forEach { if (!contains(it)) add(it) }
             }
             for (url in orderedUrls) {
+                val sourceName = sourceLabel(url)
                 try {
                     val conn = URL(url).openConnection() as HttpURLConnection
                     conn.connectTimeout = 8000
@@ -259,6 +268,8 @@ object UpdateManager {
                     conn.instanceFollowRedirects = true
                     conn.connect()
                     val total = conn.contentLength.toLong()
+                    // 6.7.0：一连上就先把线路名报给界面，不必等第一个 400ms 进度包
+                    main.post { progress(Progress(0L, total, 0L, -1L, sourceName)) }
                     var lastTick = System.currentTimeMillis()
                     var tickBytes = 0L
                     var speed = 0L
@@ -277,11 +288,11 @@ object UpdateManager {
                                     tickBytes = 0L
                                     lastTick = now
                                     val eta = if (speed > 0 && total > sum) (total - sum) / speed else -1L
-                                    main.post { progress(Progress(sum, total, speed, eta)) }
+                                    main.post { progress(Progress(sum, total, speed, eta, sourceName)) }
                                 }
                             }
                             val eta = if (speed > 0 && total > sum) (total - sum) / speed else 0L
-                            main.post { progress(Progress(sum, total, speed, eta)) }
+                            main.post { progress(Progress(sum, total, speed, eta, sourceName)) }
                         }
                     }
                     conn.disconnect()

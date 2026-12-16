@@ -227,6 +227,7 @@ class SettingsHomeActivity : Activity() {
             val sizeTv = view.findViewById<TextView>(R.id.dl_size)
             val speedTv = view.findViewById<TextView>(R.id.dl_speed)
             val percentTv = view.findViewById<TextView>(R.id.dl_percent)
+            val sourceTv = view.findViewById<TextView>(R.id.dl_source)
             bar.max = 100
             progressDlg = AlertDialog.Builder(this)
                 .setView(view)
@@ -241,6 +242,7 @@ class SettingsHomeActivity : Activity() {
                         sizeTv.text = String.format(Locale.US, "%.1f / %.1f MB",
                             p.downloaded / 1048576f, p.total / 1048576f)
                         speedTv.text = formatSpeedEta(p.speedBps, p.etaSec)
+                        if (p.source.isNotBlank()) sourceTv.text = "下载线路：${p.source}"
                     } catch (e: Throwable) {}
                 },
                 done = { file, error ->
