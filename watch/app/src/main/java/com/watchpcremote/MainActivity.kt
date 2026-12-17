@@ -309,9 +309,10 @@ class MainActivity : Activity() {
     }
 
     private fun setupListeners() {
-        // 7.2.0 四模式循环：不操控 → 触摸板 → 刷视频 → 手势鼠标 → 不操控
+        // 7.5.0 模式循环：触摸板开关打开时四模式（不操控→触摸板→刷视频→手势鼠标），
+        // 关闭时跳过触摸板，只循环三模式（不操控→刷视频→手势鼠标）
         btnMode.setOnClickListener {
-            mode = (mode + 1) % 4
+            mode = nextMode()
             updateModeUI()
             feedback(25L)
         }
@@ -485,24 +486,41 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun updateModeUI() {
-        // 7.2.0 四模式文案：切模式按钮固定居中，文字只描述「下一模式」
-        val nextName = when (mode) {
-            MODE_IDLE -> "触摸板"
-            MODE_TOUCHPAD -> "刷视频"
-            MODE_VIDEO -> "手势鼠标"
-            else -> "不操控"
+    /** 当前模式名 */
+    private fun modeName(m: Int): String = when (m) {
+        MODE_IDLE -> "不操控"
+        MODE_TOUCHPAD -> "触摸板"
+        MODE_VIDEO -> "刷视频"
+        else -> "手势鼠标"
+    }
+
+    /** 7.5.0 下一个模式：触摸板开关关闭时跳过触摸板；当前正处于触摸板但开关被关掉则退回不操控 */
+    private fun nextMode(): Int {
+        val tp = settings.touchpadEnabled
+        if (!tp && mode == MODE_TOUCHPAD) return MODE_IDLE
+        return when (mode) {
+            MODE_IDLE -> if (tp) MODE_TOUCHPAD else MODE_VIDEO
+            MODE_TOUCHPAD -> MODE_VIDEO
+            MODE_VIDEO -> MODE_MOUSE
+            else -> MODE_IDLE
         }
-        btnMode.text = "切到 $nextName"
-        // 7.4.0 触摸板入口按钮常驻可见：所有模式都在同一位置，切换模式时按钮不增减、不跳动。
-        // 顶部不再用 invisible 占位，消除「上方一大块空白」。
-        btnTouchpad.visibility = View.VISIBLE
+    }
+
+    private fun updateModeUI() {
+        // 7.5.0 当前正处触摸板模式但触摸板功能被关闭 → 退回不操控
+        if (!settings.touchpadEnabled && mode == MODE_TOUCHPAD) mode = MODE_IDLE
+        // 切模式按钮文案描述「下一模式」
+        btnMode.text = "切到 ${modeName(nextMode())}"
+        // 7.5.0 触摸板入口仅「开关打开 且 当前是触摸板模式」时显示；
+        // 其它模式一律 GONE 隐藏，修掉之前所有模式都常驻、不消失的 bug
+        btnTouchpad.visibility =
+            if (settings.touchpadEnabled && mode == MODE_TOUCHPAD) View.VISIBLE else View.GONE
 
         // 7.4.0 mode 文案统一压到单行短词，避免旧文案（如「触摸板 · 点上方按钮进入」）
         // 在窄屏换行导致高度变化、把下方所有按钮顶上顶下——这是切模式跳动的真正根因。
+        modeText.text = modeName(mode)
         when (mode) {
             MODE_IDLE -> {
-                modeText.text = "不操控"
                 btnPrev.visibility = View.GONE
                 btnNext.visibility = View.GONE
                 btnLeft.visibility = View.GONE
@@ -510,7 +528,6 @@ class MainActivity : Activity() {
                 gesture.enabled = false
             }
             MODE_TOUCHPAD -> {
-                modeText.text = "触摸板"
                 btnPrev.visibility = View.GONE
                 btnNext.visibility = View.GONE
                 btnLeft.visibility = View.GONE
@@ -518,7 +535,6 @@ class MainActivity : Activity() {
                 gesture.enabled = false
             }
             MODE_VIDEO -> {
-                modeText.text = "刷视频"
                 btnPrev.visibility = View.VISIBLE
                 btnNext.visibility = View.VISIBLE
                 btnLeft.visibility = View.GONE
@@ -526,7 +542,6 @@ class MainActivity : Activity() {
                 gesture.enabled = false
             }
             else -> { // MODE_MOUSE 手势鼠标
-                modeText.text = "手势鼠标"
                 btnPrev.visibility = View.GONE
                 btnNext.visibility = View.GONE
                 btnLeft.visibility = View.VISIBLE
@@ -548,6 +563,7 @@ class MainActivity : Activity() {
      * 避免用户误入后不知道怎么退出。
      */
     private fun confirmTouchpad() {
+        if (!settings.touchpadEnabled) return
         if (!requireConnected()) return
         // 7.4.0 勾选过「不再显示」则跳过确认页直接进入
         if (settings.touchpadSkipGuide) {

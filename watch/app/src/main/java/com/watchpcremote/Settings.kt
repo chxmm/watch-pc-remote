@@ -233,6 +233,11 @@ class Settings(context: Context) {
         set(v) = sp.edit().putString("device_name", v).apply()
 
     // ---------- 7.4.0 触摸板专项设置 ----------
+    /** 7.5.0 触摸板功能总开关：关闭后切模式跳过触摸板、触摸板入口按钮不显示（照顾觉得功能复杂的人） */
+    var touchpadEnabled: Boolean
+        get() = sp.getBoolean("touchpad_enabled", true)
+        set(v) = sp.edit().putBoolean("touchpad_enabled", v).apply()
+
     /** 触摸板移动比例：手指在表盘上滑 1px 对应电脑光标移动的 HID 位移倍数（手表距离→电脑距离） */
     val touchpadGainLevels = listOf(1.0f, 2.0f, 3.0f, 4.5f, 6.5f, 9.0f)
     val touchpadGainLabels = listOf("很慢", "慢", "标准", "较快", "快", "很快")

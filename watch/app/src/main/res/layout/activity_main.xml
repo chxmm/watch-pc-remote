@@ -39,37 +39,6 @@
             android:textAlignment="center"
             android:paddingBottom="8dp" />
 
-        <!-- 7.4.0 按钮回历史原位且恒定不跳动：
-             切模式按钮 btn_mode 紧贴 mode 文字（历史位置），触摸板入口 btn_touchpad 常驻可见放其下方。
-             两个按钮在所有模式下都可见、位置固定，切换模式时不会因增减/换行而上下跳动，
-             顶部也不再有 invisible 占位造成的大块空白。 -->
-        <Button
-            android:id="@+id/btn_mode"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minWidth="150dp"
-            android:text="切到触摸板"
-            android:textSize="13sp"
-            android:textColor="#FFFFFF"
-            android:background="@drawable/btn_round_blue"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
-            android:layout_marginTop="2dp" />
-
-        <Button
-            android:id="@+id/btn_touchpad"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minWidth="150dp"
-            android:text="触摸板 →"
-            android:textSize="13sp"
-            android:textColor="#FFFFFF"
-            android:background="@drawable/btn_round_blue"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
-            android:layout_marginTop="6dp"
-            android:visibility="visible" />
-
         <!-- 翻页按钮（刷视频模式） -->
         <LinearLayout
             android:layout_width="match_parent"
@@ -151,6 +120,35 @@
             android:textSize="13sp"
             android:textColor="#FFFFFF"
             android:background="@drawable/btn_round"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:layout_marginTop="6dp" />
+
+        <!-- 7.5.0 触摸板入口：仅触摸板模式显示（默认 GONE，不占位不常驻），避免之前所有模式都出现、不消失的 bug -->
+        <Button
+            android:id="@+id/btn_touchpad"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minWidth="150dp"
+            android:text="触摸板 →"
+            android:textSize="13sp"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/btn_round_blue"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:layout_marginTop="6dp"
+            android:visibility="gone" />
+
+        <!-- 7.5.0 切模式按钮回到历史原位：在「回中」之后、「键盘/快捷键」正上方，跟 7.1 之前一样 -->
+        <Button
+            android:id="@+id/btn_mode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minWidth="150dp"
+            android:text="切到触摸板"
+            android:textSize="13sp"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/btn_round_blue"
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
             android:layout_marginTop="6dp" />

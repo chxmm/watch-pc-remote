@@ -53,6 +53,7 @@ class SettingsActivity : Activity() {
             "vibration" to listOf(R.id.row_vibration, R.id.row_vibration_every),
             "lock" to listOf(R.id.row_hide_trigger),
             "touchpad" to listOf(
+                R.id.row_touchpad_enabled,
                 R.id.row_touchpad_gain, R.id.row_touchpad_vibration,
                 R.id.row_touchpad_double_right, R.id.row_touchpad_long_press,
                 R.id.row_touchpad_restore_guide
@@ -166,6 +167,7 @@ class SettingsActivity : Activity() {
         R.id.help_keep_awake_interval to "keep_awake_interval",
         R.id.help_watch_keep_awake to "watch_keep_awake",
         R.id.help_screen_off_timeout to "screen_off_timeout",
+        R.id.help_touchpad_enabled to "touchpad_enabled",
         R.id.help_touchpad_gain to "touchpad_gain",
         R.id.help_touchpad_vibration to "touchpad_vibration",
         R.id.help_touchpad_double_right to "touchpad_double_right",
@@ -196,6 +198,7 @@ class SettingsActivity : Activity() {
         Row(R.id.row_keep_awake_interval, "心跳间隔") { s.keepAwakeIntervalLabels[s.keepAwakeIntervalIndex] },
         Row(R.id.row_watch_keep_awake, "手表常亮") { if (s.watchKeepAwake) "开" else "关" },
         Row(R.id.row_screen_off_timeout, "熄屏时间") { s.screenOffTimeoutLabels[s.screenOffTimeoutIndex] },
+        Row(R.id.row_touchpad_enabled, "触摸板功能") { if (s.touchpadEnabled) "开" else "关" },
         Row(R.id.row_touchpad_gain, "移动比例") { s.touchpadGainLabels[s.touchpadGainIndex] },
         Row(R.id.row_touchpad_vibration, "微震动") { if (s.touchpadVibration) "开" else "关" },
         Row(R.id.row_touchpad_double_right, "双击当右键") { if (s.touchpadDoubleRight) "开" else "关" },
@@ -252,6 +255,7 @@ class SettingsActivity : Activity() {
             R.id.row_keep_awake_interval to { s.keepAwakeIntervalIndex = (s.keepAwakeIntervalIndex + 1) % s.keepAwakeIntervalLevels.size },
             R.id.row_watch_keep_awake to { s.watchKeepAwake = !s.watchKeepAwake },
             R.id.row_screen_off_timeout to { s.screenOffTimeoutIndex = (s.screenOffTimeoutIndex + 1) % s.screenOffTimeoutLevels.size },
+            R.id.row_touchpad_enabled to { s.touchpadEnabled = !s.touchpadEnabled },
             R.id.row_touchpad_gain to { s.touchpadGainIndex = (s.touchpadGainIndex + 1) % s.touchpadGainLevels.size },
             R.id.row_touchpad_vibration to { s.touchpadVibration = !s.touchpadVibration },
             R.id.row_touchpad_double_right to { s.touchpadDoubleRight = !s.touchpadDoubleRight },
@@ -280,6 +284,7 @@ class SettingsActivity : Activity() {
                 s.crownStepIndex = 1
                 s.keepAwake = false; s.keepAwakeIntervalIndex = 0
                 s.watchKeepAwake = true; s.screenOffTimeoutIndex = 2
+                s.touchpadEnabled = true
                 s.touchpadGainIndex = 3; s.touchpadVibration = true
                 s.touchpadDoubleRight = false; s.touchpadLongPressIndex = 2
                 s.touchpadSkipGuide = false
