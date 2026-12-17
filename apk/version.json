@@ -1,11 +1,11 @@
 {
-  "versionCode": 7060,
-  "versionName": "7.6.0",
-  "build": 72,
-  "notes": "触摸板三项修复：①修复确认页文字首次显示错乱（圆屏首次测量宽度不稳，滑动后才正常）；②长按菜单去掉蓝色背景，只保留灰色「右键」和红色「退出」按钮，更清爽；③菜单弹出时点按钮外的空白区域即可关闭菜单，不必再点按钮。覆盖安装保留设置，签名不变。",
+  "versionCode": 7070,
+  "versionName": "7.7.0",
+  "build": 73,
+  "notes": "主界面修复：蓝色「切模式」按钮固定到模式文字下方最顶部，上方只剩固定文字，切换模式时新出现的按钮再也不会把它顶走，页面也不会跟着滑动。分享页已移除临时更新日志板块。覆盖安装保留设置，签名不变。",
   "apkUrls": [
-    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v7.6.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
+    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v7.7.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "7048cead78327615dba174b644732ab0"
+  "md5": "b26bd9d5003f57dd84e993b6ea23dba1"
 }

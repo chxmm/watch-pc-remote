@@ -39,6 +39,22 @@
             android:textAlignment="center"
             android:paddingBottom="8dp" />
 
+        <!-- 7.7.0 切模式按钮固定在最顶部：上方只有 status/mode 两行固定文字，
+             下方所有模式按钮（翻页/左右键/中键/回中/触摸板入口）如何增减都顶不到它，
+             位置永远不变、切换模式时页面也不跟着滑动。 -->
+        <Button
+            android:id="@+id/btn_mode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minWidth="150dp"
+            android:text="切到触摸板"
+            android:textSize="13sp"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/btn_round_blue"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:layout_marginTop="2dp" />
+
         <!-- 翻页按钮（刷视频模式） -->
         <LinearLayout
             android:layout_width="match_parent"
@@ -138,20 +154,6 @@
             android:paddingBottom="8dp"
             android:layout_marginTop="6dp"
             android:visibility="gone" />
-
-        <!-- 7.5.0 切模式按钮回到历史原位：在「回中」之后、「键盘/快捷键」正上方，跟 7.1 之前一样 -->
-        <Button
-            android:id="@+id/btn_mode"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minWidth="150dp"
-            android:text="切到触摸板"
-            android:textSize="13sp"
-            android:textColor="#FFFFFF"
-            android:background="@drawable/btn_round_blue"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
-            android:layout_marginTop="6dp" />
 
         <Button
             android:id="@+id/btn_keyboard"
