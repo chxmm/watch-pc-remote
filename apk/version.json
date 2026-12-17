@@ -1,11 +1,11 @@
 {
-  "versionCode": 7020,
-  "versionName": "7.2.0",
-  "build": 68,
-  "notes": "新增触摸板模式：模式切换更新为「不操控→触摸板→刷视频→手势鼠标」四种，切模式按钮固定在屏幕正中间不再跳动。触摸板模式点上方「触摸板」按钮、确认后进入全屏操控：手指滑动移动光标、轻点=左键、长按弹出菜单（上=右键、下=退出），禁止侧滑返回以免误触，触摸板下表冠已停用。覆盖安装保留设置，签名不变。",
+  "versionCode": 7030,
+  "versionName": "7.3.0",
+  "build": 69,
+  "notes": "修复切模式按钮布局：取消屏幕正中的浮层，把「切模式」按钮放回页面顶部的内容流中，不再悬浮遮挡「键盘/快捷键」等按钮；同时下方按钮无论多少（如手势鼠标模式）都不会再把切模式按钮挤出页面，触摸板入口仍在其上方。覆盖安装保留设置，签名不变。",
   "apkUrls": [
-    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v7.2.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
+    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v7.3.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "836cf0218cc2396b671b43578086a96f"
+  "md5": "22c9f11a3f6e362d1585baeb755fd56f"
 }

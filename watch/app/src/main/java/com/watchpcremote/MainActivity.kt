@@ -269,8 +269,8 @@ class MainActivity : Activity() {
         root.addView(statusText)
         root.addView(modeText)
 
-        btnMode = addFallbackButton(root, R.id.btn_mode, "切到鼠标", "#2F6FED")
         btnTouchpad = addFallbackButton(root, R.id.btn_touchpad, "触摸板", "#2F6FED")
+        btnMode = addFallbackButton(root, R.id.btn_mode, "切到鼠标", "#2F6FED")
         btnPrev = addFallbackButton(root, R.id.btn_prev, "上一个", "#333338")
         btnNext = addFallbackButton(root, R.id.btn_next, "下一个", "#333338")
         btnLeft = addFallbackButton(root, R.id.btn_left, "左键", "#333338")
@@ -494,8 +494,9 @@ class MainActivity : Activity() {
             else -> "不操控"
         }
         btnMode.text = "切到 $nextName"
-        // 触摸板入口按钮：仅触摸板模式可见，浮在切模式按钮上方
-        btnTouchpad.visibility = if (mode == MODE_TOUCHPAD) View.VISIBLE else View.GONE
+        // 7.3.0 触摸板入口按钮：仅触摸板模式显示，其余模式 invisible 占位，
+        // 保证下方切模式按钮位置恒定不跳动（不再用 GONE 导致布局上下窜动）
+        btnTouchpad.visibility = if (mode == MODE_TOUCHPAD) View.VISIBLE else View.INVISIBLE
 
         when (mode) {
             MODE_IDLE -> {

@@ -39,6 +39,36 @@
             android:textAlignment="center"
             android:paddingBottom="8dp" />
 
+        <!-- 7.3.0 切模式按钮放回内容流顶部：不再悬浮、不再遮挡其它按钮。
+             触摸板入口在上方，用 invisible 占位，保证切模式按钮位置恒定不跳动；
+             放在所有模式按钮之上，切到手势鼠标后按钮再多也顶不走它。 -->
+        <Button
+            android:id="@+id/btn_touchpad"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minWidth="150dp"
+            android:text="触摸板 →"
+            android:textSize="13sp"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/btn_round_blue"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:layout_marginTop="2dp"
+            android:visibility="invisible" />
+
+        <Button
+            android:id="@+id/btn_mode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minWidth="150dp"
+            android:text="切到触摸板"
+            android:textSize="13sp"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/btn_round_blue"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:layout_marginTop="6dp" />
+
         <!-- 翻页按钮（刷视频模式） -->
         <LinearLayout
             android:layout_width="match_parent"
@@ -174,42 +204,6 @@
 
         </LinearLayout>
     </ScrollView>
-
-    <!-- 7.2.0 固定的模式浮层：切模式按钮 + 触摸板入口，垂直居中且始终不动，不随 ScrollView 内容显隐跳动 -->
-    <LinearLayout
-        android:id="@+id/mode_float"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:orientation="vertical"
-        android:gravity="center">
-
-        <Button
-            android:id="@+id/btn_touchpad"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minWidth="150dp"
-            android:text="触摸板 →"
-            android:textSize="14sp"
-            android:textColor="#FFFFFF"
-            android:background="@drawable/btn_round_blue"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
-            android:layout_marginBottom="10dp"
-            android:visibility="gone" />
-
-        <Button
-            android:id="@+id/btn_mode"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minWidth="150dp"
-            android:text="切到触摸板"
-            android:textSize="14sp"
-            android:textColor="#FFFFFF"
-            android:background="@drawable/btn_round_blue"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp" />
-    </LinearLayout>
 
     <!-- 6.0.0 顶部时间浮层：点击穿透（不拦截触摸）；6.2.0 起常驻显示 -->
     <TextView
