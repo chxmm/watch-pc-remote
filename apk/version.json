@@ -1,11 +1,11 @@
 {
-  "versionCode": 7050,
-  "versionName": "7.5.0",
-  "build": 71,
-  "notes": "主界面修复：切模式按钮回到「键盘/快捷键」正上方原位；触摸板入口按钮只在触摸板模式显示，修掉所有模式都常驻不消失的 bug。设置新增「触摸板功能」总开关，关闭后切模式跳过触摸板、入口按钮不显示，界面更简洁。覆盖安装保留设置，签名不变。",
+  "versionCode": 7060,
+  "versionName": "7.6.0",
+  "build": 72,
+  "notes": "触摸板三项修复：①修复确认页文字首次显示错乱（圆屏首次测量宽度不稳，滑动后才正常）；②长按菜单去掉蓝色背景，只保留灰色「右键」和红色「退出」按钮，更清爽；③菜单弹出时点按钮外的空白区域即可关闭菜单，不必再点按钮。覆盖安装保留设置，签名不变。",
   "apkUrls": [
-    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v7.5.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
+    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v7.6.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "45e976c5225e384b4c187e371d8a8888"
+  "md5": "7048cead78327615dba174b644732ab0"
 }

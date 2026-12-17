@@ -2,7 +2,7 @@
 <!-- 7.4.0 触摸板引导弹窗：操作说明 + 「不再显示此页」勾选框。
      勾选后记住到设置，下次点触摸板入口直接进入，不再弹本页。 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
+    android:layout_width="250dp"
     android:layout_height="wrap_content"
     android:fillViewport="false">
 

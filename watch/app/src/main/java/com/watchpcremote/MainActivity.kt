@@ -581,6 +581,9 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("取消", null)
             .show()
+        // 7.6.0：Wear 圆形屏首次 show 时 dialog 宽度/inset 尚未收敛，ScrollView 会按错误
+        // 宽度测量导致文字首次错乱（滑动触发重测后恢复正常）。下一帧强制重排一次彻底消除。
+        view.post { view.requestLayout() }
     }
 
     /** 打开全屏触摸板界面 */

@@ -40,6 +40,7 @@ class TouchpadActivity : Activity() {
     private var moved = false          // 本次按下是否发生了有效滑动
     private var menuShowing = false    // 长按菜单弹出中：暂停光标控制
     private var longPressFired = false // 本次按下是否已触发长按
+    private var suppressNextTap = false // 关闭菜单的那次触摸不触发左键，避免误点
 
     // 7.4.0 双击当右键：记录上次轻点时间
     private var lastTapTime = 0L
@@ -76,9 +77,19 @@ class TouchpadActivity : Activity() {
     }
 
     private fun handleTouch(ev: MotionEvent): Boolean {
-        if (menuShowing) return true // 菜单弹出时吞掉所有触摸，避免误操作
+        if (menuShowing) {
+            // 菜单弹出时：两个按钮由自身 OnClickListener 消费，事件到不了这里；
+            // 落到 tp_area 的都是菜单外的空白（含菜单四周的空隙）→ 点一下关闭菜单。
+            // 标记 suppressNextTap，避免这次抬手被当成左键点击。
+            if (ev.action == MotionEvent.ACTION_DOWN) {
+                dismissMenu()
+                suppressNextTap = true
+            }
+            return true
+        }
         when (ev.action) {
             MotionEvent.ACTION_DOWN -> {
+                suppressNextTap = false
                 lastX = ev.x; lastY = ev.y
                 downX = ev.x; downY = ev.y
                 downTime = System.currentTimeMillis()
@@ -104,6 +115,11 @@ class TouchpadActivity : Activity() {
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 main.removeCallbacks(longPressRunnable)
+                // 刚刚点空白关闭了菜单，这次抬手不当成左键，直接消费掉
+                if (suppressNextTap) {
+                    suppressNextTap = false
+                    return true
+                }
                 if (!moved && !longPressFired && ev.action == MotionEvent.ACTION_UP) {
                     val dt = System.currentTimeMillis() - downTime
                     if (dt < settings.touchpadLongPressMs) onTap() // 轻点 = 左键 / 双击 = 右键
