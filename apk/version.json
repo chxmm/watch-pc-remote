@@ -4,7 +4,7 @@
   "build": 73,
   "notes": "主界面修复：蓝色「切模式」按钮固定到模式文字下方最顶部，上方只剩固定文字，切换模式时新出现的按钮再也不会把它顶走，页面也不会跟着滑动。分享页已移除临时更新日志板块。覆盖安装保留设置，签名不变。",
   "apkUrls": [
-    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v7.7.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
+    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
   "md5": "b26bd9d5003f57dd84e993b6ea23dba1"
