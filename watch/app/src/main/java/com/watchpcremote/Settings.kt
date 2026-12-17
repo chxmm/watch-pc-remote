@@ -232,6 +232,38 @@ class Settings(context: Context) {
         }
         set(v) = sp.edit().putString("device_name", v).apply()
 
+    // ---------- 7.4.0 触摸板专项设置 ----------
+    /** 触摸板移动比例：手指在表盘上滑 1px 对应电脑光标移动的 HID 位移倍数（手表距离→电脑距离） */
+    val touchpadGainLevels = listOf(1.0f, 2.0f, 3.0f, 4.5f, 6.5f, 9.0f)
+    val touchpadGainLabels = listOf("很慢", "慢", "标准", "较快", "快", "很快")
+    var touchpadGainIndex: Int
+        get() = sp.getInt("touchpad_gain", 3).coerceIn(0, touchpadGainLevels.lastIndex)
+        set(v) = sp.edit().putInt("touchpad_gain", v.coerceIn(0, touchpadGainLevels.lastIndex)).apply()
+    val touchpadGain: Float get() = touchpadGainLevels[touchpadGainIndex]
+
+    /** 触摸板微震动：轻点/右键触发时的轻微震动反馈，默认开 */
+    var touchpadVibration: Boolean
+        get() = sp.getBoolean("touchpad_vibration", true)
+        set(v) = sp.edit().putBoolean("touchpad_vibration", v).apply()
+
+    /** 双击当右键：轻点两下触摸板 = 鼠标右键，默认关 */
+    var touchpadDoubleRight: Boolean
+        get() = sp.getBoolean("touchpad_double_right", false)
+        set(v) = sp.edit().putBoolean("touchpad_double_right", v).apply()
+
+    /** 长按菜单等待时间档位（毫秒），默认 500ms */
+    val touchpadLongPressLevels = listOf(300L, 400L, 500L, 700L, 900L)
+    val touchpadLongPressLabels = listOf("300ms", "400ms", "500ms", "700ms", "900ms")
+    var touchpadLongPressIndex: Int
+        get() = sp.getInt("touchpad_long_press", 2).coerceIn(0, touchpadLongPressLevels.lastIndex)
+        set(v) = sp.edit().putInt("touchpad_long_press", v.coerceIn(0, touchpadLongPressLevels.lastIndex)).apply()
+    val touchpadLongPressMs: Long get() = touchpadLongPressLevels[touchpadLongPressIndex]
+
+    /** 触摸板引导：用户勾选「不再显示」后为 true，进触摸板跳过确认页；设置里可恢复 */
+    var touchpadSkipGuide: Boolean
+        get() = sp.getBoolean("touchpad_skip_guide", false)
+        set(v) = sp.edit().putBoolean("touchpad_skip_guide", v).apply()
+
     // ---------- 解析后的实际值 ----------
     val sensitivity: Float get() = sensitivityLevels[sensitivityIndex]
     val deadzone: Float get() = deadzoneLevels[deadzoneIndex]

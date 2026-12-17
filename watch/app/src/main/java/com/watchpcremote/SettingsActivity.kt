@@ -51,7 +51,12 @@ class SettingsActivity : Activity() {
                 R.id.row_invert_scroll, R.id.row_invert_crown, R.id.row_crown_step
             ),
             "vibration" to listOf(R.id.row_vibration, R.id.row_vibration_every),
-            "lock" to listOf(R.id.row_hide_trigger)
+            "lock" to listOf(R.id.row_hide_trigger),
+            "touchpad" to listOf(
+                R.id.row_touchpad_gain, R.id.row_touchpad_vibration,
+                R.id.row_touchpad_double_right, R.id.row_touchpad_long_press,
+                R.id.row_touchpad_restore_guide
+            )
         )
     }
 
@@ -114,6 +119,7 @@ class SettingsActivity : Activity() {
             "scroll" -> "翻页与表冠"
             "vibration" -> "震动反馈"
             "lock" -> "锁屏与安全"
+            "touchpad" -> "触摸板"
             else -> "设置"
         }
         try {
@@ -159,7 +165,12 @@ class SettingsActivity : Activity() {
         R.id.help_keep_awake to "keep_awake",
         R.id.help_keep_awake_interval to "keep_awake_interval",
         R.id.help_watch_keep_awake to "watch_keep_awake",
-        R.id.help_screen_off_timeout to "screen_off_timeout"
+        R.id.help_screen_off_timeout to "screen_off_timeout",
+        R.id.help_touchpad_gain to "touchpad_gain",
+        R.id.help_touchpad_vibration to "touchpad_vibration",
+        R.id.help_touchpad_double_right to "touchpad_double_right",
+        R.id.help_touchpad_long_press to "touchpad_long_press",
+        R.id.help_touchpad_restore_guide to "touchpad_restore_guide"
     )
 
     private fun rows(): List<Row> = listOf(
@@ -184,7 +195,14 @@ class SettingsActivity : Activity() {
         Row(R.id.row_keep_awake, "电脑防熄屏") { if (s.keepAwake) "开" else "关" },
         Row(R.id.row_keep_awake_interval, "心跳间隔") { s.keepAwakeIntervalLabels[s.keepAwakeIntervalIndex] },
         Row(R.id.row_watch_keep_awake, "手表常亮") { if (s.watchKeepAwake) "开" else "关" },
-        Row(R.id.row_screen_off_timeout, "熄屏时间") { s.screenOffTimeoutLabels[s.screenOffTimeoutIndex] }
+        Row(R.id.row_screen_off_timeout, "熄屏时间") { s.screenOffTimeoutLabels[s.screenOffTimeoutIndex] },
+        Row(R.id.row_touchpad_gain, "移动比例") { s.touchpadGainLabels[s.touchpadGainIndex] },
+        Row(R.id.row_touchpad_vibration, "微震动") { if (s.touchpadVibration) "开" else "关" },
+        Row(R.id.row_touchpad_double_right, "双击当右键") { if (s.touchpadDoubleRight) "开" else "关" },
+        Row(R.id.row_touchpad_long_press, "长按时间") { s.touchpadLongPressLabels[s.touchpadLongPressIndex] },
+        Row(R.id.row_touchpad_restore_guide, "恢复引导") {
+            if (s.touchpadSkipGuide) "已跳过·点此恢复" else "引导开启中"
+        }
     )
 
     private fun refresh() {
@@ -233,7 +251,11 @@ class SettingsActivity : Activity() {
             R.id.row_keep_awake to { s.keepAwake = !s.keepAwake },
             R.id.row_keep_awake_interval to { s.keepAwakeIntervalIndex = (s.keepAwakeIntervalIndex + 1) % s.keepAwakeIntervalLevels.size },
             R.id.row_watch_keep_awake to { s.watchKeepAwake = !s.watchKeepAwake },
-            R.id.row_screen_off_timeout to { s.screenOffTimeoutIndex = (s.screenOffTimeoutIndex + 1) % s.screenOffTimeoutLevels.size }
+            R.id.row_screen_off_timeout to { s.screenOffTimeoutIndex = (s.screenOffTimeoutIndex + 1) % s.screenOffTimeoutLevels.size },
+            R.id.row_touchpad_gain to { s.touchpadGainIndex = (s.touchpadGainIndex + 1) % s.touchpadGainLevels.size },
+            R.id.row_touchpad_vibration to { s.touchpadVibration = !s.touchpadVibration },
+            R.id.row_touchpad_double_right to { s.touchpadDoubleRight = !s.touchpadDoubleRight },
+            R.id.row_touchpad_long_press to { s.touchpadLongPressIndex = (s.touchpadLongPressIndex + 1) % s.touchpadLongPressLevels.size }
         ).forEach { (id, action) ->
             findViewById<Button>(id)?.setOnClickListener {
                 try {
@@ -258,12 +280,26 @@ class SettingsActivity : Activity() {
                 s.crownStepIndex = 1
                 s.keepAwake = false; s.keepAwakeIntervalIndex = 0
                 s.watchKeepAwake = true; s.screenOffTimeoutIndex = 2
+                s.touchpadGainIndex = 3; s.touchpadVibration = true
+                s.touchpadDoubleRight = false; s.touchpadLongPressIndex = 2
+                s.touchpadSkipGuide = false
                 refresh()
                 Toast.makeText(this, "已恢复默认", Toast.LENGTH_SHORT).show()
             } catch (e: Throwable) {
                 Log.e("SettingsActivity", "恢复默认失败", e)
             }
         }
+        // 7.4.0 恢复触摸板引导：把「不再显示」标志清掉，下次进触摸板重新弹说明页
+        findViewById<Button>(R.id.row_touchpad_restore_guide)?.setOnClickListener {
+            try {
+                s.touchpadSkipGuide = false
+                refresh()
+                Toast.makeText(this, "已恢复触摸板引导，下次进入将显示说明", Toast.LENGTH_SHORT).show()
+            } catch (e: Throwable) {
+                Log.e("SettingsActivity", "恢复触摸板引导失败", e)
+            }
+        }
+
         findViewById<Button>(R.id.btn_back)?.setOnClickListener {
             // 6.1.0：直接 finish() 回到上一层的设置首页。
             // 旧代码在这里再 startActivity(SettingsHomeActivity)，返回栈变成

@@ -494,10 +494,12 @@ class MainActivity : Activity() {
             else -> "不操控"
         }
         btnMode.text = "切到 $nextName"
-        // 7.3.0 触摸板入口按钮：仅触摸板模式显示，其余模式 invisible 占位，
-        // 保证下方切模式按钮位置恒定不跳动（不再用 GONE 导致布局上下窜动）
-        btnTouchpad.visibility = if (mode == MODE_TOUCHPAD) View.VISIBLE else View.INVISIBLE
+        // 7.4.0 触摸板入口按钮常驻可见：所有模式都在同一位置，切换模式时按钮不增减、不跳动。
+        // 顶部不再用 invisible 占位，消除「上方一大块空白」。
+        btnTouchpad.visibility = View.VISIBLE
 
+        // 7.4.0 mode 文案统一压到单行短词，避免旧文案（如「触摸板 · 点上方按钮进入」）
+        // 在窄屏换行导致高度变化、把下方所有按钮顶上顶下——这是切模式跳动的真正根因。
         when (mode) {
             MODE_IDLE -> {
                 modeText.text = "不操控"
@@ -508,7 +510,7 @@ class MainActivity : Activity() {
                 gesture.enabled = false
             }
             MODE_TOUCHPAD -> {
-                modeText.text = "触摸板 · 点上方按钮进入"
+                modeText.text = "触摸板"
                 btnPrev.visibility = View.GONE
                 btnNext.visibility = View.GONE
                 btnLeft.visibility = View.GONE
@@ -524,7 +526,7 @@ class MainActivity : Activity() {
                 gesture.enabled = false
             }
             else -> { // MODE_MOUSE 手势鼠标
-                modeText.text = "手势鼠标 · 摆动手腕"
+                modeText.text = "手势鼠标"
                 btnPrev.visibility = View.GONE
                 btnNext.visibility = View.GONE
                 btnLeft.visibility = View.VISIBLE
@@ -547,14 +549,27 @@ class MainActivity : Activity() {
      */
     private fun confirmTouchpad() {
         if (!requireConnected()) return
+        // 7.4.0 勾选过「不再显示」则跳过确认页直接进入
+        if (settings.touchpadSkipGuide) {
+            openTouchpad()
+            return
+        }
+        val view = layoutInflater.inflate(R.layout.dialog_touchpad_guide, null)
+        val cb = view.findViewById<android.widget.CheckBox>(R.id.tp_guide_checkbox)
         AlertDialog.Builder(this)
             .setTitle("启用触摸板")
-            .setMessage("手指在屏幕上滑动即可移动电脑光标；\n轻点一下 = 鼠标左键；\n长按 = 弹出菜单（右键 / 退出）。\n\n触摸板界面不能侧滑返回，只能长按菜单里点「退出」。\n该模式下表冠已停用。")
+            .setView(view)
             .setPositiveButton("确认启用") { _, _ ->
-                startActivityForResult(Intent(this, TouchpadActivity::class.java), REQ_TOUCHPAD)
+                if (cb.isChecked) settings.touchpadSkipGuide = true
+                openTouchpad()
             }
             .setNegativeButton("取消", null)
             .show()
+    }
+
+    /** 打开全屏触摸板界面 */
+    private fun openTouchpad() {
+        startActivityForResult(Intent(this, TouchpadActivity::class.java), REQ_TOUCHPAD)
     }
 
     /**

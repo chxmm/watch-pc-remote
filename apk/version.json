@@ -1,11 +1,11 @@
 {
-  "versionCode": 7030,
-  "versionName": "7.3.0",
-  "build": 69,
-  "notes": "修复切模式按钮布局：取消屏幕正中的浮层，把「切模式」按钮放回页面顶部的内容流中，不再悬浮遮挡「键盘/快捷键」等按钮；同时下方按钮无论多少（如手势鼠标模式）都不会再把切模式按钮挤出页面，触摸板入口仍在其上方。覆盖安装保留设置，签名不变。",
+  "versionCode": 7040,
+  "versionName": "7.4.0",
+  "build": 70,
+  "notes": "触摸板大升级：主页切模式按钮回到原位、消除顶部空白、切换不再上下跳；触摸板确认页可勾「不再显示」直接进入（设置里可恢复引导）；设置新增「触摸板」分类，含移动比例(手表距离→电脑距离)、微震动、双击当右键、长按时间可调，并恢复未连接蓝牙禁止进入的限制。覆盖安装保留设置，签名不变。",
   "apkUrls": [
-    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v7.3.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
+    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v7.4.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "22c9f11a3f6e362d1585baeb755fd56f"
+  "md5": "a5f18f3d653e986dd9090d24b0120547"
 }

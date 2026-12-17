@@ -4,6 +4,8 @@ import android.app.Activity
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -39,6 +41,9 @@ class TouchpadActivity : Activity() {
     private var menuShowing = false    // 长按菜单弹出中：暂停光标控制
     private var longPressFired = false // 本次按下是否已触发长按
 
+    // 7.4.0 双击当右键：记录上次轻点时间
+    private var lastTapTime = 0L
+
     private val longPressRunnable = Runnable {
         if (!menuShowing && !moved && !longPressFired) {
             longPressFired = true
@@ -56,10 +61,10 @@ class TouchpadActivity : Activity() {
         }
         settings = try { Settings(this) } catch (e: Throwable) { Settings(this) }
 
+        // 正式版：未连接电脑不允许进入触摸板（测试版曾临时去掉，现恢复）
         if (!hid.connected.value) {
-            Toast.makeText(this, "请先连接电脑", Toast.LENGTH_SHORT).show()
-            finish()
-            return
+            Toast.makeText(this, "请先在蓝牙设备管理里连接电脑", Toast.LENGTH_SHORT).show()
+            finish(); return
         }
 
         // 保持屏幕常亮，避免操控中熄屏
@@ -79,7 +84,7 @@ class TouchpadActivity : Activity() {
                 downTime = System.currentTimeMillis()
                 moved = false
                 longPressFired = false
-                main.postDelayed(longPressRunnable, LONG_PRESS_MS)
+                main.postDelayed(longPressRunnable, settings.touchpadLongPressMs)
                 hideHint()
                 return true
             }
@@ -101,7 +106,7 @@ class TouchpadActivity : Activity() {
                 main.removeCallbacks(longPressRunnable)
                 if (!moved && !longPressFired && ev.action == MotionEvent.ACTION_UP) {
                     val dt = System.currentTimeMillis() - downTime
-                    if (dt < LONG_PRESS_MS) leftClick() // 轻点 = 左键
+                    if (dt < settings.touchpadLongPressMs) onTap() // 轻点 = 左键 / 双击 = 右键
                 }
                 return true
             }
@@ -109,14 +114,29 @@ class TouchpadActivity : Activity() {
         return true
     }
 
-    /** 把手指像素位移按灵敏度换算成 HID 相对位移 */
+    /** 把手指像素位移按「移动比例」设置换算成 HID 相对位移（手表距离→电脑距离） */
     private fun sendMove(px: Float, py: Float) {
         if (!hid.connected.value) return
-        val gain = TOUCH_GAIN * settings.sensitivity
+        val gain = settings.touchpadGain
         val dx = (px * gain).toInt()
         val dy = (py * gain).toInt()
         if (dx == 0 && dy == 0) return
         try { hid.moveMouse(dx, dy) } catch (e: Throwable) { }
+    }
+
+    /**
+     * 轻点处理：开启「双击当右键」时，若两次轻点间隔小于 DOUBLE_TAP_MS 则算右键；
+     * 否则为左键。未开启时任何轻点都是左键。
+     */
+    private fun onTap() {
+        val now = System.currentTimeMillis()
+        if (settings.touchpadDoubleRight && now - lastTapTime < DOUBLE_TAP_MS) {
+            lastTapTime = 0L
+            rightClick()
+        } else {
+            lastTapTime = now
+            leftClick()
+        }
     }
 
     private fun leftClick() {
@@ -124,6 +144,7 @@ class TouchpadActivity : Activity() {
         try {
             hid.sendMouse(true, false, false, 0, 0, 0)
             main.postDelayed({ hid.sendMouse(false, false, false, 0, 0, 0) }, 60L)
+            tapVibration()
         } catch (e: Throwable) { }
     }
 
@@ -132,6 +153,21 @@ class TouchpadActivity : Activity() {
         try {
             hid.sendMouse(false, true, false, 0, 0, 0)
             main.postDelayed({ hid.sendMouse(false, false, false, 0, 0, 0) }, 60L)
+            tapVibration()
+        } catch (e: Throwable) { }
+    }
+
+    /** 微震动：轻点/右键时给一下极短反馈，受「触摸板微震动」开关控制 */
+    private fun tapVibration() {
+        if (!settings.touchpadVibration) return
+        try {
+            val v = getSystemService(VIBRATOR_SERVICE) as? Vibrator ?: return
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                v.vibrate(VibrationEffect.createOneShot(18, VibrationEffect.DEFAULT_AMPLITUDE))
+            } else {
+                @Suppress("DEPRECATION")
+                v.vibrate(18L)
+            }
         } catch (e: Throwable) { }
     }
 
@@ -192,8 +228,7 @@ class TouchpadActivity : Activity() {
     }
 
     companion object {
-        private const val LONG_PRESS_MS = 500L
-        private const val MOVE_SLOP = 6f       // 超过该像素视为滑动，不算轻点
-        private const val TOUCH_GAIN = 3.0f    // 像素→HID 位移增益（再乘灵敏度）
+        private const val MOVE_SLOP = 6f        // 超过该像素视为滑动，不算轻点
+        private const val DOUBLE_TAP_MS = 320L  // 两次轻点间隔小于此值 = 双击右键
     }
 }
