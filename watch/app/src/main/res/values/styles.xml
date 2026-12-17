@@ -4,4 +4,9 @@
         <item name="android:colorBackground">@android:color/black</item>
         <item name="android:textColorPrimary">@android:color/white</item>
     </style>
+
+    <!-- 7.2.0 触摸板界面：禁用侧滑返回，避免操控中误触退出 -->
+    <style name="TouchpadTheme" parent="AppTheme">
+        <item name="android:windowSwipeToDismiss">false</item>
+    </style>
 </resources>

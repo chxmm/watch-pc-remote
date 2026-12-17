@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000">
+
+    <!-- 全屏触摸区：手指滑动移动光标 -->
+    <View
+        android:id="@+id/tp_area"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- 首次进入的操作提示，触摸后自动隐藏 -->
+    <TextView
+        android:id="@+id/tp_hint"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:text="滑动 = 移动光标\n轻点 = 左键\n长按 = 菜单（右键 / 退出）"
+        android:textSize="13sp"
+        android:textColor="#BFFFFFFF"
+        android:lineSpacingExtra="4dp"
+        android:clickable="false"
+        android:focusable="false" />
+
+    <!-- 长按菜单：上=右键，下=退出 -->
+    <LinearLayout
+        android:id="@+id/tp_menu"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:visibility="gone"
+        android:background="@drawable/btn_round_blue"
+        android:padding="10dp">
+
+        <Button
+            android:id="@+id/tp_right"
+            android:layout_width="150dp"
+            android:layout_height="wrap_content"
+            android:text="右键"
+            android:textSize="14sp"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/btn_round" />
+
+        <Button
+            android:id="@+id/tp_exit"
+            android:layout_width="150dp"
+            android:layout_height="wrap_content"
+            android:text="退出"
+            android:textSize="14sp"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/btn_round_red"
+            android:layout_marginTop="8dp" />
+    </LinearLayout>
+</FrameLayout>

@@ -36,12 +36,13 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * 主界面，三种模式循环切换：
+ * 主界面，四种模式循环切换（7.2.0 起加入触摸板）：
  *  0 = 不操控（默认，进应用先不动鼠标）
- *  1 = 鼠标模式：抬手左右摆动手腕控制鼠标
+ *  1 = 触摸板模式：点「触摸板」入口 → 确认 → 全屏手指滑动控制光标
  *  2 = 刷视频模式：方向键 / W·S / 滚轮（设置里切换）+ 表冠翻页
+ *  3 = 鼠标模式：抬手左右摆动手腕控制鼠标
  * - 键盘/快捷键、锁屏（二次确认）、设置、蓝牙管理入口
- * - 表冠旋转(ACTION_SCROLL)在鼠标模式=滚轮，在刷视频模式=上下翻页
+ * - 表冠旋转(ACTION_SCROLL)在鼠标模式=滚轮，在刷视频模式=上下翻页；触摸板模式停用
  */
 class MainActivity : Activity() {
 
@@ -70,6 +71,7 @@ class MainActivity : Activity() {
     // 懒初始化：对象构造期间不做任何可能抛异常的事（构造期崩溃没有任何 try-catch 拦得住）
     private val lockHandler: android.os.Handler by lazy { android.os.Handler(mainLooper) }
     private lateinit var btnMode: Button
+    private lateinit var btnTouchpad: Button   // 7.2.0 触摸板入口（仅触摸板模式可见，位于切模式按钮上方）
     private lateinit var btnPrev: Button
     private lateinit var btnNext: Button
     private lateinit var btnKeyboard: Button
@@ -81,13 +83,15 @@ class MainActivity : Activity() {
     private lateinit var btnMiddle: Button
     private lateinit var btnRecenter: Button
 
-    // 模式：0=不操控 1=鼠标 2=刷视频
+    // 7.2.0 四模式：0=不操控 1=触摸板 2=刷视频 3=手势鼠标
     private var mode = MODE_IDLE
 
     companion object {
         private const val MODE_IDLE = 0
-        private const val MODE_MOUSE = 1
+        private const val MODE_TOUCHPAD = 1
         private const val MODE_VIDEO = 2
+        private const val MODE_MOUSE = 3
+        private const val REQ_TOUCHPAD = 2001
         // 6.1.0：首页表冠滚动步幅改为读「表冠滑动幅度」设置（settings.crownStepDp），不再写死 56dp
         // 5.8.0：进程级「本次打开已自动检查」标志——冷启动检查一次后，本次使用期间
         // 切页面/回前台都不再重复检查；只有下次真正重新打开应用（进程重启）才再查一次。
@@ -216,6 +220,7 @@ class MainActivity : Activity() {
         mainScroll = findViewById(R.id.main_scroll)
         topClock = try { findViewById<TextView>(R.id.top_clock) } catch (e: Throwable) { null }
         btnMode = findViewById(R.id.btn_mode)
+        btnTouchpad = findViewById(R.id.btn_touchpad)
         btnPrev = findViewById(R.id.btn_prev)
         btnNext = findViewById(R.id.btn_next)
         btnKeyboard = findViewById(R.id.btn_keyboard)
@@ -265,6 +270,7 @@ class MainActivity : Activity() {
         root.addView(modeText)
 
         btnMode = addFallbackButton(root, R.id.btn_mode, "切到鼠标", "#2F6FED")
+        btnTouchpad = addFallbackButton(root, R.id.btn_touchpad, "触摸板", "#2F6FED")
         btnPrev = addFallbackButton(root, R.id.btn_prev, "上一个", "#333338")
         btnNext = addFallbackButton(root, R.id.btn_next, "下一个", "#333338")
         btnLeft = addFallbackButton(root, R.id.btn_left, "左键", "#333338")
@@ -303,12 +309,15 @@ class MainActivity : Activity() {
     }
 
     private fun setupListeners() {
-        // 三模式循环：不操控 → 鼠标 → 刷视频 → 不操控
+        // 7.2.0 四模式循环：不操控 → 触摸板 → 刷视频 → 手势鼠标 → 不操控
         btnMode.setOnClickListener {
-            mode = (mode + 1) % 3
+            mode = (mode + 1) % 4
             updateModeUI()
             feedback(25L)
         }
+
+        // 7.2.0 触摸板入口：仅触摸板模式可见，点击弹确认框，确认后进入全屏触摸板
+        btnTouchpad.setOnClickListener { confirmTouchpad() }
 
         // 刷视频：上/下一个（具体发方向键 / W·S / 滚轮，由设置里的"刷视频翻页"决定）
         btnPrev.setOnClickListener { scrollPage(-1) }
@@ -477,42 +486,74 @@ class MainActivity : Activity() {
     }
 
     private fun updateModeUI() {
+        // 7.2.0 四模式文案：切模式按钮固定居中，文字只描述「下一模式」
+        val nextName = when (mode) {
+            MODE_IDLE -> "触摸板"
+            MODE_TOUCHPAD -> "刷视频"
+            MODE_VIDEO -> "手势鼠标"
+            else -> "不操控"
+        }
+        btnMode.text = "切到 $nextName"
+        // 触摸板入口按钮：仅触摸板模式可见，浮在切模式按钮上方
+        btnTouchpad.visibility = if (mode == MODE_TOUCHPAD) View.VISIBLE else View.GONE
+
         when (mode) {
             MODE_IDLE -> {
                 modeText.text = "不操控"
-                btnMode.text = "切到鼠标"
                 btnPrev.visibility = View.GONE
                 btnNext.visibility = View.GONE
                 btnLeft.visibility = View.GONE
                 btnRight.visibility = View.GONE
                 gesture.enabled = false
             }
-            MODE_MOUSE -> {
-                modeText.text = "鼠标模式 · 摆动手腕"
-                btnMode.text = "切到刷视频"
+            MODE_TOUCHPAD -> {
+                modeText.text = "触摸板 · 点上方按钮进入"
                 btnPrev.visibility = View.GONE
                 btnNext.visibility = View.GONE
-                btnLeft.visibility = View.VISIBLE
-                btnRight.visibility = View.VISIBLE
-                gesture.enabled = hid.connected.value
+                btnLeft.visibility = View.GONE
+                btnRight.visibility = View.GONE
+                gesture.enabled = false
             }
-            else -> {
+            MODE_VIDEO -> {
                 modeText.text = "刷视频"
-                btnMode.text = "切到不操控"
                 btnPrev.visibility = View.VISIBLE
                 btnNext.visibility = View.VISIBLE
                 btnLeft.visibility = View.GONE
                 btnRight.visibility = View.GONE
                 gesture.enabled = false
             }
+            else -> { // MODE_MOUSE 手势鼠标
+                modeText.text = "手势鼠标 · 摆动手腕"
+                btnPrev.visibility = View.GONE
+                btnNext.visibility = View.GONE
+                btnLeft.visibility = View.VISIBLE
+                btnRight.visibility = View.VISIBLE
+                gesture.enabled = hid.connected.value
+            }
         }
-        // 4.5.0：中键 / 回中只属于鼠标模式
+        // 4.5.0：中键 / 回中只属于手势鼠标模式
         val mouseButtons = mode == MODE_MOUSE
         btnMiddle.visibility = if (mouseButtons) View.VISIBLE else View.GONE
         btnRecenter.visibility = if (mouseButtons) View.VISIBLE else View.GONE
         applyBigButtonLayout()
         // 模式变了，同步手势使能与防熄屏心跳
         updateControls()
+    }
+
+    /**
+     * 7.2.0 触摸板入口确认：进全屏触摸板前先说明操作方式与「长按退出 / 不可侧滑返回」，
+     * 避免用户误入后不知道怎么退出。
+     */
+    private fun confirmTouchpad() {
+        if (!requireConnected()) return
+        AlertDialog.Builder(this)
+            .setTitle("启用触摸板")
+            .setMessage("手指在屏幕上滑动即可移动电脑光标；\n轻点一下 = 鼠标左键；\n长按 = 弹出菜单（右键 / 退出）。\n\n触摸板界面不能侧滑返回，只能长按菜单里点「退出」。\n该模式下表冠已停用。")
+            .setPositiveButton("确认启用") { _, _ ->
+                startActivityForResult(Intent(this, TouchpadActivity::class.java), REQ_TOUCHPAD)
+            }
+            .setNegativeButton("取消", null)
+            .show()
     }
 
     /**
@@ -553,7 +594,7 @@ class MainActivity : Activity() {
         }
 
         // 辅助按钮：始终保持原样，既不隐藏也不缩小
-        listOf(btnMode, btnMiddle, btnRecenter, btnKeyboard, btnHide, btnBluetooth, btnSettings).forEach { b ->
+        listOf(btnMode, btnTouchpad, btnMiddle, btnRecenter, btnKeyboard, btnHide, btnBluetooth, btnSettings).forEach { b ->
             val lp = b.layoutParams
             lp.height = LinearLayout.LayoutParams.WRAP_CONTENT
             b.setLayoutParams(lp)
@@ -646,7 +687,7 @@ class MainActivity : Activity() {
         } catch (e: Throwable) { }
     }
 
-    /** 表冠/旋转表圈事件：鼠标模式=滚轮；刷视频模式=翻页；不操控模式忽略 */
+    /** 表冠/旋转表圈事件：手势鼠标模式=滚轮；刷视频模式=翻页；不操控/触摸板模式忽略 */
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         return try {
             noteUserInteraction()
@@ -703,6 +744,9 @@ class MainActivity : Activity() {
     private fun handleCrown(forward: Boolean) {
         var dir = if (forward) 1 else -1
         if (settings.invertCrown) dir = -dir
+
+        // 7.2.0 触摸板模式：表冠停用（避免与手表表冠手势冲突），不滚动、不向电脑发指令
+        if (mode == MODE_TOUCHPAD) return
 
         // 不操控模式：只滚动本页功能项，不向电脑发指令。
         // 3.2.0 起改为平滑跟随：表冠只累加目标位置，动画逐帧逼近，连续跟手、不再一顿一顿。

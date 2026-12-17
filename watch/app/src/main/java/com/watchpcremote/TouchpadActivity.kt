@@ -1,0 +1,199 @@
+package com.watchpcremote
+
+import android.app.Activity
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.TextView
+import android.widget.Toast
+import kotlin.math.abs
+
+/**
+ * 7.2.0 全屏触摸板：把手表触摸屏变成电脑鼠标触摸板。
+ * - 手指滑动 = 移动光标（hid.moveMouse 相对位移）
+ * - 轻点一下 = 鼠标左键
+ * - 长按 = 弹出菜单：上=右键，下=退出
+ * - 禁用侧滑返回（不可 swipe to dismiss），只能从长按菜单点「退出」离开
+ * - 表冠在本界面停用，避免与手表表冠手势冲突
+ */
+class TouchpadActivity : Activity() {
+
+    private lateinit var hid: HidDeviceManager
+    private lateinit var settings: Settings
+    private val main = Handler(Looper.getMainLooper())
+
+    private var hint: TextView? = null
+
+    // 触摸跟踪
+    private var lastX = 0f
+    private var lastY = 0f
+    private var downX = 0f
+    private var downY = 0f
+    private var downTime = 0L
+    private var moved = false          // 本次按下是否发生了有效滑动
+    private var menuShowing = false    // 长按菜单弹出中：暂停光标控制
+    private var longPressFired = false // 本次按下是否已触发长按
+
+    private val longPressRunnable = Runnable {
+        if (!menuShowing && !moved && !longPressFired) {
+            longPressFired = true
+            showMenu()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_touchpad)
+        hint = findViewById(R.id.tp_hint)
+
+        hid = try { HidDeviceManager.get(this) } catch (e: Throwable) {
+            Toast.makeText(this, "初始化失败", Toast.LENGTH_SHORT).show(); finish(); return
+        }
+        settings = try { Settings(this) } catch (e: Throwable) { Settings(this) }
+
+        if (!hid.connected.value) {
+            Toast.makeText(this, "请先连接电脑", Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
+
+        // 保持屏幕常亮，避免操控中熄屏
+        try { window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) } catch (e: Throwable) { }
+
+        // 找到触摸区并接管触摸
+        val area = findViewById<View>(R.id.tp_area)
+        area.setOnTouchListener { _, ev -> handleTouch(ev) }
+    }
+
+    private fun handleTouch(ev: MotionEvent): Boolean {
+        if (menuShowing) return true // 菜单弹出时吞掉所有触摸，避免误操作
+        when (ev.action) {
+            MotionEvent.ACTION_DOWN -> {
+                lastX = ev.x; lastY = ev.y
+                downX = ev.x; downY = ev.y
+                downTime = System.currentTimeMillis()
+                moved = false
+                longPressFired = false
+                main.postDelayed(longPressRunnable, LONG_PRESS_MS)
+                hideHint()
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = ev.x - lastX
+                val dy = ev.y - lastY
+                if (abs(ev.x - downX) > MOVE_SLOP || abs(ev.y - downY) > MOVE_SLOP) {
+                    moved = true
+                    main.removeCallbacks(longPressRunnable) // 滑动中不再触发长按
+                }
+                if (moved) {
+                    sendMove(dx, dy)
+                    hideHint()
+                }
+                lastX = ev.x; lastY = ev.y
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                main.removeCallbacks(longPressRunnable)
+                if (!moved && !longPressFired && ev.action == MotionEvent.ACTION_UP) {
+                    val dt = System.currentTimeMillis() - downTime
+                    if (dt < LONG_PRESS_MS) leftClick() // 轻点 = 左键
+                }
+                return true
+            }
+        }
+        return true
+    }
+
+    /** 把手指像素位移按灵敏度换算成 HID 相对位移 */
+    private fun sendMove(px: Float, py: Float) {
+        if (!hid.connected.value) return
+        val gain = TOUCH_GAIN * settings.sensitivity
+        val dx = (px * gain).toInt()
+        val dy = (py * gain).toInt()
+        if (dx == 0 && dy == 0) return
+        try { hid.moveMouse(dx, dy) } catch (e: Throwable) { }
+    }
+
+    private fun leftClick() {
+        if (!hid.connected.value) return
+        try {
+            hid.sendMouse(true, false, false, 0, 0, 0)
+            main.postDelayed({ hid.sendMouse(false, false, false, 0, 0, 0) }, 60L)
+        } catch (e: Throwable) { }
+    }
+
+    private fun rightClick() {
+        if (!hid.connected.value) return
+        try {
+            hid.sendMouse(false, true, false, 0, 0, 0)
+            main.postDelayed({ hid.sendMouse(false, false, false, 0, 0, 0) }, 60L)
+        } catch (e: Throwable) { }
+    }
+
+    /** 长按菜单：上方=右键，下方=退出 */
+    private fun showMenu() {
+        menuShowing = true
+        val root = findViewById<View>(R.id.tp_menu)
+        root.visibility = View.VISIBLE
+        findViewById<View>(R.id.tp_right).setOnClickListener {
+            rightClick()
+            dismissMenu()
+        }
+        findViewById<View>(R.id.tp_exit).setOnClickListener { finish() }
+    }
+
+    private fun dismissMenu() {
+        menuShowing = false
+        findViewById<View>(R.id.tp_menu).visibility = View.GONE
+    }
+
+    private fun hideHint() {
+        hint?.visibility = View.GONE
+    }
+
+    /** 禁止侧滑返回：吞掉表冠/上下键/物理返回，只能从长按菜单退出 */
+    override fun onBackPressed() {
+        // 不退出；提示用户用长按菜单
+        Toast.makeText(this, "请长按屏幕 → 点「退出」离开", Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        // 表冠停用：吞掉滚动事件
+        if (event.action == MotionEvent.ACTION_SCROLL) return true
+        return super.onGenericMotionEvent(event)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_STEM_1, KeyEvent.KEYCODE_STEM_2 -> {
+                // 表冠/上下键在触摸板界面停用
+                if (event.action == KeyEvent.ACTION_DOWN) return true
+            }
+            KeyEvent.KEYCODE_BACK -> {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    Toast.makeText(this, "请长按屏幕 → 点「退出」离开", Toast.LENGTH_SHORT).show()
+                    return true
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onDestroy() {
+        main.removeCallbacks(longPressRunnable)
+        try { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) } catch (e: Throwable) { }
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val LONG_PRESS_MS = 500L
+        private const val MOVE_SLOP = 6f       // 超过该像素视为滑动，不算轻点
+        private const val TOUCH_GAIN = 3.0f    // 像素→HID 位移增益（再乘灵敏度）
+    }
+}

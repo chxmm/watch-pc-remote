@@ -62,6 +62,12 @@
             android:exported="false"
             android:label="@string/app_name" />
 
+        <!-- 7.2.0 全屏触摸板：禁用侧滑返回，只能从长按菜单退出 -->
+        <activity
+            android:name=".TouchpadActivity"
+            android:exported="false"
+            android:theme="@style/TouchpadTheme" />
+
         <activity android:name=".SettingsActivity" android:exported="false" />
         <activity android:name=".SettingsHomeActivity" android:exported="false" />
         <activity android:name=".HelpActivity" android:exported="false" />

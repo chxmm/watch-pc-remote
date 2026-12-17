@@ -1,11 +1,11 @@
 {
-  "versionCode": 7010,
-  "versionName": "7.1.0",
-  "build": 67,
-  "notes": "① 修复快捷短语大小写：在设置里输入的小写字母（如 doyin），外层按钮现在原样显示小写，不再被强制变成大写。② 长按重置确认框顶部新增「显示已隐藏」按钮，可直接在确认页查看并恢复已隐藏的快捷键，无需退出再操作。③ 修复编辑模式拖动排序的让位 bug：连续拖动时，经过的每个按键都会依次闪避让位，不再出现拖到第二个按键就不动的问题。④ 新增拖动到屏幕边缘自动滚动：长按拖动时手指滑到屏幕顶部/底部，页面会自动滚动，可以把按键拖到最顶部或最底部。覆盖安装保留原有设置，签名不变。",
+  "versionCode": 7020,
+  "versionName": "7.2.0",
+  "build": 68,
+  "notes": "新增触摸板模式：模式切换更新为「不操控→触摸板→刷视频→手势鼠标」四种，切模式按钮固定在屏幕正中间不再跳动。触摸板模式点上方「触摸板」按钮、确认后进入全屏操控：手指滑动移动光标、轻点=左键、长按弹出菜单（上=右键、下=退出），禁止侧滑返回以免误触，触摸板下表冠已停用。覆盖安装保留设置，签名不变。",
   "apkUrls": [
-    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v7.1.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
+    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/v7.2.0_%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "1101a6e4cd9df9ac7c70eca6ded683d5"
+  "md5": "836cf0218cc2396b671b43578086a96f"
 }

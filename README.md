@@ -7,7 +7,7 @@
 
 > 原理与 GinKage 的开源项目 WearMouse 相同（Android `BluetoothHidDevice` API），但本工程用现代传感器 API 重写，规避老项目在三星 W7 上因过时原生库导致的闪退，并按需求增加了刷视频、可调表冠间隔/震动、一键隐藏等功能。
 
-> 📦 **下载安装包**：[v7.1.0_腕上鼠标.apk](apk/v7.1.0_腕上鼠标.apk) —— 点开后点右上角 `Download raw file` 下载，再传到手表上安装。
+> 📦 **下载安装包**：[v7.2.0_腕上鼠标.apk](apk/v7.2.0_腕上鼠标.apk) —— 点开后点右上角 `Download raw file` 下载，再传到手表上安装。
 
 ---
 
