@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/home_scroll"
+<!-- 8.0.0：外层 FrameLayout 承载 QQ 群二维码放大层，ScrollView 仍是原设置首页内容 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
+
+    <ScrollView
+        android:id="@+id/home_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
 
     <LinearLayout
         android:id="@+id/home_content"
@@ -205,8 +210,8 @@
             android:background="@drawable/card_bg"
             android:padding="10dp">
 
-            <!-- 顶部区：头像左侧放「开发者 + 反馈邮箱标签」两行小字，头像与这两行垂直居中；
-                 邮箱地址最长，单独占整宽一行，保证不被截断。
+            <!-- 顶部区：头像左侧放「开发者」小字，头像垂直居中。
+                 8.0.0：反馈邮箱已从本卡片移到下方的「反馈」卡片。
                  注意：不使用 autoSizeTextType —— 它与 layout_weight 搭配时会在窄屏
                  首次测量就把字号压到下限（8sp），导致文字明显变小。改用固定字号 + 单行省略兜底。 -->
             <LinearLayout
@@ -231,16 +236,6 @@
                         android:textSize="11sp"
                         android:textColor="#AAAAAA" />
 
-                    <TextView
-                        android:id="@+id/home_about_email_label"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:singleLine="true"
-                        android:maxLines="1"
-                        android:ellipsize="end"
-                        android:textSize="10sp"
-                        android:textColor="#64B5F6" />
                 </LinearLayout>
 
                 <ImageView
@@ -253,18 +248,6 @@
                     android:src="@drawable/qq_avatar"
                     android:scaleType="centerCrop" />
             </LinearLayout>
-
-            <!-- 邮箱地址：独占整宽一行，长按复制 -->
-            <TextView
-                android:id="@+id/home_about_email"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
-                android:singleLine="true"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:textSize="11sp"
-                android:textColor="#64B5F6" />
 
             <TextView
                 android:id="@+id/home_about_credit"
@@ -320,7 +303,55 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- 赞赏码入口：放在关于卡片（开发者）下面，比卡片窄、更薄的一条 -->
+        <!-- 8.0.0 反馈卡片：邮箱从关于卡片移到这里，QQ 群号在下方；位于赞赏码入口之上。
+             按钮用与卡片同宽的全宽（比赞赏码窄条宽一点，跟正常按钮一样宽）。 -->
+        <LinearLayout
+            android:id="@+id/home_feedback_card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical"
+            android:background="@drawable/card_bg"
+            android:padding="10dp">
+
+            <TextView
+                android:id="@+id/home_feedback_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="反馈"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF"
+                android:gravity="center" />
+
+            <!-- 邮箱两行：标签（长按复制提示）+ 地址，整宽显示不截断 -->
+            <TextView
+                android:id="@+id/home_feedback_email"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textSize="11sp"
+                android:textColor="#64B5F6"
+                android:lineSpacingExtra="2dp" />
+
+            <!-- 点 QQ 群号 → 全屏放大显示入群二维码 -->
+            <TextView
+                android:id="@+id/home_feedback_qq"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:paddingTop="7dp"
+                android:paddingBottom="7dp"
+                android:gravity="center"
+                android:text="QQ群：253638004（点此看入群二维码）"
+                android:textSize="11sp"
+                android:textColor="#64B5F6"
+                android:background="@drawable/btn_round"
+                android:clickable="true"
+                android:focusable="true" />
+        </LinearLayout>
+
+        <!-- 赞赏码入口：放在反馈卡片下面，比卡片窄、更薄的一条 -->
         <TextView
             android:id="@+id/home_btn_reward"
             android:layout_width="match_parent"
@@ -352,4 +383,25 @@
             android:paddingBottom="6dp" />
 
     </LinearLayout>
-</ScrollView>
+    </ScrollView>
+
+    <!-- 8.0.0 QQ 群入群二维码放大层：完整显示裁切后的图片（二维码不被圆弧裁切），点任意处关闭 -->
+    <FrameLayout
+        android:id="@+id/home_qq_zoom"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#FF000000"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/home_qq_zoom_image"
+            android:layout_width="200dp"
+            android:layout_height="200dp"
+            android:layout_gravity="center"
+            android:scaleType="fitCenter"
+            android:contentDescription="QQ群入群二维码，点一下关闭"
+            android:src="@drawable/qq_group_qr" />
+    </FrameLayout>
+</FrameLayout>

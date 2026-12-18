@@ -42,6 +42,8 @@ class SettingsHomeActivity : Activity() {
     private var homeScroll: ScrollView? = null
     private var crownScroll: CrownScrollHelper? = null
     private lateinit var settings: Settings
+    private var qqZoom: View? = null
+    private var qqZoomImage: ImageView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,6 +72,7 @@ class SettingsHomeActivity : Activity() {
             }
 
             fillAbout()
+            bindFeedback()
             bindCheckUpdate()
             applyRoundPadding()
         } catch (e: Throwable) {
@@ -97,15 +100,9 @@ class SettingsHomeActivity : Activity() {
 
     private fun fillAbout() {
         try {
-            // 关于卡片：左侧三行小字（开发者 / 反馈邮箱标签 / 邮箱地址）为一个整体，右侧头像垂直居中
+            // 关于卡片：左侧「开发者」小字，右侧头像垂直居中
+            // 8.0.0：反馈邮箱已移到下方的「反馈」卡片，见 bindFeedback()
             findViewById<TextView>(R.id.home_about_dev).text = "开发者：@小喵咪 & AI"
-            // 冒号紧贴括号，中间不留空格
-            findViewById<TextView>(R.id.home_about_email_label).text = "反馈邮箱:(长按复制)"
-            val emailTv = findViewById<TextView>(R.id.home_about_email)
-            emailTv.text = EMAIL
-            // 标签与地址都支持长按复制
-            findViewById<TextView>(R.id.home_about_email_label).setOnLongClickListener { copyEmail(); true }
-            emailTv.setOnLongClickListener { copyEmail(); true }
             findViewById<TextView>(R.id.home_about_credit).text =
                 "感谢开源：手势算法参考 ginkage 的 WearMouse 开源项目（GitHub）"
             // 5.7.0：去掉「版本 」前缀给左侧开关腾地方，vX.Y.Z（Build N）已能表明含义
@@ -363,6 +360,46 @@ class SettingsHomeActivity : Activity() {
         }
     }
 
+    /** 8.0.0 反馈卡片：邮箱长按复制，点 QQ 群号放大显示入群二维码 */
+    private fun bindFeedback() {
+        try {
+            val emailTv = findViewById<TextView>(R.id.home_feedback_email)
+            // 冒号紧贴括号，中间不留空格；地址独占下一行
+            emailTv.text = "反馈邮箱:(长按复制)\n$EMAIL"
+            emailTv.setOnLongClickListener { copyEmail(); true }
+            qqZoom = findViewById(R.id.home_qq_zoom)
+            qqZoomImage = findViewById(R.id.home_qq_zoom_image)
+            findViewById<View>(R.id.home_feedback_qq)?.setOnClickListener { showQqZoom() }
+            qqZoom?.setOnClickListener { hideQqZoom() }
+        } catch (e: Throwable) {
+            Log.w("SettingsHomeActivity", "绑定反馈卡片失败", e)
+        }
+    }
+
+    /** 放大层：图片限制在圆屏内切正方形内，避免二维码四角被圆弧裁掉导致扫码失败 */
+    private fun showQqZoom() {
+        try {
+            val dm = resources.displayMetrics
+            val side = (Math.min(dm.widthPixels, dm.heightPixels) * 0.70f).toInt()
+            qqZoomImage?.layoutParams?.let { lp ->
+                lp.width = side
+                lp.height = side
+                qqZoomImage?.layoutParams = lp
+            }
+            qqZoom?.visibility = View.VISIBLE
+        } catch (e: Throwable) {
+            Log.w("SettingsHomeActivity", "放大入群二维码失败", e)
+        }
+    }
+
+    private fun hideQqZoom() {
+        try {
+            qqZoom?.visibility = View.GONE
+        } catch (e: Throwable) {
+            Log.w("SettingsHomeActivity", "关闭放大失败", e)
+        }
+    }
+
     /** 圆屏模式：内容上下左右留出间距 */
     private fun applyRoundPadding() {
         try {
@@ -378,6 +415,7 @@ class SettingsHomeActivity : Activity() {
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         return try {
             if (event.action == MotionEvent.ACTION_SCROLL) {
+                if (qqZoom?.visibility == View.VISIBLE) return true
                 val axis = event.getAxisValue(MotionEvent.AXIS_SCROLL)
                 if (axis != 0f) scrollHome(axis > 0)
                 return true
@@ -391,6 +429,13 @@ class SettingsHomeActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         return try {
+            if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_DOWN &&
+                qqZoom?.visibility == View.VISIBLE
+            ) {
+                hideQqZoom()
+                return true
+            }
+            if (qqZoom?.visibility == View.VISIBLE) return super.dispatchKeyEvent(event)
             when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_STEM_1 -> {
                     if (event.action == KeyEvent.ACTION_DOWN) {
