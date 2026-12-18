@@ -93,14 +93,33 @@
             android:textColor="#888888"
             android:paddingTop="10dp" />
 
-        <!-- 4.7.0：与上方提示分成两段、中间空一行，配对失败引导更醒目 -->
+        <!-- 7.9.0：连接不上的排查说明（电脑重配 / 手机抢通道），替代原单行配对失败提示 -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="如果配对失败，请尝试用电脑配对：在电脑蓝牙设置里搜索并添加本手表。"
+            android:text="连接不上请看"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:textColor="#CCCCCC"
+            android:paddingTop="16dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="电脑：在电脑和手表上都把互相的蓝牙删掉，让本应用停在首页，再用电脑重新搜索并配对连接手表。"
             android:textSize="10sp"
             android:textColor="#888888"
-            android:paddingTop="16dp" />
+            android:lineSpacingExtra="2dp"
+            android:paddingTop="6dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="手机：若手机已配对手表，手表管理 App 会抢占蓝牙通道，且默认不是模拟键盘，可能连不上。可在本应用首页打开时，到手机蓝牙里把手表删了再重新配对；但这可能导致手表与手机需要重新配对，请谨慎操作。"
+            android:textSize="10sp"
+            android:textColor="#888888"
+            android:lineSpacingExtra="2dp"
+            android:paddingTop="10dp" />
 
     </LinearLayout>
 </ScrollView>

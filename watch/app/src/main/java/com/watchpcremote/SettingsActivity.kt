@@ -8,6 +8,8 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.AbsoluteSizeSpan
@@ -64,6 +66,19 @@ class SettingsActivity : Activity() {
     private lateinit var s: Settings
     private var settingsScroll: ScrollView? = null
     private var crownScroll: CrownScrollHelper? = null
+    private val vibrator: Vibrator? by lazy { getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator }
+
+    /** 7.9.0：点击设置项更改档位时给一次震动反馈，时长跟随「震动强度」档位（0=关则不震） */
+    private fun feedback(ms: Long) {
+        if (ms <= 0) return
+        val v = vibrator ?: return
+        try {
+            v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+        } catch (e: Exception) {
+            @Suppress("DEPRECATION")
+            v.vibrate(ms)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -265,6 +280,7 @@ class SettingsActivity : Activity() {
                 try {
                     action()
                     refresh()
+                    feedback(s.vibrationMs)
                 } catch (e: Throwable) {
                     Log.e("SettingsActivity", "切换档位失败 id=$id", e)
                 }
@@ -289,6 +305,7 @@ class SettingsActivity : Activity() {
                 s.touchpadDoubleRight = false; s.touchpadLongPressIndex = 2
                 s.touchpadSkipGuide = false
                 refresh()
+                feedback(s.vibrationMs)
                 Toast.makeText(this, "已恢复默认", Toast.LENGTH_SHORT).show()
             } catch (e: Throwable) {
                 Log.e("SettingsActivity", "恢复默认失败", e)
@@ -299,6 +316,7 @@ class SettingsActivity : Activity() {
             try {
                 s.touchpadSkipGuide = false
                 refresh()
+                feedback(s.vibrationMs)
                 Toast.makeText(this, "已恢复触摸板引导，下次进入将显示说明", Toast.LENGTH_SHORT).show()
             } catch (e: Throwable) {
                 Log.e("SettingsActivity", "恢复触摸板引导失败", e)
