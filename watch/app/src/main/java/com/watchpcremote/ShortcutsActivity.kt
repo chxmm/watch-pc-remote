@@ -354,20 +354,34 @@ class ShortcutsActivity : Activity() {
     private fun autoScrollTick() {
         if (draggingId == null) return
         val sv = scrollView()
-        val rect = android.graphics.Rect()
-        sv.getGlobalVisibleRect(rect)
-        val edge = dp(72)                 // 触发边缘滚动的热区高度
-        val maxStep = dp(14)              // 每 tick 最大滚动像素
+        // 7.8.0：热区改为「相对 ScrollView 可见高度的比例」，不再用固定 dp。
+        // 圆屏上 getGlobalVisibleRect 的矩形顶/底与实际可达触摸区有偏差，固定 72dp 热区
+        // 在部分密度下手指够不到 → 上滚永远不触发，表现就是「拖到上面不会往上走」。
+        val loc = IntArray(2)
+        sv.getLocationOnScreen(loc)
+        val viewTop = loc[1].toFloat()
+        val viewBottom = viewTop + sv.height
+        val edge = (sv.height * 0.30f).coerceIn(dp(56).toFloat(), dp(150).toFloat())
+        val maxStep = dp(16)
         var dy = 0
-        if (lastDragY < rect.top + edge) {
-            val strength = ((rect.top + edge - lastDragY) / edge).coerceIn(0f, 1f)
-            dy = -(maxStep * strength).toInt().coerceAtMost(-1)
-        } else if (lastDragY > rect.bottom - edge) {
-            val strength = ((lastDragY - (rect.bottom - edge)) / edge).coerceIn(0f, 1f)
-            dy = (maxStep * strength).toInt().coerceAtLeast(1)
+        if (lastDragY < viewTop + edge) {
+            // 顶部热区：内容下移、露出上方格子（scrollY 减小）
+            if (sv.scrollY > 0) {
+                val strength = ((viewTop + edge - lastDragY) / edge).coerceIn(0f, 1f)
+                dy = -(maxStep * strength).toInt()
+                if (dy > -1) dy = -1
+            }
+        } else if (lastDragY > viewBottom - edge) {
+            // 底部热区：内容上移、露出下方格子（scrollY 增大）
+            if (sv.canScrollVertically(1)) {
+                val strength = ((lastDragY - (viewBottom - edge)) / edge).coerceIn(0f, 1f)
+                dy = (maxStep * strength).toInt()
+                if (dy < 1) dy = 1
+            }
         }
-        if (dy != 0 && sv.canScrollVertically(dy)) {
+        if (dy != 0) {
             sv.scrollBy(0, dy)
+            // 滚动后按手指当前位置继续做命中让位，按钮才会跟着往上挪
             dragTo(lastDragX, lastDragY)
         }
         handler.postDelayed(autoScroll, AUTO_SCROLL_INTERVAL_MS)
@@ -476,20 +490,42 @@ class ShortcutsActivity : Activity() {
                rawY >= loc[1] && rawY <= loc[1] + grid.height
     }
 
-    /** 找到手指下另一个格子的 id（屏幕坐标命中，排除正在拖动的那个） */
+    /**
+     * 找到手指下另一个格子的 id（屏幕坐标命中，排除正在拖动的那个）。
+     * 7.8.0：往上拖时手指常落在两个格子间隙或圆屏边缘的空白区，旧版只做「矩形精确命中」，
+     * 一旦没正好压在格子上就返回 null，dragTo 直接放弃 → 表现就是「往下能换、往上不走」。
+     * 现在增加「最近格子」回退：精确命中优先，否则返回手指附近（约 1.3 个格子内）最近的格子。
+     */
     private fun cellIdUnder(rawX: Float, rawY: Float, excludeId: String? = null): String? {
+        var nearestId: String? = null
+        var nearestDistSq = Float.MAX_VALUE
+        var cellW = 1
+        var cellH = 1
         for (i in 0 until grid.childCount) {
             val child = grid.getChildAt(i)
             val id = child.tag as? String ?: continue
             if (id == excludeId) continue
             val loc = IntArray(2)
             child.getLocationOnScreen(loc)
+            cellW = child.width
+            cellH = child.height
             if (rawX >= loc[0] && rawX <= loc[0] + child.width &&
                 rawY >= loc[1] && rawY <= loc[1] + child.height) {
                 return id
             }
+            val cx = loc[0] + child.width / 2f
+            val cy = loc[1] + child.height / 2f
+            val dx = rawX - cx
+            val dy = rawY - cy
+            val d = dx * dx + dy * dy
+            if (d < nearestDistSq) {
+                nearestDistSq = d
+                nearestId = id
+            }
         }
-        return null
+        val cellSize = if (cellW > cellH) cellW else cellH
+        val limit = cellSize * 1.3f
+        return if (nearestId != null && nearestDistSq <= limit * limit) nearestId else null
     }
 
     private fun toggleEditMode() {

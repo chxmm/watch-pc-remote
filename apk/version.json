@@ -1,11 +1,11 @@
 {
-  "versionCode": 7070,
-  "versionName": "7.7.0",
-  "build": 73,
-  "notes": "主界面修复：蓝色「切模式」按钮固定到模式文字下方最顶部，上方只剩固定文字，切换模式时新出现的按钮再也不会把它顶走，页面也不会跟着滑动。分享页已移除临时更新日志板块。覆盖安装保留设置，签名不变。",
+  "versionCode": 7080,
+  "versionName": "7.8.0",
+  "build": 74,
+  "notes": "触摸板引导确认页收窄对话框到圆屏安全宽度并精简文案，文字不再被圆弧两端裁切；快捷键编辑拖动排序修复往上拖不动的问题（间隙/圆屏边缘回退最近格子 + 自动上滚热区按屏高比例计算，上下都能滚都能换）。覆盖安装保留设置，签名不变。",
   "apkUrls": [
     "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "b26bd9d5003f57dd84e993b6ea23dba1"
+  "md5": "5b1ff3a12aae633fb087d446b807cf7e"
 }

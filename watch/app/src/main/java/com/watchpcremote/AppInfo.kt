@@ -8,9 +8,9 @@ package com.watchpcremote
  * 历史：1.0.0=1, 1.1.0=2 ... 2.14.0=25, 3.0.0=26, 3.1.0=27, 3.2.0=28, 3.3.0=29, 3.4.0=30, 3.5.0=31, 3.6.0=32, 3.7.0=33, 3.8.0=34, 3.9.0=35, 4.0.0=36, 4.1.0=37, 4.2.0=38, 4.3.0=39, 4.4.0=40, 4.5.0=41, 4.6.0=42, 4.7.0=43, 4.8.0=44, 4.9.0=45, 5.0.0=46, 5.1.0=47, 5.2.0=48, 5.3.0=49, 5.4.0=50, 5.5.0=51, 5.6.0=52, 5.7.0=53, 5.8.0=54, 5.9.0=55, 6.0.0=56，因此 6.1.0 = Build 57。
  */
 object AppInfo {
-    const val VERSION_NAME = "7.7.0"
-    const val VERSION_CODE = 7070
-    const val BUILD = 73
+    const val VERSION_NAME = "7.8.0"
+    const val VERSION_CODE = 7080
+    const val BUILD = 74
 
     /** 用于界面显示：v6.1.0（Build 57） */
     fun display(realVersion: String? = null): String =
