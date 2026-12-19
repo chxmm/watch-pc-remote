@@ -154,7 +154,8 @@ class MainActivity : Activity() {
         // 首页也静默注册 HID 服务（只注册 SDP，不连接任何设备）：
         // 这样不进蓝牙管理页、直接在电脑上添加设备时也能发现本手表。
         // init() 幂等，且注册成功不会再自动连接，符合「不要一进软件自动连接」的要求。
-        safeStep("HID注册") { hid.init() }
+        // v8.3.0：HID 注册统一由 App 的前台 Activity 计数在 onStart 时触发，
+        // 不再在 onCreate 里抢先注册，减少被系统拉起后立刻重新挂上 SDP 的几率
         safeStep("手势引擎") {
             gesture = GestureEngine(this) { dx, dy ->
                 try {

@@ -24,7 +24,7 @@ class App : Application() {
     private val lifecycleHandler = Handler(Looper.getMainLooper())
     private var foregroundCount = 0
 
-    /** 延迟一点再释放：容忍系统弹窗/短暂切走，避免误注销正在使用的 HID 连接 */
+    /** 短暂延迟再释放：容忍系统弹窗，同时让注销尽量赶在系统清后台之前完成（v8.3.0 由 1.5s 缩到 300ms） */
     private val releaseRunnable = Runnable {
         if (foregroundCount == 0) {
             try {
@@ -61,7 +61,7 @@ class App : Application() {
                 if (foregroundCount <= 0) {
                     foregroundCount = 0
                     lifecycleHandler.removeCallbacks(releaseRunnable)
-                    lifecycleHandler.postDelayed(releaseRunnable, 1500L)
+                    lifecycleHandler.postDelayed(releaseRunnable, 300L)
                 }
             }
 
@@ -71,5 +71,17 @@ class App : Application() {
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
             override fun onActivityDestroyed(activity: Activity) {}
         })
+    }
+
+    /**
+     * v8.3.0 兜底：UI 完全隐藏 / 内存吃紧时系统回调比 300ms 定时器更早、更可靠，
+     * 立即注销 HID 注册，减少「用户马上进后台管理器强杀 → 蓝牙服务仍持有注册」的窗口。
+     */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (foregroundCount == 0 && level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            lifecycleHandler.removeCallbacks(releaseRunnable)
+            releaseRunnable.run()
+        }
     }
 }

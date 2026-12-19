@@ -137,7 +137,7 @@ class ShortcutsActivity : Activity() {
         setContentView(R.layout.activity_shortcuts)
 
         hid = HidDeviceManager.get(this)
-        hid.init()
+        // v8.3.0：注册统一由 App 的前台计数管理
         settings = Settings(this)
         sp = getSharedPreferences("shortcuts", Context.MODE_PRIVATE)
         crownScroll = CrownScrollHelper(this, settings)

@@ -171,7 +171,7 @@ class BluetoothActivity : Activity() {
         setContentView(R.layout.activity_bluetooth)
         settings = Settings(this)
         hid = HidDeviceManager.get(this)
-        hid.init()
+        // v8.3.0：注册统一由 App 的前台计数管理
         hid.addConnectionListener(connectionListener)
 
         statusText = findViewById(R.id.bt_status)

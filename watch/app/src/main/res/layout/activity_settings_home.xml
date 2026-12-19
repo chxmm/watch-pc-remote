@@ -400,6 +400,25 @@
             android:clickable="true"
             android:focusable="true" />
 
+        <!-- 8.3.0 彻底退出：清后台前主动注销 HID 注册，避免被系统蓝牙服务拉起 -->
+        <TextView
+            android:id="@+id/home_btn_quit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="4dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:gravity="center"
+            android:text="彻底退出并注销蓝牙\n清后台前点一下，避免被系统拉起"
+            android:textSize="11sp"
+            android:textColor="#FF8A80"
+            android:background="@drawable/btn_round"
+            android:clickable="true"
+            android:focusable="true" />
+
         <Button
             android:id="@+id/home_btn_back"
             android:layout_width="match_parent"

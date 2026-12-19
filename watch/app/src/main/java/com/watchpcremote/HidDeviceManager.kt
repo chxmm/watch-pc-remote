@@ -532,6 +532,12 @@ class HidDeviceManager(private val context: Context) {
      * 同时清掉所有定时任务，避免延迟报告继续在后台跑；页面回调由各 Activity 自己在销毁时注销。
      */
     fun release() {
+        // v8.3.0：先主动断开已连接的 HID 主机。否则蓝牙栈可能因「仍有活跃 HID 连接」
+        // 继续保持本 App 进程/重新拉起它，即使后面 unregisterApp 了也晚一步。
+        try {
+            if (connectedDevice != null) disconnect()
+        } catch (ignored: Throwable) {
+        }
         active = false
         stopKeepAwake()
         try {

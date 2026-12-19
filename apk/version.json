@@ -1,11 +1,11 @@
 {
-  "versionCode": 8020,
-  "versionName": "8.2.0",
-  "build": 79,
-  "notes": "修复后台清不掉、清后台后启动特别久：HID 注册改为按前台界面生命周期管理，完全退出到后台约 1.5 秒后自动注销蓝牙 HID 注册并关闭 profile 代理，系统蓝牙服务不再长期持有本应用；页面间切换不受影响、连接保持。补全 release()：注销注册、取消心跳与延迟报告队列、复位 initialized，蓝牙服务断开后可重新获取代理；异步回调在注销后不再重新注册。自动检查更新延后 1.2 秒执行，不再与蓝牙注册抢资源拖慢冷启动。HID 描述符与签名不变，可直接覆盖安装、设置不丢。",
+  "versionCode": 8030,
+  "versionName": "8.3.0",
+  "build": 80,
+  "notes": "继续修复「后台管理器清掉后又被拉起」：① 注销延迟由 1.5 秒缩到 300 毫秒，并加 onTrimMemory(UI_HIDDEN) 兜底，正常退出时更早完成注销；② release() 前先主动断开已连接的 HID 主机，避免蓝牙栈因活跃连接继续保持本进程；③ 移除各页面 onCreate 的 hid.init()，注册统一由前台界面计数管理，减少被拉起后立刻重新挂上 SDP 的几率；④ 设置首页新增「彻底退出并注销蓝牙」按钮，清后台前点一下即可保证注销完成。机制说明：从后台管理器直接强杀进程时系统不会给应用执行注销的机会，这是 Android 的限制，故提供主动退出入口。HID 描述符与签名不变，可直接覆盖安装、设置不丢。",
   "apkUrls": [
     "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "dcbf6bf081d009aab04bbcc5585d725c"
+  "md5": "56ea1cf30e08bdf6d4f939b47ba05664"
 }
