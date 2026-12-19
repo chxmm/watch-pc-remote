@@ -67,6 +67,8 @@ class MainActivity : Activity() {
             clockHandler.postDelayed(this, 1000L)
         }
     }
+    // v8.2.0：自动检查更新延后到首帧之后，避免与蓝牙 profile 注册抢手表 CPU/网络拖慢冷启动
+    private val autoCheckRunnable = Runnable { maybeAutoCheckUpdate() }
 
     // 懒初始化：对象构造期间不做任何可能抛异常的事（构造期崩溃没有任何 try-catch 拦得住）
     private val lockHandler: android.os.Handler by lazy { android.os.Handler(mainLooper) }
@@ -184,8 +186,7 @@ class MainActivity : Activity() {
         safeStep("模式界面") { updateModeUI() }
         safeStep("控件状态") { updateControls() }
         safeStep("圆屏留白") { applyRoundPadding() }
-        // 5.8.0：打开应用时若开启自动检测，后台检查一次（本次使用期间不再重复）
-        safeStep("自动检测更新") { maybeAutoCheckUpdate() }
+        // v8.2.0：自动检测更新改到 onResume 延后执行，先让界面与蓝牙注册完成
         // 8.0.1 本地测试版：首次启动显示一次使用引导。
         // 放在所有初始化之后，且 HID 单例基于 applicationContext，本页跳转不影响首页的静默 HID 注册。
         safeStep("使用引导") {
@@ -866,8 +867,13 @@ class MainActivity : Activity() {
         safeStep("onResume-留白") { applyRoundPadding() }
         safeStep("onResume-状态") { refreshStatus() }
         safeStep("onResume-手表常亮") { refreshScreenOn() }
-        // 5.8.0：回前台兜底——本次进程若还没检查过则补一次（已检查过直接跳过）
-        safeStep("onResume-自动检测更新") { maybeAutoCheckUpdate() }
+        // v8.2.0：回前台时重新挂上首页连接回调（App 退出到后台注销 HID 后可能已失效）
+        safeStep("onResume-连接回调") { hid.onConnectionChanged = { c, n -> onHidStateChanged(c, n) } }
+        // 5.8.0：回前台兜底，本次进程未检测过则补一次；v8.2.0 延后 1.2s 避开启动关键路径
+        safeStep("onResume-自动检测更新") {
+            screenHandler.removeCallbacks(autoCheckRunnable)
+            screenHandler.postDelayed(autoCheckRunnable, 1200L)
+        }
         // 5.7.0：安装界面被系统覆盖（如三星睡眠模式）返回后，恢复安装弹窗
         safeStep("onResume-恢复安装界面") { restoreHomeInstall() }
         // 6.0.0：顶部时间显示与刷新
@@ -878,6 +884,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        safeStep("onPause-取消延后更新检查") { screenHandler.removeCallbacks(autoCheckRunnable) }
         safeStep("onPause-手势禁用") { gesture.enabled = false }
         safeStep("onPause-手势停止") { gesture.stop() }
         safeStep("onPause-停心跳") { hid.stopKeepAwake() }
@@ -887,14 +894,18 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        safeStep("onDestroy-取消延后更新检查") { screenHandler.removeCallbacks(autoCheckRunnable) }
         safeStep("onDestroy-手势") { gesture.stop() }
         safeStep("onDestroy-停心跳") { hid.stopKeepAwake() }
         safeStep("onDestroy-取消熄屏计时") { screenHandler.removeCallbacks(screenOffRunnable) }
         safeStep("onDestroy-停顶部时间") { stopTopClock() }
+        // 注销本页连接回调，避免单例持有已销毁的 Activity
+        safeStep("onDestroy-注销连接回调") { hid.onConnectionChanged = null }
         try { updateDlg?.dismiss() } catch (e: Throwable) {}
         try { homeProgressDlg?.dismiss() } catch (e: Throwable) {}
         try { homeInstallDlg?.dismiss() } catch (e: Throwable) {}
-        // 不 release：切到键盘页等场景主页可能被销毁，需保持 HID 注册与连接
+        // HID 注册不再由单个页面管理：App 按前台界面计数统一 init/release，
+        // 页面切换时保持注册与连接，只有完全退到后台才注销。
     }
 
     // ===== 5.7.0 首页自动检测更新 =====

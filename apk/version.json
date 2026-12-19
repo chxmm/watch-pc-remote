@@ -1,11 +1,11 @@
 {
-  "versionCode": 8010,
-  "versionName": "8.1.0",
-  "build": 78,
-  "notes": "新增首次启动使用引导页（连手机/电脑、顶部切模式、各模式用法、遇到问题；设置首页可随时重看），引导页①可一键跳蓝牙页看连接说明。入群二维码重新以三个定位点居中裁切、四边对称留约3mm白边，放大时亮度拉满并保持常亮、关闭后恢复；反馈卡片QQ号分两行、邮箱居中。Build 按规则补齐测试版一次，本版一次+2到78。覆盖安装保留设置，签名不变。",
+  "versionCode": 8020,
+  "versionName": "8.2.0",
+  "build": 79,
+  "notes": "修复后台清不掉、清后台后启动特别久：HID 注册改为按前台界面生命周期管理，完全退出到后台约 1.5 秒后自动注销蓝牙 HID 注册并关闭 profile 代理，系统蓝牙服务不再长期持有本应用；页面间切换不受影响、连接保持。补全 release()：注销注册、取消心跳与延迟报告队列、复位 initialized，蓝牙服务断开后可重新获取代理；异步回调在注销后不再重新注册。自动检查更新延后 1.2 秒执行，不再与蓝牙注册抢资源拖慢冷启动。HID 描述符与签名不变，可直接覆盖安装、设置不丢。",
   "apkUrls": [
     "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "697e510db56f90d3a3bf7c1998b28730"
+  "md5": "dcbf6bf081d009aab04bbcc5585d725c"
 }

@@ -94,6 +94,12 @@ class HidDeviceManager(private val context: Context) {
     private val profileListener = object : BluetoothProfile.ServiceListener {
         override fun onServiceConnected(profile: Int, proxy: BluetoothProfile?) {
             if (profile == BluetoothProfile.HID_DEVICE && proxy is BluetoothHidDevice) {
+                // v8.2.0：release 之后才姗姗来迟的异步回调不能再注册，
+                // 否则刚注销完又被蓝牙服务重新挂上，后台驻留问题依旧。
+                if (!active) {
+                    try { adapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, proxy) } catch (ignored: Throwable) {}
+                    return
+                }
                 hidDevice = proxy
                 registerApp()
             }
@@ -102,8 +108,13 @@ class HidDeviceManager(private val context: Context) {
         override fun onServiceDisconnected(profile: Int) {
             if (profile == BluetoothProfile.HID_DEVICE) {
                 hidDevice = null
+                connectedDevice = null
                 _registered.value = false
                 _connected.value = false
+                _deviceName.value = ""
+                // v8.2.0：蓝牙服务断开后必须能重新拿代理，否则 initialized 永远为 true，
+                // 同进程内蓝牙栈重启后 HID 再也注册不上，只能靠杀进程重来。
+                initialized = false
             }
         }
     }
@@ -159,11 +170,15 @@ class HidDeviceManager(private val context: Context) {
     }
 
     private var initialized = false
+    /** 是否处于「应用在前台、允许持有 HID 注册」状态；release 后置 false */
+    @Volatile
+    private var active = false
 
     /** 初始化：拿到 HID profile 代理（幂等，重复调用无副作用） */
     fun init() {
         if (initialized) return
         initialized = true
+        active = true
         try {
             adapter?.getProfileProxy(context, profileListener, BluetoothProfile.HID_DEVICE)
         } catch (e: Throwable) {
@@ -508,13 +523,37 @@ class HidDeviceManager(private val context: Context) {
         return chars.length
     }
 
+    /**
+     * v8.2.0 完全退出到后台时调用：彻底注销 HID 注册并关闭 profile 代理。
+     *
+     * 之前本方法定义了却从未被调用，注册一进 App 就挂到进程被强杀，
+     * 系统蓝牙服务一直持有本 App 的回调 binder 和 SDP 记录（后台清不掉、冷启动变慢的根因）。
+     * 现在由 App 的前台 Activity 计数在最后一个界面 onStop 后调用，页面切换不受影响。
+     * 同时清掉所有定时任务，避免延迟报告继续在后台跑；页面回调由各 Activity 自己在销毁时注销。
+     */
     fun release() {
+        active = false
+        stopKeepAwake()
+        try {
+            // 心跳、报告队列（recenter / typeText / tapExact / 连接状态分发）一并取消
+            mainHandler.removeCallbacksAndMessages(null)
+            keepAwakeHandler.removeCallbacksAndMessages(null)
+        } catch (ignored: Throwable) {
+        }
         try {
             if (_registered.value) hidDevice?.unregisterApp()
-            adapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, hidDevice)
+            hidDevice?.let { adapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, it) }
         } catch (e: SecurityException) {
             Log.e(TAG, "release 缺少权限", e)
+        } catch (e: Throwable) {
+            Log.w(TAG, "release 异常（已忽略）", e)
         }
         hidDevice = null
+        connectedDevice = null
+        _registered.value = false
+        _connected.value = false
+        _deviceName.value = ""
+        // 允许再次进入前台时重新 getProfileProxy → registerApp
+        initialized = false
     }
 }
