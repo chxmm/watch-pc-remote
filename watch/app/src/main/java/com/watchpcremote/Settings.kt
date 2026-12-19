@@ -269,6 +269,11 @@ class Settings(context: Context) {
         get() = sp.getBoolean("touchpad_skip_guide", false)
         set(v) = sp.edit().putBoolean("touchpad_skip_guide", v).apply()
 
+    /** 8.0.1 使用引导：点「开始使用」后为 true，之后冷启动不再自动弹引导页；设置首页仍可手动打开 */
+    var guideShown: Boolean
+        get() = sp.getBoolean("guide_shown", false)
+        set(v) = sp.edit().putBoolean("guide_shown", v).apply()
+
     // ---------- 解析后的实际值 ----------
     val sensitivity: Float get() = sensitivityLevels[sensitivityIndex]
     val deadzone: Float get() = deadzoneLevels[deadzoneIndex]

@@ -26,6 +26,35 @@
             android:gravity="center"
             android:layout_marginBottom="10dp" />
 
+        <!-- 8.0.1 使用引导入口：随时可再次打开引导页 -->
+        <LinearLayout
+            android:id="@+id/home_btn_guide"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/card_bg"
+            android:clickable="true"
+            android:focusable="true"
+            android:padding="12dp"
+            android:layout_marginBottom="10dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="使用引导"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="#64B5F6" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="第一次用？看一遍就会（可随时再来）"
+                android:textSize="10sp"
+                android:textColor="#B0B0B0"
+                android:layout_marginTop="4dp" />
+        </LinearLayout>
+
         <!-- 显示与按键 -->
         <LinearLayout
             android:id="@+id/cat_display"
@@ -324,12 +353,13 @@
                 android:textColor="#FFFFFF"
                 android:gravity="center" />
 
-            <!-- 邮箱两行：标签（长按复制提示）+ 地址，整宽显示不截断 -->
+            <!-- 邮箱两行：标签（长按复制提示）+ 地址，居中对齐与标题/按钮协调 -->
             <TextView
                 android:id="@+id/home_feedback_email"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
+                android:gravity="center"
                 android:textSize="11sp"
                 android:textColor="#64B5F6"
                 android:lineSpacingExtra="2dp" />
@@ -343,7 +373,7 @@
                 android:paddingTop="7dp"
                 android:paddingBottom="7dp"
                 android:gravity="center"
-                android:text="QQ群：253638004（点此看入群二维码）"
+                android:text="QQ群：253638004\n点此看入群二维码"
                 android:textSize="11sp"
                 android:textColor="#64B5F6"
                 android:background="@drawable/btn_round"

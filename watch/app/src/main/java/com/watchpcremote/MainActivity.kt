@@ -186,6 +186,13 @@ class MainActivity : Activity() {
         safeStep("圆屏留白") { applyRoundPadding() }
         // 5.8.0：打开应用时若开启自动检测，后台检查一次（本次使用期间不再重复）
         safeStep("自动检测更新") { maybeAutoCheckUpdate() }
+        // 8.0.1 本地测试版：首次启动显示一次使用引导。
+        // 放在所有初始化之后，且 HID 单例基于 applicationContext，本页跳转不影响首页的静默 HID 注册。
+        safeStep("使用引导") {
+            if (::settings.isInitialized && !settings.guideShown) {
+                startActivity(Intent(this, GuideActivity::class.java))
+            }
+        }
     }
 
     /** 主动刷新一次连接状态（进页面/回前台时调用） */

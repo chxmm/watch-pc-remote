@@ -15,6 +15,7 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -44,6 +45,8 @@ class SettingsHomeActivity : Activity() {
     private lateinit var settings: Settings
     private var qqZoom: View? = null
     private var qqZoomImage: ImageView? = null
+    /** 放大二维码前的窗口亮度，关闭时恢复（避免一直最亮耗电） */
+    private var savedBrightness: Float? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,6 +64,15 @@ class SettingsHomeActivity : Activity() {
             bindCategory(R.id.cat_lock, "lock")
 
             findViewById<Button>(R.id.home_btn_back)?.setOnClickListener { finish() }
+
+            // 8.0.1：使用引导入口，随时再次查看
+            findViewById<View>(R.id.home_btn_guide)?.setOnClickListener {
+                try {
+                    startActivity(Intent(this, GuideActivity::class.java))
+                } catch (e: Throwable) {
+                    Log.e("SettingsHomeActivity", "打开使用引导失败", e)
+                }
+            }
 
             // 关于卡片下方的「赞赏码」入口
             findViewById<View>(R.id.home_btn_reward)?.setOnClickListener {
@@ -345,6 +357,7 @@ class SettingsHomeActivity : Activity() {
         try { updateDlg?.dismiss() } catch (e: Throwable) {}
         try { progressDlg?.dismiss() } catch (e: Throwable) {}
         try { installDlg?.dismiss() } catch (e: Throwable) {}
+        restoreBrightness()
         super.onDestroy()
     }
 
@@ -376,17 +389,24 @@ class SettingsHomeActivity : Activity() {
         }
     }
 
-    /** 放大层：图片限制在圆屏内切正方形内，避免二维码四角被圆弧裁掉导致扫码失败 */
+    /** 放大层：图片限制在圆屏内切区内，避免二维码四角被圆弧裁掉导致扫码失败。
+     *  8.0.1 测试版：图片已紧裁到只剩二维码，边长系数由 0.70 提到 0.76；
+     *  同时把窗口亮度拉到最高并保持常亮，方便别人用手机扫。 */
     private fun showQqZoom() {
         try {
             val dm = resources.displayMetrics
-            val side = (Math.min(dm.widthPixels, dm.heightPixels) * 0.70f).toInt()
+            val side = (Math.min(dm.widthPixels, dm.heightPixels) * 0.76f).toInt()
             qqZoomImage?.layoutParams?.let { lp ->
                 lp.width = side
                 lp.height = side
                 qqZoomImage?.layoutParams = lp
             }
             qqZoom?.visibility = View.VISIBLE
+            val attrs = window.attributes
+            if (savedBrightness == null) savedBrightness = attrs.screenBrightness
+            attrs.screenBrightness = 1f
+            window.attributes = attrs
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } catch (e: Throwable) {
             Log.w("SettingsHomeActivity", "放大入群二维码失败", e)
         }
@@ -395,8 +415,24 @@ class SettingsHomeActivity : Activity() {
     private fun hideQqZoom() {
         try {
             qqZoom?.visibility = View.GONE
+            restoreBrightness()
         } catch (e: Throwable) {
             Log.w("SettingsHomeActivity", "关闭放大失败", e)
+        }
+    }
+
+    /** 恢复放大前的窗口亮度，并清掉常亮标志，避免退出后一直最亮耗电 */
+    private fun restoreBrightness() {
+        try {
+            savedBrightness?.let {
+                val attrs = window.attributes
+                attrs.screenBrightness = it
+                window.attributes = attrs
+                savedBrightness = null
+            }
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } catch (e: Throwable) {
+            Log.w("SettingsHomeActivity", "恢复屏幕亮度失败", e)
         }
     }
 

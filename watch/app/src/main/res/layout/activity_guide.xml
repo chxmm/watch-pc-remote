@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 8.0.1 本地测试版：首次启动使用引导页。全屏可滚动，圆屏留白，表冠/上下键滚动。
+     不占主界面按钮，不影响 HID 注册（单例基于 applicationContext）。 -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/guide_scroll"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:id="@+id/guide_content"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="11dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="使用引导"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textColor="#FFFFFF"
+            android:gravity="center" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="第一次用？照着下面做一遍"
+            android:textSize="10sp"
+            android:textColor="#9E9E9E"
+            android:gravity="center"
+            android:layout_marginTop="3dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="① 先连上手机或电脑"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:textColor="#64B5F6"
+            android:layout_marginTop="14dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="让本应用停在首页，在手机或电脑的蓝牙设置里搜索并添加本手表即可。电脑端不用装任何软件。"
+            android:textSize="11sp"
+            android:textColor="#E0E0E0"
+            android:lineSpacingExtra="2dp"
+            android:layout_marginTop="3dp" />
+
+        <!-- ① 段末行留白处放快捷入口：点一下直接去蓝牙设备管理页看底部说明 -->
+        <TextView
+            android:id="@+id/guide_btn_bluetooth"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="连不上？点此去蓝牙页看底部说明 →"
+            android:textSize="11sp"
+            android:textColor="#64B5F6"
+            android:gravity="center"
+            android:paddingTop="8dp"
+            android:paddingBottom="6dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="?android:attr/selectableItemBackground" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="② 用顶部按钮切模式"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:textColor="#64B5F6"
+            android:layout_marginTop="12dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="首页最上方蓝色「切模式」按钮点一下换一种：不操控 / 刷视频 / 手势鼠标 / 触摸板。它固定在顶部，不会被下面的按钮挤走。"
+            android:textSize="11sp"
+            android:textColor="#E0E0E0"
+            android:lineSpacingExtra="2dp"
+            android:layout_marginTop="3dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="③ 每种模式怎么用"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:textColor="#64B5F6"
+            android:layout_marginTop="12dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="刷视频：上下键或表冠翻页，翻页方式可在设置里换。\n手势鼠标：摆动手腕移动光标，下方是左右键、中键、回中。\n触摸板：全屏滑动移光标，轻点=左键，长按=菜单（右键/退出），双击=右键需在设置开启。\n键盘 / 快捷键：手表直接打字（文字不支持汉字，只支持字母或数字），或发送音量、锁屏等常用键。"
+            android:textSize="11sp"
+            android:textColor="#E0E0E0"
+            android:lineSpacingExtra="2dp"
+            android:layout_marginTop="3dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="遇到问题"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:textColor="#FFD54F"
+            android:layout_marginTop="12dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="设置里每个选项右侧「?」都有说明；设置首页可检查更新、再次打开本引导，也能找到反馈邮箱与 QQ 群。锁屏 / 睡眠等操作有确认，防止误触。"
+            android:textSize="11sp"
+            android:textColor="#E0E0E0"
+            android:lineSpacingExtra="2dp"
+            android:layout_marginTop="3dp" />
+
+        <Button
+            android:id="@+id/guide_btn_start"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:paddingTop="7dp"
+            android:paddingBottom="7dp"
+            android:text="开始使用"
+            android:textSize="12sp"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/btn_round_blue" />
+
+        <Button
+            android:id="@+id/guide_btn_later"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:text="稍后再看"
+            android:textSize="11sp"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/btn_round" />
+
+    </LinearLayout>
+</ScrollView>

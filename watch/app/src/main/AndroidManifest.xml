@@ -75,5 +75,6 @@
         <activity android:name=".ShortcutsActivity" android:exported="false" />
         <activity android:name=".BluetoothActivity" android:exported="false" />
         <activity android:name=".RewardActivity" android:exported="false" />
+        <activity android:name=".GuideActivity" android:exported="false" />
     </application>
 </manifest>

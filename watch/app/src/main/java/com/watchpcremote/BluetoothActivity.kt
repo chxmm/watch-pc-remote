@@ -22,6 +22,7 @@ import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -194,6 +195,13 @@ class BluetoothActivity : Activity() {
         }
 
         ensurePermissionThenLoad()
+
+        // 8.0.1 测试版：从使用引导页跳过来时，直接定位到底部「连接不上请看」说明。
+        // 列表是异步加载的，故在首帧与稍后各滚一次，保证内容填充后仍停在底部。
+        if (intent.getBooleanExtra("scroll_to_help", false)) {
+            btScroll?.post { btScroll?.fullScroll(View.FOCUS_DOWN) }
+            btScroll?.postDelayed({ btScroll?.fullScroll(View.FOCUS_DOWN) }, 600)
+        }
     }
 
     private fun requiredPermissions(): Array<String> {
