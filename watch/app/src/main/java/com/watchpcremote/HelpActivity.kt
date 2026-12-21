@@ -139,6 +139,19 @@ class HelpActivity : Activity() {
                 }
             )
         }
+
+        // 8.6.0：睡眠序列 Win+X→U→S 每步间隔档位（含「立即」档）
+        box.addView(sectionLabel("睡眠序列每步间隔（Win+X→U→S）"))
+        settings.sleepStepOptions.forEachIndexed { index, ms ->
+            val label = settings.sleepStepLabels[index]
+            box.addView(
+                choiceButton(label, settings.sleepStepMs == ms) {
+                    settings.sleepStepMs = ms
+                    toast("睡眠间隔已设为 $label")
+                    renderLockExtras()
+                }
+            )
+        }
     }
 
     private fun sectionLabel(text: String): TextView = TextView(this).apply {

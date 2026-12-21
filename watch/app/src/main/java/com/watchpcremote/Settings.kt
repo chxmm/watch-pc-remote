@@ -126,6 +126,16 @@ class Settings(context: Context) {
         get() = sp.getInt("lock_delay_ms", 300).coerceIn(50, 10000)
         set(v) = sp.edit().putInt("lock_delay_ms", v.coerceIn(50, 10000)).apply()
 
+    // 8.6.0：睡眠序列 Win+X→U→S 每步间隔档位。
+    // 「立即」档对外显示 0 秒，内部用 90ms（略大于单键 hold 80ms，保证松开后再发下一键，避免按键重叠）。
+    val sleepStepLabels = listOf("立即(无间隔)", "0.3秒", "0.4秒", "0.5秒", "0.6秒")
+    val sleepStepOptions = listOf(90L, 300L, 400L, 500L, 600L)
+
+    /** 睡眠序列每步间隔毫秒数，默认 600ms（0.6 秒） */
+    var sleepStepMs: Long
+        get() = sp.getLong("sleep_step_ms", 600L).coerceIn(90L, 600L)
+        set(v) = sp.edit().putLong("sleep_step_ms", v.coerceIn(90L, 600L)).apply()
+
     var axisIndex: Int
         get() = sp.getInt("axis", 2).coerceIn(0, axisLabels.lastIndex)
         set(v) = sp.edit().putInt("axis", v.coerceIn(0, axisLabels.lastIndex)).apply()

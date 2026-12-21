@@ -8,9 +8,14 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -64,6 +69,22 @@ class SettingsHomeActivity : Activity() {
             bindCategory(R.id.cat_lock, "lock")
 
             findViewById<Button>(R.id.home_btn_back)?.setOnClickListener { finish() }
+
+            // 8.6.0：使用引导卡片压成一行——标题后跟英文括号小字，删掉「可随时再来」
+            findViewById<TextView>(R.id.home_guide_label)?.let { tv ->
+                val label = SpannableStringBuilder("使用引导")
+                val start = label.length
+                label.append("(第一次用？看一遍就会)")
+                label.setSpan(
+                    RelativeSizeSpan(0.82f), start, label.length,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+                label.setSpan(
+                    ForegroundColorSpan(Color.parseColor("#B0B0B0")), start, label.length,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+                tv.text = label
+            }
 
             // 8.0.1：使用引导入口，随时再次查看
             findViewById<View>(R.id.home_btn_guide)?.setOnClickListener {

@@ -482,7 +482,7 @@ class MainActivity : Activity() {
         }, step)
         // 3) 真正睡眠熄屏：Win+X → U → S（末尾附带 Consumer Sleep 报告兜底）
         lockHandler.postDelayed({
-            guardedHid { hid.sleepByKeys(); feedback(120L) }
+            guardedHid { hid.sleepByKeys(settings.sleepStepMs); feedback(120L) }
         }, step * 2)
     }
 
