@@ -344,6 +344,33 @@
                 android:visibility="gone" />
         </LinearLayout>
 
+        <!-- 8.8.0 最近更新日志：检查更新下方常驻显示最近 10 个版本的更新内容，不管有没有新版本都在 -->
+        <LinearLayout
+            android:id="@+id/home_recent_logs_card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical"
+            android:background="@drawable/card_bg"
+            android:padding="10dp">
+
+            <TextView
+                android:id="@+id/home_recent_logs_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="最近更新日志"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF" />
+
+            <LinearLayout
+                android:id="@+id/home_recent_logs"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="vertical" />
+        </LinearLayout>
+
         <!-- 8.0.0 反馈卡片：邮箱从关于卡片移到这里，QQ 群号在下方；位于赞赏码入口之上。
              按钮用与卡片同宽的全宽（比赞赏码窄条宽一点，跟正常按钮一样宽）。 -->
         <LinearLayout

@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -122,6 +123,7 @@ class SettingsHomeActivity : Activity() {
             fillAbout()
             bindFeedback()
             bindCheckUpdate()
+            bindRecentLogs()
             applyRoundPadding()
         } catch (e: Throwable) {
             Log.e("SettingsHomeActivity", "设置首页加载失败", e)
@@ -207,6 +209,41 @@ class SettingsHomeActivity : Activity() {
             }
         } catch (e: Throwable) {
             Log.w("SettingsHomeActivity", "绑定检查更新失败", e)
+        }
+    }
+
+    /** 8.8.0：检查更新下方常驻显示最近 10 个版本的更新日志（不管有没有新版本都显示） */
+    private fun bindRecentLogs() {
+        try {
+            val box = findViewById<LinearLayout>(R.id.home_recent_logs) ?: return
+            box.removeAllViews()
+            val list = ChangeLogData.ALL.takeLast(ChangeLogData.MAX_LOCAL_LOGS).reversed()
+            if (list.isEmpty()) {
+                findViewById<View>(R.id.home_recent_logs_card)?.visibility = View.GONE
+                return
+            }
+            findViewById<TextView>(R.id.home_recent_logs_title).text =
+                "最近更新日志（最近 ${list.size} 个版本）"
+            list.forEach { v ->
+                box.addView(TextView(this).apply {
+                    text = "v${v.versionName}（Build ${v.build}）"
+                    textSize = 11f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.parseColor("#64B5F6"))
+                    setPadding(0, dp(5), 0, 0)
+                })
+                v.items.forEach { line ->
+                    box.addView(TextView(this).apply {
+                        text = "· $line"
+                        textSize = 10f
+                        setTextColor(Color.parseColor("#E0E0E0"))
+                        setLineSpacing(dp(2).toFloat(), 1f)
+                        setPadding(dp(2), dp(2), 0, 0)
+                    })
+                }
+            }
+        } catch (e: Throwable) {
+            Log.w("SettingsHomeActivity", "填充最近更新日志失败", e)
         }
     }
 

@@ -1,11 +1,11 @@
 {
-  "versionCode": 8070,
-  "versionName": "8.7.0",
-  "build": 84,
-  "notes": "① 应用内新增「查看历史更新日志」：更新弹窗和设置首页都能进，不用跳浏览器、不用手选版本，自动从当前版本开始逐版往下看（越往下越新）；联网优先读线上日志，读不到自动用内置日志兜底。② 日志页把「当前版本」自己的更新内容也列出来，不再只是一句「正在使用」。③ 设置首页「使用引导」卡片字号放大、说明填满右侧，圆屏上更清楚不裁切。签名与 HID 描述符不变，可直接覆盖安装、设置不丢。",
+  "versionCode": 8080,
+  "versionName": "8.8.0",
+  "build": 85,
+  "notes": "设置首页「检查更新」下方常驻显示最近 10 个版本的更新日志：不管当前是不是最新版都一直显示，不用点进去也能直接看最近几个版本更新了什么。签名与 HID 描述符不变，可直接覆盖安装、设置不丢。",
   "apkUrls": [
     "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "f8926a6096947ec5a45bea6d3f79567b"
+  "md5": "f9176ccefc48b8bda453ff9ed953b958"
 }
