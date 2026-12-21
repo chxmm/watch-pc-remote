@@ -41,8 +41,16 @@ object ChangeLogData {
      */
     const val TEST_START_CODE: Int = -1
 
-    /** 本地兜底数据（打包进 APK） */
-    val ALL: List<VersionLog> = listOf(
+    /**
+     * App 内置日志最多保留的份数（滚动窗口，用户要求）：打包进 APK 的日志只保留最近 MAX 份，
+     * 更早的版本从内置数据里自动剔除，避免版本越积越多把 APK 撑大。
+     * 完整历史仍可在联网的 changelog.json / history.html 里看，这里只管离线兜底。
+     * 当前 8 份 < 10，行为不变；发新版追加到 ALL_LOGS 后会自动只留最近 10 份。
+     */
+    const val MAX_LOCAL_LOGS = 10
+
+    /** 完整日志源（打包进 APK 的原始列表，发新版往这里追加） */
+    private val ALL_LOGS: List<VersionLog> = listOf(
         VersionLog("8.0.0", 8000, 76, listOf(
             "新增 QQ 群反馈渠道：设置首页新增「反馈」卡片，反馈邮箱挪到这里，下方全宽按钮展示 QQ 群号 253638004，遇到问题可即时交流。",
             "入群二维码支持放大查看：点 QQ 群号全屏放大，圆屏适配四角不裁，扫码更方便。",
@@ -84,6 +92,9 @@ object ChangeLogData {
             "设置首页「使用引导」卡片字号放大、说明填满右侧，圆屏上更清楚不裁切。"
         ))
     )
+
+    /** 实际供 App 使用的内置日志：只保留最近 MAX_LOCAL_LOGS 份，控制体积 */
+    val ALL: List<VersionLog> = ALL_LOGS.takeLast(MAX_LOCAL_LOGS)
 
     private val main = Handler(Looper.getMainLooper())
 
