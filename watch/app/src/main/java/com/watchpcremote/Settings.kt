@@ -76,8 +76,9 @@ class Settings(context: Context) {
     val axisLabels = listOf("仅左右", "仅上下", "左右+上下")
 
     // 4.5.0「回中」目标屏幕尺寸：HID 相对鼠标无绝对坐标，按所选分辨率估算屏幕中心
-    val recenterScreenLabels = listOf("1280×720", "1920×1080", "2560×1440", "3840×2160")
-    val recenterScreenSizes = listOf(1280 to 720, 1920 to 1080, 2560 to 1440, 3840 to 2160)
+    // 8.4.0 新增 DCI 4K 4096×2160（影院级 4K，宽 4096 高 2160），满足比 4K UHD 更宽的屏幕
+    val recenterScreenLabels = listOf("1280×720", "1920×1080", "2560×1440", "3840×2160", "4096×2160")
+    val recenterScreenSizes = listOf(1280 to 720, 1920 to 1080, 2560 to 1440, 3840 to 2160, 4096 to 2160)
 
     // 佩戴方式：陀螺仪坐标系固定在表上，戴手腕相对"拿在手上"朝向变了，需做镜像补偿
     // 0=拿在手上 1=左手腕(6.1.0 起默认) 2=右手腕

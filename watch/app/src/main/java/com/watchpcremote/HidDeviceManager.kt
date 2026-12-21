@@ -302,8 +302,8 @@ class HidDeviceManager(private val context: Context) {
     fun recenter(screenW: Int = 1920, screenH: Int = 1080): Boolean {
         if (hidDevice == null || connectedDevice == null) return false
         val steps = ArrayList<Pair<Int, Int>>()
-        // ① 120 × 32 = 3840，足够把 4K 宽屏的光标顶到左上角
-        repeat(32) { steps.add(-120 to -120) }
+        // ① 120 × 36 = 4320，足够把 4096 宽的 DCI 4K 屏光标顶到左上角（8.4.0 覆盖 4096×2160）
+        repeat(36) { steps.add(-120 to -120) }
         // ② 从左上角走到中心
         var rx = (screenW / 2).coerceIn(0, 4000)
         var ry = (screenH / 2).coerceIn(0, 4000)

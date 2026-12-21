@@ -1,11 +1,11 @@
 {
-  "versionCode": 8030,
-  "versionName": "8.3.0",
-  "build": 80,
-  "notes": "继续修复「后台管理器清掉后又被拉起」：① 注销延迟由 1.5 秒缩到 300 毫秒，并加 onTrimMemory(UI_HIDDEN) 兜底，正常退出时更早完成注销；② release() 前先主动断开已连接的 HID 主机，避免蓝牙栈因活跃连接继续保持本进程；③ 移除各页面 onCreate 的 hid.init()，注册统一由前台界面计数管理，减少被拉起后立刻重新挂上 SDP 的几率；④ 设置首页新增「彻底退出并注销蓝牙」按钮，清后台前点一下即可保证注销完成。机制说明：从后台管理器直接强杀进程时系统不会给应用执行注销的机会，这是 Android 的限制，故提供主动退出入口。HID 描述符与签名不变，可直接覆盖安装、设置不丢。",
+  "versionCode": 8040,
+  "versionName": "8.4.0",
+  "build": 81,
+  "notes": "新增回中屏幕尺寸档位 4096×2160（DCI 4K 影院级 4K，比 4K UHD 3840×2160 更宽 256 像素），满足比现有最大分辨率更宽的电脑屏幕；设置里「回中屏幕尺寸」循环到该档即可。回中时顶到左上角的位移由 3840 提到 4320，确保 4096 宽屏也能把光标顶到左上角再回中心。HID 描述符与签名不变，可直接覆盖安装、设置不丢。",
   "apkUrls": [
     "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "56ea1cf30e08bdf6d4f939b47ba05664"
+  "md5": "3f61644c1a83d5dfcdbbaa8045df970f"
 }
