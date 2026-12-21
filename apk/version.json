@@ -1,11 +1,11 @@
 {
-  "versionCode": 8040,
-  "versionName": "8.4.0",
-  "build": 81,
-  "notes": "新增回中屏幕尺寸档位 4096×2160（DCI 4K 影院级 4K，比 4K UHD 3840×2160 更宽 256 像素），满足比现有最大分辨率更宽的电脑屏幕；设置里「回中屏幕尺寸」循环到该档即可。回中时顶到左上角的位移由 3840 提到 4320，确保 4096 宽屏也能把光标顶到左上角再回中心。HID 描述符与签名不变，可直接覆盖安装、设置不丢。",
+  "versionCode": 8050,
+  "versionName": "8.5.0",
+  "build": 82,
+  "notes": "「回中屏幕尺寸」在 5 个预设档之后新增「自定义(长按填)」档：点击可切到，长按该行弹出宽×高两个数字输入框（默认 2560×1440，宽 640~5120、高 480~2880），保存后自动切到自定义档，回中即按填写的分辨率估算屏幕中心。输入框沿用应用内已验证的对话框写法，圆屏不裁切；签名与 HID 描述符不变，可直接覆盖安装、设置不丢。",
   "apkUrls": [
     "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "3f61644c1a83d5dfcdbbaa8045df970f"
+  "md5": "d90a296689b5ffac63160c969926dca7"
 }

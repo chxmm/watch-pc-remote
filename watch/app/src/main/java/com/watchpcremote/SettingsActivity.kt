@@ -1,6 +1,7 @@
 package com.watchpcremote
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -10,6 +11,7 @@ import android.graphics.Typeface
 import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.text.InputType
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.AbsoluteSizeSpan
@@ -22,6 +24,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -286,6 +289,12 @@ class SettingsActivity : Activity() {
                 }
             }
         }
+        // 8.5.0：长按「回中屏幕尺寸」填写自定义宽×高（用 AlertDialog + 两个数字输入框，与键盘页快捷短语一致）
+        findViewById<Button>(R.id.row_recenter_screen)?.setOnLongClickListener {
+            showCustomScreenDialog()
+            true
+        }
+
         findViewById<Button>(R.id.btn_reset)?.setOnClickListener {
             try {
                 s.roundMode = false; s.bigButtons = false
@@ -435,6 +444,78 @@ class SettingsActivity : Activity() {
         } catch (e: Throwable) {
             Log.w("SettingsActivity", "复制邮箱失败", e)
             Toast.makeText(this, "复制失败", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** 8.5.0：长按「回中屏幕尺寸」填写自定义分辨率（宽×高），保存后自动切到自定义档 */
+    private fun showCustomScreenDialog() {
+        try {
+            fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(8), dp(16), dp(4))
+            }
+            val tip = TextView(this).apply {
+                text = "自定义回中分辨率（宽×高）\n宽 640~5120，高 480~2880"
+                textSize = 12f
+                setTextColor(Color.WHITE)
+                setPadding(0, 0, 0, dp(8))
+            }
+            box.addView(tip, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+            fun field(label: String, value: Int): EditText {
+                val tv = TextView(this).apply {
+                    text = label
+                    textSize = 12f
+                    setTextColor(Color.WHITE)
+                }
+                box.addView(tv, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+                return EditText(this).apply {
+                    setText(value.toString())
+                    inputType = InputType.TYPE_CLASS_NUMBER
+                    textSize = 16f
+                    setTextColor(Color.WHITE)
+                    setBackgroundResource(R.drawable.card_bg)
+                    setPadding(dp(10), dp(8), dp(10), dp(8))
+                }.also { et ->
+                    box.addView(et, LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })
+                }
+            }
+            val wEt = field("宽度（像素）", s.customRecenterW)
+            val hEt = field("高度（像素）", s.customRecenterH)
+            val scroll = ScrollView(this).apply { addView(box) }
+
+            AlertDialog.Builder(this)
+                .setTitle("自定义屏幕尺寸")
+                .setView(scroll)
+                .setPositiveButton("保存") { _, _ ->
+                    try {
+                        val w = wEt.text.toString().toIntOrNull()
+                        val h = hEt.text.toString().toIntOrNull()
+                        if (w == null || h == null) {
+                            Toast.makeText(this, "请填写宽和高", Toast.LENGTH_SHORT).show()
+                            return@setPositiveButton
+                        }
+                        s.customRecenterW = w
+                        s.customRecenterH = h
+                        s.recenterScreenIndex = s.recenterCustomIndex
+                        refresh()
+                        feedback(s.vibrationMs)
+                        Toast.makeText(this, "已设为 ${s.customRecenterW}×${s.customRecenterH}", Toast.LENGTH_SHORT).show()
+                    } catch (e: Throwable) {
+                        Log.w("SettingsActivity", "保存自定义屏幕尺寸失败", e)
+                        Toast.makeText(this, "保存失败", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                .setNegativeButton("取消", null)
+                .show()
+        } catch (e: Throwable) {
+            Log.w("SettingsActivity", "打开自定义屏幕尺寸失败", e)
+            Toast.makeText(this, "无法打开输入框", Toast.LENGTH_SHORT).show()
         }
     }
 

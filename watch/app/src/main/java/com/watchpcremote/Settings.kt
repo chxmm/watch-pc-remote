@@ -77,8 +77,10 @@ class Settings(context: Context) {
 
     // 4.5.0「回中」目标屏幕尺寸：HID 相对鼠标无绝对坐标，按所选分辨率估算屏幕中心
     // 8.4.0 新增 DCI 4K 4096×2160（影院级 4K，宽 4096 高 2160），满足比 4K UHD 更宽的屏幕
-    val recenterScreenLabels = listOf("1280×720", "1920×1080", "2560×1440", "3840×2160", "4096×2160")
-    val recenterScreenSizes = listOf(1280 to 720, 1920 to 1080, 2560 to 1440, 3840 to 2160, 4096 to 2160)
+    // 8.5.0 末尾追加「自定义」档：点击可切到，长按该行填写任意宽×高；占位 0×0 仅用于对齐列表长度
+    val recenterScreenLabels = listOf("1280×720", "1920×1080", "2560×1440", "3840×2160", "4096×2160", "自定义(长按填)")
+    val recenterScreenSizes = listOf(1280 to 720, 1920 to 1080, 2560 to 1440, 3840 to 2160, 4096 to 2160, 0 to 0)
+    val recenterCustomIndex: Int get() = recenterScreenLabels.lastIndex
 
     // 佩戴方式：陀螺仪坐标系固定在表上，戴手腕相对"拿在手上"朝向变了，需做镜像补偿
     // 0=拿在手上 1=左手腕(6.1.0 起默认) 2=右手腕
@@ -132,7 +134,17 @@ class Settings(context: Context) {
     var recenterScreenIndex: Int
         get() = sp.getInt("recenter_screen", 1).coerceIn(0, recenterScreenLabels.lastIndex)
         set(v) = sp.edit().putInt("recenter_screen", v.coerceIn(0, recenterScreenLabels.lastIndex)).apply()
-    val recenterScreen: Pair<Int, Int> get() = recenterScreenSizes[recenterScreenIndex]
+    /** 8.5.0 自定义回中分辨率：宽 640~5120、高 480~2880，默认 2560×1440 */
+    var customRecenterW: Int
+        get() = sp.getInt("custom_recenter_w", 2560).coerceIn(640, 5120)
+        set(v) = sp.edit().putInt("custom_recenter_w", v.coerceIn(640, 5120)).apply()
+    var customRecenterH: Int
+        get() = sp.getInt("custom_recenter_h", 1440).coerceIn(480, 2880)
+        set(v) = sp.edit().putInt("custom_recenter_h", v.coerceIn(480, 2880)).apply()
+    /** 回中目标分辨率：选中自定义档时返回用户填写的宽×高，否则返回预设档 */
+    val recenterScreen: Pair<Int, Int>
+        get() = if (recenterScreenIndex == recenterCustomIndex) customRecenterW to customRecenterH
+                else recenterScreenSizes[recenterScreenIndex]
 
     /** 佩戴方式索引：6.1.0 起默认 1=左手腕；读取一律钳制 */
     var wearIndex: Int
