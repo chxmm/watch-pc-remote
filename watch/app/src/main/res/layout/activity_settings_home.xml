@@ -43,9 +43,12 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="使用引导"
-                android:textSize="11sp"
+                android:textSize="14sp"
                 android:textStyle="bold"
-                android:textColor="#64B5F6" />
+                android:textColor="#64B5F6"
+                android:singleLine="true"
+                android:maxLines="1"
+                android:ellipsize="end" />
         </LinearLayout>
 
         <!-- 显示与按键 -->
@@ -323,6 +326,22 @@
                     android:textSize="9sp"
                     android:textColor="#888888" />
             </LinearLayout>
+
+            <!-- 8.7.0 查看更新日志：从当前版本逐版往下看，只有一个版本时代码里隐藏 -->
+            <TextView
+                android:id="@+id/home_btn_changelog"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="start|center_vertical"
+                android:text="查看更新日志（从当前版本开始）"
+                android:textSize="10sp"
+                android:textColor="#64B5F6"
+                android:singleLine="true"
+                android:maxLines="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:visibility="gone" />
         </LinearLayout>
 
         <!-- 8.0.0 反馈卡片：邮箱从关于卡片移到这里，QQ 群号在下方；位于赞赏码入口之上。

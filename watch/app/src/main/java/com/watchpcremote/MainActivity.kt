@@ -937,6 +937,15 @@ class MainActivity : Activity() {
             if (info.notes.isNotBlank()) {
                 view.findViewById<TextView>(R.id.du_notes).text = info.notes
             }
+            // 8.7.0：查看本更新日志入口——从当前版本逐版往下看，只有一个版本时自动隐藏
+            val showLog = ChangeLogData.shouldShowEntry(this)
+            view.findViewById<Button>(R.id.du_changelog).apply {
+                visibility = if (showLog) View.VISIBLE else View.GONE
+                setOnClickListener {
+                    try { updateDlg?.dismiss() } catch (e: Throwable) {}
+                    try { startActivity(Intent(this@MainActivity, ChangeLogActivity::class.java)) } catch (e: Throwable) {}
+                }
+            }
             view.findViewById<Button>(R.id.du_install).setOnClickListener {
                 try { updateDlg?.dismiss() } catch (e: Throwable) {}
                 startHomeDownload(info)

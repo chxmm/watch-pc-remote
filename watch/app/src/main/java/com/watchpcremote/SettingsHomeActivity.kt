@@ -70,13 +70,14 @@ class SettingsHomeActivity : Activity() {
 
             findViewById<Button>(R.id.home_btn_back)?.setOnClickListener { finish() }
 
-            // 8.6.0：使用引导卡片压成一行——标题后跟英文括号小字，删掉「可随时再来」
+            // 8.7.0：使用引导卡片放大——主标题字号加大、说明用英文括号小字填满右侧，
+            // 仍是一行（singleLine + ellipsize 保证圆屏上不超出被裁）
             findViewById<TextView>(R.id.home_guide_label)?.let { tv ->
                 val label = SpannableStringBuilder("使用引导")
                 val start = label.length
                 label.append("(第一次用？看一遍就会)")
                 label.setSpan(
-                    RelativeSizeSpan(0.82f), start, label.length,
+                    RelativeSizeSpan(0.72f), start, label.length,
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
                 )
                 label.setSpan(
@@ -186,6 +187,15 @@ class SettingsHomeActivity : Activity() {
     private fun bindCheckUpdate() {
         try {
             findViewById<View>(R.id.home_btn_check_update)?.setOnClickListener { startCheckUpdate() }
+            // 8.7.0 查看更新日志入口：从当前版本逐版往下看；只有一个版本时自动隐藏
+            findViewById<View>(R.id.home_btn_changelog)?.apply {
+                visibility = if (ChangeLogData.shouldShowEntry(this@SettingsHomeActivity)) View.VISIBLE else View.GONE
+                setOnClickListener {
+                    try { startActivity(Intent(this@SettingsHomeActivity, ChangeLogActivity::class.java)) } catch (e: Throwable) {
+                        Log.e("SettingsHomeActivity", "打开更新日志失败", e)
+                    }
+                }
+            }
             // 5.7.0 自动检测更新开关：默认开，切换用小窗（Toast）提示
             val sw = findViewById<android.widget.Switch>(R.id.home_sw_auto_update)
             sw.isChecked = settings.autoCheckUpdate

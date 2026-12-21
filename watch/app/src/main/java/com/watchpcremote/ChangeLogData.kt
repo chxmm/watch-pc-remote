@@ -1,0 +1,194 @@
+package com.watchpcremote
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * 应用内「查看更新日志」的数据源（8.0.0 ~ 8.6.0）。
+ *
+ * 策略（用户要求）：【联网优先，本地兜底】
+ *  - 打开日志页时先并发请求网上的 changelog.json（分享页 + GitHub 双源，谁先成功用谁）；
+ *  - 读得到（且能覆盖「当前版本往前的更新」）→ 直接用网上数据，从当前版本截取显示；
+ *  - 读不到 / 数据不全 / 解析失败 → 回退到 APK 内置的 ALL 兜底。
+ *
+ * 内置 ALL 只作为兜底，以后发新版仍要往 ALL 追加一条，保证离线也能看。
+ */
+object ChangeLogData {
+    private const val TAG = "ChangeLogData"
+
+    data class VersionLog(
+        val versionName: String,
+        val versionCode: Int,
+        val build: Int,
+        val items: List<String>
+    )
+
+    /** 网上机器可读的日志源（与下载站 history.html 的数据一致）；双源并行 */
+    const val CHANGELOG_URL =
+        "https://a70e677790c38e025.app.workbuddy.host/changelog.json?sharecode=BWX4XINJGZ"
+    const val CHANGELOG_URL_BACKUP =
+        "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/download-site/changelog.json"
+
+    /**
+     * 测试版专用：强制日志起始版本，模拟「旧版本视角」验证从 8.1 起的历史日志。
+     * -1 = 不覆盖（正式版用真实安装版本）；打测试版时临时设为 8001。
+     */
+    const val TEST_START_CODE: Int = -1
+
+    /** 本地兜底数据（打包进 APK） */
+    val ALL: List<VersionLog> = listOf(
+        VersionLog("8.0.0", 8000, 76, listOf(
+            "新增 QQ 群反馈渠道：设置首页新增「反馈」卡片，反馈邮箱挪到这里，下方全宽按钮展示 QQ 群号 253638004，遇到问题可即时交流。",
+            "入群二维码支持放大查看：点 QQ 群号全屏放大，圆屏适配四角不裁，扫码更方便。",
+            "按版本命名规则，7.9.0 之后进位到 8.0.0。"
+        )),
+        VersionLog("8.1.0", 8010, 78, listOf(
+            "全新新手引导：首次打开自动进入分步引导，走一遍配对、切模式、各模式用法、遇到问题去哪看；圆屏适配，支持表冠/上下键滚动；点「开始使用」后不再自动弹，设置首页可随时重看。",
+            "连不上蓝牙一键直达：引导第一步新增「去蓝牙页看底部说明」，点一下跳到蓝牙页并自动滚到底部排查说明。",
+            "入群二维码重做：按三个定位点居中裁切、四周留白对称，放大时自动把亮度调到最高并保持常亮，关闭后恢复原设置。",
+            "反馈排版更整齐：QQ 群号分两行、邮箱居中对齐，不再挤在一行被截断。",
+            "键盘说明更清楚：引导里补充手表打字只支持字母和数字、暂不支持汉字。"
+        )),
+        VersionLog("8.2.0", 8020, 79, listOf(
+            "修复「后台关不掉」，退出后不再常驻：HID 注册改为按「是否有界面在前台」管理，完全退到后台约 1.5 秒后自动注销并关闭蓝牙代理；页面切换、短暂切走、系统弹窗都不受影响。",
+            "修复「清后台后下次启动特别久」：退出时主动注销干净，取消防熄屏心跳、延迟按键报告队列等后台任务；蓝牙服务异常断开后能重新获取代理，自动检查更新延后到界面显示 1.2 秒后执行，冷启动更快。",
+            "连接状态与页面回调更稳妥：回首页重挂连接回调、销毁时注销，注销后才到的异步蓝牙回调不会再偷偷把注册挂回去。"
+        )),
+        VersionLog("8.3.0", 8030, 80, listOf(
+            "新增「彻底退出并注销蓝牙」，清后台不再被拉起：设置首页新增按钮，点一下先断开已连接主机、注销 HID 注册并关闭所有界面，再清后台就不会被系统拉起；正常按返回键退出不用点。",
+            "注销更快、更可靠：退出到后台的注销时机由 1.5 秒缩到 0.3 秒，并在界面隐藏/内存吃紧时立即注销；注销时先主动断开主机。",
+            "注册入口收敛：各页面 onCreate 不再各自触发注册，统一收归到「是否有界面在前台」判断，被拉起但没打开界面时不会抢先挂回 SDP。"
+        )),
+        VersionLog("8.4.0", 8040, 81, listOf(
+            "新增 4096 宽屏回中档位：「回中屏幕尺寸」新增 4096×2160（DCI 4K 影院级 4K，比 4K UHD 3840×2160 宽 256 像素），更宽的屏幕也能准确回中，原有四档与默认 1920×1080 不变。",
+            "回中动作同步适配更宽屏幕：顶到左上角的位移由 3840 提到 4320，确保 4096 宽屏也能顶到角落再回中心。"
+        )),
+        VersionLog("8.5.0", 8050, 82, listOf(
+            "回中屏幕尺寸新增「自定义」档：5 个预设档后加「自定义(长按填)」，长按弹出宽×高输入框（默认 2560×1440，宽 640~5120、高 480~2880），保存后回中按填写分辨率算中心。"
+        )),
+        VersionLog("8.6.0", 8060, 83, listOf(
+            "修复「稍后再看」，下次打开还会弹引导：点了「稍后再看」下次照常弹引导，只有点「开始使用」才记住不再弹。",
+            "睡眠间隔可以自己调了：Win+X→U→S 每步间隔从固定 0.6 秒改为可选「立即(无间隔)/0.3/0.4/0.5/0.6 秒」五档（默认 0.6 秒），在「设置 → 锁屏与安全 → 高级设置」里调。",
+            "表冠方向反了，引导页一键直达：使用引导「遇到问题」那节新增快捷入口，点一下跳到「翻页与表冠」设置页当场调整。",
+            "设置首页「使用引导」卡片压成一行：标题后用英文括号带简短说明，圆屏更省空间。"
+        )),
+        VersionLog("8.7.0", 8070, 84, listOf(
+            "应用内新增「查看历史更新日志」：更新弹窗和设置首页都能进，不用跳浏览器、不用手选版本，自动从当前版本开始逐版往下看（越往下越新）；联网优先读线上日志，读不到自动用内置日志兜底。",
+            "日志页把「当前版本」自己的更新内容也列出来，不再只是一句「正在使用」；只差一个版本或已是最新时入口自动隐藏。",
+            "设置首页「使用引导」卡片字号放大、说明填满右侧，圆屏上更清楚不裁切。"
+        ))
+    )
+
+    private val main = Handler(Looper.getMainLooper())
+
+    /** 运行时读取真实安装版本（测试版打成 8001 时这里就是 8001，不读硬编码常量） */
+    fun currentCode(context: Context): Int = try {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionCode
+    } catch (e: Throwable) {
+        AppInfo.VERSION_CODE
+    }
+
+    fun currentName(context: Context): String = try {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: AppInfo.VERSION_NAME
+    } catch (e: Throwable) {
+        AppInfo.VERSION_NAME
+    }
+
+    /** 日志起始版本：测试版若有覆盖则用它（模拟旧版本），否则用真实安装版本 */
+    fun logStartCode(context: Context): Int =
+        if (TEST_START_CODE > 0) TEST_START_CODE else currentCode(context)
+
+    /** 日志页顶部显示的「当前版本名」：测试版覆盖时显示模拟版本名 */
+    fun logStartName(context: Context): String =
+        if (TEST_START_CODE > 0) "8.0.1" else currentName(context)
+
+    /** 本地兜底：从起始版本往后（比它新的），从旧到新 */
+    private fun localUpdates(context: Context): List<VersionLog> {
+        val code = logStartCode(context)
+        return ALL.filter { it.versionCode > code }
+    }
+
+    /**
+     * 入口是否显示：错过 >= 2 个版本才显示（只差一个或已是最新就隐藏）。
+     * 入口判断用本地即可（本地数据一定在），不必联网。
+     */
+    fun shouldShowEntry(context: Context): Boolean = localUpdates(context).size >= 2
+
+    /**
+     * 联网优先加载日志列表，主线程回调。
+     * cb(list, fromRemote): fromRemote=true 表示用的是网上数据；false 表示回退本地兜底。
+     */
+    fun load(context: Context, cb: (List<VersionLog>, Boolean) -> Unit) {
+        Thread {
+            val fired = AtomicBoolean(false)
+            val urls = listOf(CHANGELOG_URL, CHANGELOG_URL_BACKUP)
+            val workers = urls.map { url ->
+                Thread {
+                    val json = tryHttp(url)
+                    if (json.isNullOrBlank()) return@Thread
+                    val parsed = try { parse(json) } catch (e: Throwable) {
+                        Log.w(TAG, "网上日志解析失败: $url", e)
+                        null
+                    }
+                    if (parsed.isNullOrEmpty()) return@Thread
+                    // 判定「能读到」：网上数据里比当前版本新的 >= 2 个（与入口条件一致），
+                    // 说明网上确实记着从当前版本往前的更新，可直接用网上数据截取。
+                    val cur = logStartCode(context)
+                    if (parsed.count { it.versionCode > cur } < 2) return@Thread
+                    // 两个源谁先拿到可用数据谁说了算，只回调一次
+                    if (!fired.compareAndSet(false, true)) return@Thread
+                    main.post { cb(parsed.filter { it.versionCode > cur }, true) }
+                }.apply { start() }
+            }
+            // 兜底：9 秒内没有任何源拿到可用数据 → 回退本地（只回调一次）
+            val deadline = System.currentTimeMillis() + 9000
+            while (!fired.get() && System.currentTimeMillis() < deadline) {
+                try { Thread.sleep(100) } catch (e: InterruptedException) { break }
+            }
+            if (!fired.get() && fired.compareAndSet(false, true)) {
+                main.post { cb(localUpdates(context), false) }
+            }
+        }.start()
+    }
+
+    private fun parse(json: String): List<VersionLog> {
+        val arr = JSONObject(json).optJSONArray("versions") ?: return emptyList()
+        val out = mutableListOf<VersionLog>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val items = mutableListOf<String>()
+            o.optJSONArray("items")?.let { ia ->
+                for (j in 0 until ia.length()) {
+                    val s = ia.optString(j, "")
+                    if (s.isNotBlank()) items.add(s)
+                }
+            }
+            out.add(
+                VersionLog(
+                    versionName = o.optString("versionName", ""),
+                    versionCode = o.optInt("versionCode", -1),
+                    build = o.optInt("build", -1),
+                    items = items
+                )
+            )
+        }
+        return out
+    }
+
+    private fun tryHttp(url: String): String? = try {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 4500
+        conn.readTimeout = 7000
+        conn.requestMethod = "GET"
+        conn.inputStream.use { it.bufferedReader(Charsets.UTF_8).readText() }
+    } catch (e: Throwable) {
+        Log.w(TAG, "请求失败: $url", e)
+        null
+    }
+}

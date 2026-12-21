@@ -76,5 +76,7 @@
         <activity android:name=".BluetoothActivity" android:exported="false" />
         <activity android:name=".RewardActivity" android:exported="false" />
         <activity android:name=".GuideActivity" android:exported="false" />
+        <!-- 8.7.0 应用内查看更新日志 -->
+        <activity android:name=".ChangeLogActivity" android:exported="false" />
     </application>
 </manifest>

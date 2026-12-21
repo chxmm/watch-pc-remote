@@ -32,6 +32,18 @@
             android:textSize="11sp"
             android:textColor="#CCCCCC" />
 
+        <!-- 8.7.0：查看历史更新日志（从当前版本开始逐版往下），只有一个版本时代码里隐藏 -->
+        <Button
+            android:id="@+id/du_changelog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/btn_round"
+            android:text="查看历史更新日志"
+            android:textColor="#64B5F6"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
         <Button
             android:id="@+id/du_install"
             android:layout_width="match_parent"
