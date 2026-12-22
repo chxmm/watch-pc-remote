@@ -326,49 +326,43 @@
                     android:textSize="9sp"
                     android:textColor="#888888" />
             </LinearLayout>
-
-            <!-- 8.7.0 查看更新日志：从当前版本逐版往下看，只有一个版本时代码里隐藏 -->
-            <TextView
-                android:id="@+id/home_btn_changelog"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:gravity="start|center_vertical"
-                android:text="查看更新日志（从当前版本开始）"
-                android:textSize="10sp"
-                android:textColor="#64B5F6"
-                android:singleLine="true"
-                android:maxLines="1"
-                android:clickable="true"
-                android:focusable="true"
-                android:visibility="gone" />
         </LinearLayout>
 
-        <!-- 8.8.0 最近更新日志：检查更新下方常驻显示最近 10 个版本的更新内容，不管有没有新版本都在 -->
+        <!-- 8.9.0 查看历史更新日志：改成一张独立卡片入口（常驻显示），点进去再列最近 10 个版本的日志，不再在首页铺开 -->
         <LinearLayout
-            android:id="@+id/home_recent_logs_card"
+            android:id="@+id/home_logs_card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:orientation="vertical"
             android:background="@drawable/card_bg"
-            android:padding="10dp">
+            android:clickable="true"
+            android:focusable="true"
+            android:padding="12dp">
 
             <TextView
-                android:id="@+id/home_recent_logs_title"
+                android:id="@+id/home_logs_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="最近更新日志"
-                android:textSize="12sp"
+                android:text="查看历史更新日志"
+                android:textSize="14sp"
                 android:textStyle="bold"
-                android:textColor="#FFFFFF" />
+                android:textColor="#64B5F6"
+                android:singleLine="true"
+                android:maxLines="1"
+                android:ellipsize="end" />
 
-            <LinearLayout
-                android:id="@+id/home_recent_logs"
+            <TextView
+                android:id="@+id/home_logs_sub"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:orientation="vertical" />
+                android:layout_marginTop="3dp"
+                android:text="最近 10 个版本更新了什么，点开看看"
+                android:textSize="9sp"
+                android:textColor="#B0B0B0"
+                android:singleLine="true"
+                android:maxLines="1"
+                android:ellipsize="end" />
         </LinearLayout>
 
         <!-- 8.0.0 反馈卡片：邮箱从关于卡片移到这里，QQ 群号在下方；位于赞赏码入口之上。

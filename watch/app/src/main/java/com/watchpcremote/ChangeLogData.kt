@@ -93,6 +93,9 @@ object ChangeLogData {
         )),
         VersionLog("8.8.0", 8080, 85, listOf(
             "设置首页「检查更新」下方常驻显示最近 10 个版本的更新日志：不管当前是不是最新版都一直显示，不用点进去也能直接看最近几个版本更新了什么。"
+        )),
+        VersionLog("8.9.0", 8090, 86, listOf(
+            "设置首页「最近更新日志」收成一张独立卡片：不再把最近 10 个版本铺在首页占位置，点这张「查看历史更新日志」卡片进日志页，查看最近 10 个版本的全部历史更新（最新在上、标出当前版本）。"
         ))
     )
 
@@ -135,14 +138,15 @@ object ChangeLogData {
     fun shouldShowEntry(context: Context): Boolean = localUpdates(context).size >= 2
 
     /**
-     * 联网优先加载日志列表，主线程回调。
+     * 联网优先加载日志列表（最近 MAX_LOCAL_LOGS 个版本，升序），主线程回调。
      * cb(list, fromRemote): fromRemote=true 表示用的是网上数据；false 表示回退本地兜底。
+     * 8.9.0：日志页改为展示「最近 10 个版本」的完整历史日志，不再只按当前版本截取。
      */
     fun load(context: Context, cb: (List<VersionLog>, Boolean) -> Unit) {
         Thread {
             val fired = AtomicBoolean(false)
             val urls = listOf(CHANGELOG_URL, CHANGELOG_URL_BACKUP)
-            val workers = urls.map { url ->
+            urls.map { url ->
                 Thread {
                     val json = tryHttp(url)
                     if (json.isNullOrBlank()) return@Thread
@@ -150,14 +154,11 @@ object ChangeLogData {
                         Log.w(TAG, "网上日志解析失败: $url", e)
                         null
                     }
-                    if (parsed.isNullOrEmpty()) return@Thread
-                    // 判定「能读到」：网上数据里比当前版本新的 >= 2 个（与入口条件一致），
-                    // 说明网上确实记着从当前版本往前的更新，可直接用网上数据截取。
-                    val cur = logStartCode(context)
-                    if (parsed.count { it.versionCode > cur } < 2) return@Thread
+                    // 至少要有多条版本记录才认为网上数据可用（避免残缺数据顶掉本地）
+                    if (parsed.isNullOrEmpty() || parsed.size < 2) return@Thread
                     // 两个源谁先拿到可用数据谁说了算，只回调一次
                     if (!fired.compareAndSet(false, true)) return@Thread
-                    main.post { cb(parsed.filter { it.versionCode > cur }, true) }
+                    main.post { cb(parsed.takeLast(MAX_LOCAL_LOGS), true) }
                 }.apply { start() }
             }
             // 兜底：9 秒内没有任何源拿到可用数据 → 回退本地（只回调一次）
@@ -166,7 +167,7 @@ object ChangeLogData {
                 try { Thread.sleep(100) } catch (e: InterruptedException) { break }
             }
             if (!fired.get() && fired.compareAndSet(false, true)) {
-                main.post { cb(localUpdates(context), false) }
+                main.post { cb(ALL.takeLast(MAX_LOCAL_LOGS), false) }
             }
         }.start()
     }

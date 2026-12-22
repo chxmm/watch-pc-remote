@@ -37,11 +37,10 @@ class ChangeLogActivity : Activity() {
             crownScroll = CrownScrollHelper(this, settings)
             logScroll = findViewById(R.id.change_log_scroll)
 
-            // 先用本地数据秒开（起始版本用 logStartCode：测试版可覆盖为旧版本视角）
+            // 先用本地数据秒开（最近 MAX_LOCAL_LOGS 个版本，8.9.0 起展示全部最近历史日志）
             val curCode = ChangeLogData.logStartCode(this)
             val curName = ChangeLogData.logStartName(this)
-            val localUpdates = ChangeLogData.ALL.filter { it.versionCode > curCode }
-            render(curName, curCode, localUpdates, fromRemote = false)
+            render(curName, curCode, ChangeLogData.ALL, fromRemote = false)
 
             // 后台联网优先刷新
             ChangeLogData.load(this) { list, fromRemote ->
@@ -58,50 +57,42 @@ class ChangeLogActivity : Activity() {
         }
     }
 
-    /** 渲染：当前版本在最上，往下逐版列出，越往下越新 */
-    private fun render(curName: String, curCode: Int, updates: List<ChangeLogData.VersionLog>, fromRemote: Boolean) {
+    /** 渲染：最近 10 个版本，最新在最上，逐版往下，标出「当前」与「最新」 */
+    private fun render(curName: String, curCode: Int, logs: List<ChangeLogData.VersionLog>, fromRemote: Boolean) {
         val list = findViewById<LinearLayout>(R.id.change_log_list) ?: return
         list.removeAllViews()
 
         val source = if (fromRemote) "在线" else "本地"
+        val ordered = logs.takeLast(ChangeLogData.MAX_LOCAL_LOGS).reversed()
         findViewById<TextView>(R.id.change_log_summary).text =
-            "当前 v$curName · ${source}获取 · 往下看错过的 ${updates.size} 个版本（越往下越新）"
+            "最近 ${ordered.size} 个版本 · ${source}获取 · 最新在上"
 
-        val latestCode = ChangeLogData.ALL.lastOrNull()?.versionCode ?: curCode
-        // 当前版本卡片也显示它自己的更新日志（上一版→本版）：从 ALL 里按版本号取。
-        // 测试版模拟的旧版本（如 8001）在 ALL 里没有对应记录时，回退到占位文字。
-        val curLog = ChangeLogData.ALL.firstOrNull { it.versionCode == curCode }
-        list.addView(
-            versionCard(
-                versionName = curName,
-                build = curLog?.build,
-                items = curLog?.items?.takeIf { it.isNotEmpty() }
-                    ?: listOf("这是你当前正在使用的版本。"),
-                isCurrent = true,
-                isLatest = curCode >= latestCode
+        val latestCode = ordered.firstOrNull()?.versionCode ?: curCode
+        // 当前版本不在展示列表里（如模拟旧版本测试视图）时，把当前版本卡片补在最上面
+        val hasCur = ordered.any { it.versionCode == curCode }
+        if (!hasCur) {
+            val curLog = ChangeLogData.ALL.firstOrNull { it.versionCode == curCode }
+            list.addView(
+                versionCard(
+                    versionName = curName,
+                    build = curLog?.build,
+                    items = curLog?.items?.takeIf { it.isNotEmpty() }
+                        ?: listOf("这是你当前正在使用的版本。"),
+                    isCurrent = true,
+                    isLatest = curCode >= latestCode
+                )
             )
-        )
+        }
 
-        updates.forEach { v ->
+        ordered.forEach { v ->
             list.addView(
                 versionCard(
                     versionName = v.versionName,
                     build = v.build,
                     items = v.items,
-                    isCurrent = false,
+                    isCurrent = v.versionCode == curCode,
                     isLatest = v.versionCode == latestCode
                 )
-            )
-        }
-
-        if (updates.isEmpty()) {
-            list.addView(
-                TextView(this).apply {
-                    text = "当前已是最新版本"
-                    textSize = 12f
-                    setTextColor(Color.parseColor("#B0B0B0"))
-                    setPadding(dp(4), dp(10), dp(4), dp(10))
-                }
             )
         }
     }

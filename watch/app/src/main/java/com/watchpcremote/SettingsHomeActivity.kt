@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Color
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -123,7 +122,7 @@ class SettingsHomeActivity : Activity() {
             fillAbout()
             bindFeedback()
             bindCheckUpdate()
-            bindRecentLogs()
+            bindLogsCard()
             applyRoundPadding()
         } catch (e: Throwable) {
             Log.e("SettingsHomeActivity", "设置首页加载失败", e)
@@ -189,15 +188,6 @@ class SettingsHomeActivity : Activity() {
     private fun bindCheckUpdate() {
         try {
             findViewById<View>(R.id.home_btn_check_update)?.setOnClickListener { startCheckUpdate() }
-            // 8.7.0 查看更新日志入口：从当前版本逐版往下看；只有一个版本时自动隐藏
-            findViewById<View>(R.id.home_btn_changelog)?.apply {
-                visibility = if (ChangeLogData.shouldShowEntry(this@SettingsHomeActivity)) View.VISIBLE else View.GONE
-                setOnClickListener {
-                    try { startActivity(Intent(this@SettingsHomeActivity, ChangeLogActivity::class.java)) } catch (e: Throwable) {
-                        Log.e("SettingsHomeActivity", "打开更新日志失败", e)
-                    }
-                }
-            }
             // 5.7.0 自动检测更新开关：默认开，切换用小窗（Toast）提示
             val sw = findViewById<android.widget.Switch>(R.id.home_sw_auto_update)
             sw.isChecked = settings.autoCheckUpdate
@@ -212,38 +202,18 @@ class SettingsHomeActivity : Activity() {
         }
     }
 
-    /** 8.8.0：检查更新下方常驻显示最近 10 个版本的更新日志（不管有没有新版本都显示） */
-    private fun bindRecentLogs() {
+    /** 8.9.0：历史更新日志卡片（常驻）——点进去才显示最近 10 个版本日志，不在首页铺开 */
+    private fun bindLogsCard() {
         try {
-            val box = findViewById<LinearLayout>(R.id.home_recent_logs) ?: return
-            box.removeAllViews()
-            val list = ChangeLogData.ALL.takeLast(ChangeLogData.MAX_LOCAL_LOGS).reversed()
-            if (list.isEmpty()) {
-                findViewById<View>(R.id.home_recent_logs_card)?.visibility = View.GONE
-                return
-            }
-            findViewById<TextView>(R.id.home_recent_logs_title).text =
-                "最近更新日志（最近 ${list.size} 个版本）"
-            list.forEach { v ->
-                box.addView(TextView(this).apply {
-                    text = "v${v.versionName}（Build ${v.build}）"
-                    textSize = 11f
-                    typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(Color.parseColor("#64B5F6"))
-                    setPadding(0, dp(5), 0, 0)
-                })
-                v.items.forEach { line ->
-                    box.addView(TextView(this).apply {
-                        text = "· $line"
-                        textSize = 10f
-                        setTextColor(Color.parseColor("#E0E0E0"))
-                        setLineSpacing(dp(2).toFloat(), 1f)
-                        setPadding(dp(2), dp(2), 0, 0)
-                    })
+            findViewById<View>(R.id.home_logs_card)?.setOnClickListener {
+                try {
+                    startActivity(Intent(this, ChangeLogActivity::class.java))
+                } catch (e: Throwable) {
+                    Log.e("SettingsHomeActivity", "打开更新日志失败", e)
                 }
             }
         } catch (e: Throwable) {
-            Log.w("SettingsHomeActivity", "填充最近更新日志失败", e)
+            Log.w("SettingsHomeActivity", "绑定更新日志卡片失败", e)
         }
     }
 
