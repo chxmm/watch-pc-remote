@@ -159,7 +159,8 @@ class MainActivity : Activity() {
         safeStep("手势引擎") {
             gesture = GestureEngine(this) { dx, dy ->
                 try {
-                    hid.moveMouse(dx, dy)
+                    // 9.0.0：浮点位移进入统一节拍器（默认 50Hz 残差累加），不再逐事件发报告
+                    hid.queueMouseMove(dx, dy)
                 } catch (e: Throwable) {
                     // 连接已断开，忽略
                 }

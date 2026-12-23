@@ -45,7 +45,7 @@ class SettingsActivity : Activity() {
         private val CATEGORY_ROWS: Map<String, List<Int>> = mapOf(
             "display" to listOf(R.id.row_round_mode, R.id.row_big_buttons),
             "gesture" to listOf(
-                R.id.row_sensitivity, R.id.row_deadzone, R.id.row_axis,
+                R.id.row_sensitivity, R.id.row_mouse_rate, R.id.row_deadzone, R.id.row_axis,
                 R.id.row_wear, R.id.row_invert_gesture_x, R.id.row_invert_gesture_y,
                 R.id.row_recenter_screen,
                 R.id.row_keep_awake, R.id.row_keep_awake_interval,
@@ -167,6 +167,7 @@ class SettingsActivity : Activity() {
         R.id.help_round_mode to "round_mode",
         R.id.help_big_buttons to "big_buttons",
         R.id.help_sensitivity to "sensitivity",
+        R.id.help_mouse_rate to "mouse_rate",
         R.id.help_deadzone to "deadzone",
         R.id.help_axis to "axis",
         R.id.help_wear to "wear",
@@ -197,6 +198,7 @@ class SettingsActivity : Activity() {
         Row(R.id.row_round_mode, "圆屏模式") { if (s.roundMode) "开" else "关" },
         Row(R.id.row_big_buttons, "大按键模式") { if (s.bigButtons) "开" else "关" },
         Row(R.id.row_sensitivity, "鼠标灵敏度") { s.sensitivityLabels[s.sensitivityIndex] },
+        Row(R.id.row_mouse_rate, "数据流频率") { s.mouseRateLabels[s.mouseRateIndex] },
         Row(R.id.row_deadzone, "防抖死区") { s.deadzoneLabels[s.deadzoneIndex] },
         Row(R.id.row_axis, "手势方向") { s.axisLabels[s.axisIndex] },
         Row(R.id.row_wear, "佩戴方式") { s.wearLabels[s.wearIndex] },
@@ -254,6 +256,11 @@ class SettingsActivity : Activity() {
             R.id.row_round_mode to { s.roundMode = !s.roundMode },
             R.id.row_big_buttons to { s.bigButtons = !s.bigButtons },
             R.id.row_sensitivity to { s.sensitivityIndex = (s.sensitivityIndex + 1) % s.sensitivityLevels.size },
+            R.id.row_mouse_rate to {
+                s.mouseRateIndex = (s.mouseRateIndex + 1) % s.mouseRateLabels.size
+                // 9.0.0：切换后立即把新节拍同步给 HID 发送器，不用重启
+                try { HidDeviceManager.get(this).setMoveIntervalMs(s.mouseReportIntervalMs) } catch (e: Throwable) {}
+            },
             R.id.row_deadzone to { s.deadzoneIndex = (s.deadzoneIndex + 1) % s.deadzoneLevels.size },
             R.id.row_axis to { s.axisIndex = (s.axisIndex + 1) % s.axisLabels.size },
             R.id.row_wear to { s.wearIndex = (s.wearIndex + 1) % s.wearLabels.size },
@@ -301,6 +308,7 @@ class SettingsActivity : Activity() {
                 // axis 默认必须是 2（左右+上下）：Settings 的迁移专门把老值 0 升到 2，
                 // 因为 0=仅左右会导致手势上下动不了，恢复默认不能把这个老 bug 带回来
                 s.sensitivityIndex = 2; s.deadzoneIndex = 1; s.axisIndex = 2
+                s.mouseRateIndex = 0
                 s.recenterScreenIndex = 1
                 s.wearIndex = 1; s.invertGestureX = false; s.invertGestureY = false
                 s.scrollIntervalIndex = 2; s.scrollStepIndex = 0; s.videoScrollIndex = 2

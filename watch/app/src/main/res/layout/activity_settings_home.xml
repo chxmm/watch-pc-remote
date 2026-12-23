@@ -103,7 +103,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="灵敏度 · 防抖死区 · 手势方向 · 佩戴方式 · 左右翻转 · 上下翻转"
+                android:text="灵敏度 · 数据流频率 · 防抖死区 · 手势方向 · 佩戴方式 · 左右翻转 · 上下翻转"
                 android:textSize="10sp"
                 android:textColor="#B0B0B0"
                 android:layout_marginTop="4dp" />

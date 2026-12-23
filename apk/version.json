@@ -1,11 +1,11 @@
 {
-  "versionCode": 8090,
-  "versionName": "8.9.0",
-  "build": 86,
-  "notes": "设置首页「最近更新日志」收成一张独立卡片：不再把最近 10 个版本铺在首页占位置，点这张「查看历史更新日志」卡片进日志页，查看最近 10 个版本的全部历史更新（最新在上、标出当前版本）。签名与 HID 描述符不变，可直接覆盖安装、设置不丢。",
+  "versionCode": 9000,
+  "versionName": "9.0.0",
+  "build": 87,
+  "notes": "① 根治手势鼠标与触摸板「一顿一顿 / 卡卡的」：借鉴开源 WearMouse 的「降低数据流到 50Hz」，统一固定节拍发送、残差累加，不再逐事件抢发报告堆满蓝牙 HID 通道。② 设置 → 手势鼠标新增「数据流频率」档位（50Hz 最稳 / 60Hz / 75Hz / 88Hz 快），默认 50Hz，同时作用于手势鼠标与触摸板。签名与 HID 描述符不变，可直接覆盖安装、设置不丢。",
   "apkUrls": [
     "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "7d86438dd63147e770cf5d72e61cb8a9"
+  "md5": "b6058c0d7ec37de2bdccd2a5a0ba1737"
 }

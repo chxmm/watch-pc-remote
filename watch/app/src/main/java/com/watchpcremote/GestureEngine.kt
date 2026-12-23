@@ -5,8 +5,6 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -15,31 +13,24 @@ import kotlin.math.exp
 import kotlin.math.max
 
 /**
- * 手势/姿态引擎（3.6.0 再优化丝滑度）—— 姿态算法仍基于 Google 开源 WearMouse（ginkage/wearmouse）。
+ * 手势/姿态引擎 —— 姿态算法基于 Google 开源 WearMouse（ginkage/wearmouse）。
  *
- * 姿态提取/佩戴校正/正交映射（解决"斜着走、左右只动一点"）保持 2.11.0 方案不变，
- * 本次只重写"角速度→像素→发送"这一段，专治"一顿一顿"：
+ * 姿态提取/佩戴校正/正交映射、线性软死区 + 低通慢漂移基线、atan2 全角 pitch
+ * 等 2.11.0~4.5.0 的方案保持不变。
  *
- *  ① 采样率 SENSOR_DELAY_GAME(≈50Hz) → SENSOR_DELAY_FASTEST(100~200Hz)，采样更密；
- *  ② 旧的 highpass 用 (angle*800/10)^3 三次方曲线，造成"小幅被完全吃掉、过阈值突然一大步"
- *     的开关效应 —— 这正是一顿一顿的根源。现改为【线性软死区 + 低通慢漂移基线】：
- *     慢漂移被基线吸收，快速有意移动线性放行，不再有阈值突变；
- *  ③ 不再在每个传感器事件里 toInt() 截断输出，而是把浮点位移累加到 pending 池，
- *     用一个独立 10ms 定时器做【指数平滑吐出】(每帧吐一半 + 不足1px保底1px)，
- *     光标以约 100Hz 均匀跟进，残差全程保留，做到丝滑跟手。
+ * 9.0.0 根治「一顿一顿 / 卡卡的」：
+ *  ① 借鉴 WearMouse 的「降低数据流到 50Hz」选项：传感器采样周期与 HID 发送节拍对齐
+ *     （默认 20000us=50Hz，可在设置里调），不再用 SENSOR_DELAY_FASTEST 狂采；
+ *  ② 不再在本类里起独立定时器抢着发报告，而是把浮点位移直接交给 HidDeviceManager 的
+ *     统一节拍器：独立线程按固定节拍取整发出、不足 1px 的残差累加到下一拍。
+ *     手势鼠标与触摸板共用这一套节流，报告频率恒定、不与蓝牙 HID 通道抢带宽，
+ *     慢速连续、快速不丢位移。
  *
- * 4.5.0 再修「上下到某个限度就滑不动」与偶发顿挫：
- *  ④ pitch 原为 asin(参数.coerceIn(-1,1))，姿态超过 ±90° 后参数被钳死、pitch 恒为 ±π/2，
- *     上下彻底卡住；改用 atan2 的完整角（±90° 内数值一致，永不饱和），配合 clampAngle 防绕回跳变；
- *  ⑤ 慢漂移基线在"手在动"时按角速度连续冻结，否则会把持续倾斜整个吃掉，光标只能走有限距离；
- *  ⑥ 输出周期 10ms→12ms（减轻蓝牙 HID 通道拥塞）、平滑系数 0.5→0.65，
- *     且限幅时不再覆盖累积池、不再丢弃超出部分的移动量。
- *
- * 无 Rotation Vector 的老表自动回退到陀螺仪积分，并同样走平滑输出池。
+ * 无 Rotation Vector 的老表自动回退到陀螺仪积分，同样走统一节拍器。
  */
 class GestureEngine(
     context: Context,
-    private val onMove: (dx: Int, dy: Int) -> Unit
+    private val onMove: (dx: Float, dy: Float) -> Unit
 ) : SensorEventListener {
 
     private val sensorManager: SensorManager? =
@@ -56,9 +47,20 @@ class GestureEngine(
     private val useRotation: Boolean get() = rotationSensor != null
 
     private val settings = Settings(context)
+    private val appContext = context.applicationContext
 
+    /**
+     * 9.0.0：enabled 关闭时顺手清空 HID 待发池，避免禁用手势后残留的浮点位移
+     * 在下次启用瞬间吐出造成光标跳一格。
+     */
     @Volatile
-    var enabled = false
+    var enabled: Boolean = false
+        set(value) {
+            field = value
+            if (!value) {
+                try { HidDeviceManager.get(appContext).clearQueuedMove() } catch (e: Throwable) {}
+            }
+        }
 
     // ---- 姿态路径状态（Rotation Vector）----
     private var baseYaw = 0.0
@@ -71,26 +73,6 @@ class GestureEngine(
     private var lastRawYaw = 0.0
     private var lastRawPitch = 0.0
 
-    // ---- 统一平滑输出池 ----
-    private var accumX = 0.0
-    private var accumY = 0.0
-    private val outHandler = Handler(Looper.getMainLooper())
-    private var outRunning = false
-    private val outRunnable = object : Runnable {
-        override fun run() {
-            // stop() 之后不再自我续期，否则会留下每 10ms 空转的定时器（后台耗电 + 持有页面引用）
-            if (!outRunning) return
-            if (enabled) {
-                flushSmooth()
-            } else {
-                // 禁用时清空，避免恢复瞬间突然跳一大格
-                accumX = 0.0
-                accumY = 0.0
-            }
-            outHandler.postDelayed(this, OUT_INTERVAL_MS)
-        }
-    }
-
     // ---- 陀螺仪回退状态 ----
     private var lastGyroTs = 0L
     private var smoothX = 0f
@@ -99,8 +81,6 @@ class GestureEngine(
     companion object {
         // 角度(rad) → 像素 的基准增益，再乘灵敏度档位；对齐 WearMouse 手感
         const val CURSOR_SPEED = 800.0
-        // 单帧/单次吐出的像素上限（HID 报告 int8 上限 127，留余量）
-        const val MAX_STEP = 96
         // 陀螺仪回退用
         const val SMOOTH = 0.4f
         const val MIN_DT_MS = 4f
@@ -111,14 +91,11 @@ class GestureEngine(
         const val BASE_TAU_S = 0.5
         // 姿态角死区(rad)：静止时的微小抖动归零（约 0.023°）
         const val ANGLE_DEADZONE = 0.0004
-        // 平滑输出周期(ms)：4.5.0 由 10ms 调到 12ms（约 83Hz）。
-        // 10ms 几乎顶满蓝牙 HID interrupt 通道，报告堆积会造成"一顿一顿"。
-        const val OUT_INTERVAL_MS = 12L
-        // 指数平滑：每次吐出 pending 的比例，剩余留下一帧（调高减少滞后）
-        const val OUT_SMOOTH = 0.65
         // 4.5.0：基线冻结参考角速度(rad/s)。手不动→基线正常吸收漂移；
         // 手在动→基线跟得极慢，姿态角变化能完整变成位移，不会"到某个角度就滑不动"。
         const val BASE_FREEZE_RATE = 0.25
+        // 9.0.0：不再在本类里用独立定时器发报告，统一交给 HidDeviceManager 的节拍器
+        // （默认 50Hz，浮点残差累加）。采样率与发送节拍对齐，彻底消除报告堆积导致的顿挫。
     }
 
     override fun onSensorChanged(event: SensorEvent) {
@@ -207,33 +184,9 @@ class GestureEngine(
             0 -> py = 0.0   // 仅左右
             1 -> px = 0.0   // 仅上下
         }
-        accumX += px
-        accumY += py
-    }
-
-    /**
-     * 平滑吐出：每 10ms 把 pending 池按比例吐出（指数平滑），残差保留。
-     * 每帧吐 OUT_SMOOTH 比例 + 不足 1px 但已累积到 ≥1px 时保底吐 1px，
-     * 保证"慢速也能连续动、快速不会滞后"，且单帧限幅防止瞬间跳变。
-     */
-    private fun flushSmooth() {
-        var px = accumX
-        var py = accumY
-        val mag = max(abs(px), abs(py))
-        // 只限制「本帧吐出的量」，不再把 accum 覆盖成限幅后的值。
-        // 旧逻辑会丢掉超出 MAX_STEP 的那部分移动量，大幅摆腕时表现为"突然少一截"的顿挫。
-        if (mag > MAX_STEP) {
-            val s = MAX_STEP / mag
-            px *= s
-            py *= s
-        }
-        var dx = (px * OUT_SMOOTH).toInt()
-        var dy = (py * OUT_SMOOTH).toInt()
-        if (dx == 0 && abs(px) >= 1.0) dx = if (px > 0.0) 1 else -1
-        if (dy == 0 && abs(py) >= 1.0) dy = if (py > 0.0) 1 else -1
-        accumX -= dx
-        accumY -= dy
-        if (dx != 0 || dy != 0) onMove(dx, dy)
+        // 9.0.0：浮点位移直接交给 HidDeviceManager 的统一节拍器（50Hz 残差累加），
+        // 本类不再单独起定时器发报告，避免两个定时器互相抢蓝牙 HID 通道。
+        onMove(px.toFloat(), py.toFloat())
     }
 
     /** 陀螺仪回退（无 Rotation Vector 的老表）：保留积分逻辑 + 佩戴符号，同样走平滑输出池 */
@@ -274,8 +227,7 @@ class GestureEngine(
         mx *= signs.first * wearSx
         my *= signs.second * wearSy
 
-        accumX += mx.toDouble()
-        accumY += my.toDouble()
+        onMove(mx, my)
     }
 
     private fun clampAngle(a: Double): Double {
@@ -296,8 +248,6 @@ class GestureEngine(
         lastRotTs = 0L
         lastRawYaw = 0.0
         lastRawPitch = 0.0
-        accumX = 0.0
-        accumY = 0.0
         lastGyroTs = 0L
         smoothX = 0f
         smoothY = 0f
@@ -306,16 +256,16 @@ class GestureEngine(
     fun start() {
         val sm = sensorManager ?: return
         resetFilters()
+        // 9.0.0：采样周期与发送节拍对齐（默认 20000us=50Hz，借鉴 WearMouse 的降速选项），
+        // 并把节拍间隔同步给 HID 发送器；不再用 SENSOR_DELAY_FASTEST 狂采。
+        val intervalMs = settings.mouseReportIntervalMs
+        try { HidDeviceManager.get(appContext).setMoveIntervalMs(intervalMs) } catch (e: Throwable) {}
+        val samplingPeriodUs = (intervalMs * 1000L).toInt().coerceAtLeast(1000)
         try {
             val s = if (useRotation) rotationSensor else gyroSensor
-            // FASTEST：采样更密，配合平滑输出池让光标连续跟手
-            if (s != null) sm.registerListener(this, s, SensorManager.SENSOR_DELAY_FASTEST)
+            if (s != null) sm.registerListener(this, s, samplingPeriodUs)
         } catch (e: Throwable) {
             Log.e("GestureEngine", "注册传感器监听失败（已忽略）", e)
-        }
-        if (!outRunning) {
-            outRunning = true
-            outHandler.post(outRunnable)
         }
     }
 
@@ -325,8 +275,7 @@ class GestureEngine(
         } catch (e: Throwable) {
             Log.e("GestureEngine", "注销传感器监听失败（已忽略）", e)
         }
-        outRunning = false
-        outHandler.removeCallbacks(outRunnable)
+        try { HidDeviceManager.get(appContext).clearQueuedMove() } catch (e: Throwable) {}
         resetFilters()
     }
 

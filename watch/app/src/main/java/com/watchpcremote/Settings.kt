@@ -82,6 +82,17 @@ class Settings(context: Context) {
     val recenterScreenSizes = listOf(1280 to 720, 1920 to 1080, 2560 to 1440, 3840 to 2160, 4096 to 2160, 0 to 0)
     val recenterCustomIndex: Int get() = recenterScreenLabels.lastIndex
 
+    // 9.0.0 鼠标数据流频率（借鉴开源 WearMouse 的「降低数据流到 50Hz」选项）：
+    // 手表蓝牙 HID 通道吞吐有限，发报告太快会在蓝牙栈堆积、主机侧表现为「一顿一顿」。
+    // 统一按固定节拍发送（浮点残差累加保留），默认 50Hz 最稳不卡，可按需调高。
+    val mouseRateLabels = listOf("50Hz(最稳)", "60Hz", "75Hz", "88Hz(快)")
+    val mouseRateIntervalMs = listOf(20L, 16L, 13L, 11L)
+    /** 鼠标数据流节拍间隔（毫秒），默认 20ms ≈ 50Hz */
+    val mouseReportIntervalMs: Long get() = mouseRateIntervalMs[mouseRateIndex]
+    var mouseRateIndex: Int
+        get() = sp.getInt("mouse_rate", 0).coerceIn(0, mouseRateLabels.lastIndex)
+        set(v) = sp.edit().putInt("mouse_rate", v.coerceIn(0, mouseRateLabels.lastIndex)).apply()
+
     // 佩戴方式：陀螺仪坐标系固定在表上，戴手腕相对"拿在手上"朝向变了，需做镜像补偿
     // 0=拿在手上 1=左手腕(6.1.0 起默认) 2=右手腕
     val wearLabels = listOf("拿在手上", "左手腕", "右手腕")

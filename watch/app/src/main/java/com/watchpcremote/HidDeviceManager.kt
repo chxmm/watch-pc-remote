@@ -7,6 +7,7 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,7 +40,9 @@ class HidDeviceManager(private val context: Context) {
     private val adapter: BluetoothAdapter? =
         (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
 
+    @Volatile
     private var hidDevice: BluetoothHidDevice? = null
+    @Volatile
     private var connectedDevice: BluetoothDevice? = null
 
     private val _registered = MutableStateFlow(false)
@@ -130,6 +133,7 @@ class HidDeviceManager(private val context: Context) {
             if (!registered) {
                 _connected.value = false
                 connectedDevice = null
+                clearQueuedMove()
                 notifyConnection(false, null)
             }
         }
@@ -142,6 +146,7 @@ class HidDeviceManager(private val context: Context) {
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     _connected.value = false
                     connectedDevice = null
+                    clearQueuedMove()
                     notifyConnection(false, null)
                 }
             }
@@ -285,6 +290,94 @@ class HidDeviceManager(private val context: Context) {
 
     /** 移动鼠标（无按键） */
     fun moveMouse(dx: Int, dy: Int) = sendMouse(false, false, false, dx, dy, 0)
+
+    // ---------------- 9.0.0 统一鼠标位移节拍器 ----------------
+    // 借鉴开源 WearMouse「降低数据流到 50Hz」的实现：
+    // 传感器/触摸事件只把浮点位移累加到 pending 池，由独立线程按固定节拍（默认 50Hz=20ms）
+    // 取整发出，不足 1px 的残差留到下一拍。这样报告频率恒定、不与蓝牙 HID 通道抢带宽，
+    // 根治「一顿一顿 / 卡卡的」，同时慢速移动也连续、快速移动不丢位移。
+    private val moveLock = Any()
+    private var pendingDx = 0.0
+    private var pendingDy = 0.0
+    private var moveThread: HandlerThread? = null
+    private var moveHandler: Handler? = null
+    @Volatile
+    private var moveRunning = false
+    @Volatile
+    private var moveIntervalMs = 20L
+
+    private val moveRunnable = object : Runnable {
+        override fun run() {
+            if (!moveRunning) return
+            try { flushMove() } catch (e: Throwable) { Log.w(TAG, "节拍发送异常", e) }
+            moveHandler?.postDelayed(this, moveIntervalMs)
+        }
+    }
+
+    /** 设置发送节拍间隔（毫秒），下一拍生效；9.0.0 由设置项「鼠标数据流频率」驱动 */
+    fun setMoveIntervalMs(ms: Long) {
+        moveIntervalMs = ms.coerceIn(8L, 40L)
+    }
+
+    /** 把浮点位移累加到待发池，节拍器按需启动。手势鼠标与触摸板统一走这里。 */
+    fun queueMouseMove(dx: Float, dy: Float) {
+        // 退到后台（active=false）后忽略迟到的传感器/触摸回调，避免重新拉起节拍器造成后台驻留
+        if (!active) return
+        if (dx == 0f && dy == 0f) return
+        synchronized(moveLock) {
+            pendingDx += dx
+            pendingDy += dy
+        }
+        if (!moveRunning) startMovePacer()
+    }
+
+    /** 清空待发位移：禁用手势 / 离开触摸板 / 断连时调用，防止恢复瞬间跳一大格 */
+    fun clearQueuedMove() {
+        synchronized(moveLock) {
+            pendingDx = 0.0
+            pendingDy = 0.0
+        }
+    }
+
+    /** 每拍吐出整数位移，残差保留；单拍超 127 的部分留到下一拍，不丢移动量 */
+    private fun flushMove() {
+        val rawX: Int
+        val rawY: Int
+        synchronized(moveLock) {
+            rawX = pendingDx.toInt()
+            rawY = pendingDy.toInt()
+            pendingDx -= rawX
+            pendingDy -= rawY
+        }
+        val x = rawX.coerceIn(-127, 127)
+        val y = rawY.coerceIn(-127, 127)
+        // 超出 int8 上限的部分放回池里下一拍继续发
+        if (rawX != x || rawY != y) {
+            synchronized(moveLock) {
+                pendingDx += (rawX - x)
+                pendingDy += (rawY - y)
+            }
+        }
+        if (x != 0 || y != 0) sendMouse(false, false, false, x, y, 0)
+    }
+
+    private fun startMovePacer() {
+        if (moveRunning) return
+        moveRunning = true
+        val t = HandlerThread("HidMovePacer").apply { start() }
+        moveThread = t
+        val h = Handler(t.looper)
+        moveHandler = h
+        h.post(moveRunnable)
+    }
+
+    private fun stopMovePacer() {
+        moveRunning = false
+        moveHandler?.removeCallbacks(moveRunnable)
+        try { moveThread?.quitSafely() } catch (e: Throwable) {}
+        moveThread = null
+        moveHandler = null
+    }
 
     /** 滚轮：正值向下、负值向上 */
     fun scroll(steps: Int) = sendMouse(false, false, false, 0, 0, steps)
@@ -540,6 +633,8 @@ class HidDeviceManager(private val context: Context) {
         }
         active = false
         stopKeepAwake()
+        stopMovePacer()
+        clearQueuedMove()
         try {
             // 心跳、报告队列（recenter / typeText / tapExact / 连接状态分发）一并取消
             mainHandler.removeCallbacksAndMessages(null)
