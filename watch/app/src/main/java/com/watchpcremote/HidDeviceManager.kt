@@ -24,6 +24,8 @@ class HidDeviceManager(private val context: Context) {
         private const val TAG = "HidDeviceManager"
         /** 连续发报告时的间隔，避免一次堆积堵住蓝牙 HID 通道 */
         private const val REPORT_GAP_MS = 12L
+        /** 长时间无位移后停止空心跳报告，省电；再有任何位移立即恢复 */
+        private const val IDLE_STOP_MS = 600L
 
         @Volatile
         private var singleton: HidDeviceManager? = null
@@ -269,10 +271,17 @@ class HidDeviceManager(private val context: Context) {
             false
         }
 
-    /** 鼠标移动/点击：buttons 位 0=左 1=右 2=中 */
-    fun sendMouse(left: Boolean, right: Boolean, middle: Boolean, dx: Int, dy: Int, wheel: Int) {
-        val h = hidDevice ?: return
-        val d = connectedDevice ?: return
+    /** 当前鼠标按键位掩码（bit0=左 bit1=右 bit2=中），供恒定心跳空报告沿用，避免冲掉点击按下态 */
+    @Volatile
+    private var buttonsMask = 0
+
+    /** 串行化所有 HID 报告发送，避免传感器线程 / 触摸节拍器 / 主线程点击并发调用 sendReport */
+    private val sendLock = Any()
+
+    /** 底层发送鼠标报告，返回 sendReport 是否成功投递 */
+    private fun sendMouseInternal(left: Boolean, right: Boolean, middle: Boolean, dx: Int, dy: Int, wheel: Int): Boolean {
+        val h = hidDevice ?: return false
+        val d = connectedDevice ?: return false
         val buttons = (if (left) 1 else 0) or (if (right) 2 else 0) or (if (middle) 4 else 0)
         val report = byteArrayOf(
             buttons.toByte(),
@@ -280,22 +289,40 @@ class HidDeviceManager(private val context: Context) {
             dy.coerceIn(-127, 127).toByte(),
             wheel.coerceIn(-127, 127).toByte()
         )
-        try {
-            @Suppress("MissingPermission")
-            h.sendReport(d, HidDescriptor.ID_MOUSE.toInt(), report)
+        return try {
+            synchronized(sendLock) {
+                @Suppress("MissingPermission")
+                h.sendReport(d, HidDescriptor.ID_MOUSE.toInt(), report)
+            }
         } catch (e: SecurityException) {
             Log.e(TAG, "sendMouse 缺少权限", e)
+            false
+        } catch (e: Throwable) {
+            Log.w(TAG, "sendMouse 异常", e)
+            false
         }
+    }
+
+    /** 鼠标移动/点击：buttons 位 0=左 1=右 2=中 */
+    fun sendMouse(left: Boolean, right: Boolean, middle: Boolean, dx: Int, dy: Int, wheel: Int) {
+        buttonsMask = (if (left) 1 else 0) or (if (right) 2 else 0) or (if (middle) 4 else 0)
+        sendMouseInternal(left, right, middle, dx, dy, wheel)
     }
 
     /** 移动鼠标（无按键） */
     fun moveMouse(dx: Int, dy: Int) = sendMouse(false, false, false, dx, dy, 0)
 
-    // ---------------- 9.0.0 统一鼠标位移节拍器 ----------------
-    // 借鉴开源 WearMouse「降低数据流到 50Hz」的实现：
-    // 传感器/触摸事件只把浮点位移累加到 pending 池，由独立线程按固定节拍（默认 50Hz=20ms）
-    // 取整发出，不足 1px 的残差留到下一拍。这样报告频率恒定、不与蓝牙 HID 通道抢带宽，
-    // 根治「一顿一顿 / 卡卡的」，同时慢速移动也连续、快速移动不丢位移。
+    // ---------------- 9.1.0 统一鼠标位移输出：单时基 + 四舍五入残差 + 恒定节奏 ----------------
+    // 严格对齐 Google WearMouse 官方实现（ginkage/wearmouse）：
+    //  · WearMouse 的「Reduce data rate to 50Hz」只是把传感器采样周期从 11250us(88.89Hz)
+    //    降到 20000us(50Hz)，并在每次传感器回调里立刻发一帧 HID 报告（Math.round + 残差累加），
+    //    【全程只有一个时基，没有第二个定时器】。
+    //  · v9.0.0 的教训：传感器之外又起一个独立节拍器，两个时钟相位不固定会产生「拍频」
+    //    （一拍攒 2 帧传感器数据、下一拍 0 帧）；且用 toInt() 截断、空拍跳过不发报告，
+    //    导致主机端收到的报告间隔忽长忽短 → 无论 50Hz 还是 88Hz 都「一顿一顿」。
+    //  · v9.1.0：手势鼠标直接在传感器回调里发送（sendGestureMove，单时基，与 WearMouse 一致）；
+    //    触摸板因触摸事件频率不可控仍用固定节拍器（queueMouseMove）。两者共用「四舍五入 +
+    //    残差累加 + 每帧都发报告(含 0 位移) + 发送失败回补」，报告节奏恒定、慢速连续、快速不丢位移。
     private val moveLock = Any()
     private var pendingDx = 0.0
     private var pendingDy = 0.0
@@ -305,29 +332,55 @@ class HidDeviceManager(private val context: Context) {
     private var moveRunning = false
     @Volatile
     private var moveIntervalMs = 20L
+    private var nextTickMs = 0L
+    private var lastNonZeroMs = 0L
+    private var consecutiveFail = 0
 
-    private val moveRunnable = object : Runnable {
-        override fun run() {
-            if (!moveRunning) return
-            try { flushMove() } catch (e: Throwable) { Log.w(TAG, "节拍发送异常", e) }
-            moveHandler?.postDelayed(this, moveIntervalMs)
-        }
-    }
-
-    /** 设置发送节拍间隔（毫秒），下一拍生效；9.0.0 由设置项「鼠标数据流频率」驱动 */
+    /** 设置触摸板发送节拍间隔（毫秒），下一拍生效 */
     fun setMoveIntervalMs(ms: Long) {
         moveIntervalMs = ms.coerceIn(8L, 40L)
     }
 
-    /** 把浮点位移累加到待发池，节拍器按需启动。手势鼠标与触摸板统一走这里。 */
+    /** 对称四舍五入取整，比 toInt() 截断更能避免慢速移动时的量化空拍 */
+    private fun roundHalf(v: Double): Int = (if (v >= 0.0) v + 0.5 else v - 0.5).toInt()
+
+    /**
+     * 手势鼠标：传感器回调直接发送（单时基，与 WearMouse 一致，无第二个定时器）。
+     * 本帧浮点位移与上帧残差相加后四舍五入取整，残差留到下一帧；
+     * 每帧都发一次报告（含 0 位移），让电脑端 HID 报告间隔恒定、指针插值顺滑。
+     */
+    fun sendGestureMove(dx: Float, dy: Float) {
+        if (!active) return
+        // 从触摸板切回手势鼠标时，确保触摸板节拍器不残留、不抢残差池
+        if (moveRunning) {
+            stopMovePacer()
+            clearQueuedMove()
+        }
+        val rx: Int
+        val ry: Int
+        synchronized(moveLock) {
+            val nx = pendingDx + dx.toDouble()
+            val ny = pendingDy + dy.toDouble()
+            rx = roundHalf(nx)
+            ry = roundHalf(ny)
+            pendingDx = nx - rx
+            pendingDy = ny - ry
+        }
+        // 静止超过 IDLE_STOP_MS 时连空报告也停发，省电；一旦有位移立即恢复
+        if (rx == 0 && ry == 0 && System.currentTimeMillis() - lastNonZeroMs > IDLE_STOP_MS) return
+        emitMove(rx, ry)
+    }
+
+    /** 触摸板：触摸事件累加到待发池，由节拍器按固定间隔吐出 */
     fun queueMouseMove(dx: Float, dy: Float) {
         // 退到后台（active=false）后忽略迟到的传感器/触摸回调，避免重新拉起节拍器造成后台驻留
         if (!active) return
         if (dx == 0f && dy == 0f) return
         synchronized(moveLock) {
-            pendingDx += dx
-            pendingDy += dy
+            pendingDx = (pendingDx + dx).coerceIn(-2000.0, 2000.0)
+            pendingDy = (pendingDy + dy).coerceIn(-2000.0, 2000.0)
         }
+        lastNonZeroMs = System.currentTimeMillis()
         if (!moveRunning) startMovePacer()
     }
 
@@ -336,34 +389,86 @@ class HidDeviceManager(private val context: Context) {
         synchronized(moveLock) {
             pendingDx = 0.0
             pendingDy = 0.0
+            lastNonZeroMs = 0L
+            consecutiveFail = 0
         }
     }
 
-    /** 每拍吐出整数位移，残差保留；单拍超 127 的部分留到下一拍，不丢移动量 */
+    /** 节拍器每拍吐出一帧整数位移，残差保留；单帧超 127 的部分留到下一拍，不丢移动量 */
     private fun flushMove() {
         val rawX: Int
         val rawY: Int
         synchronized(moveLock) {
-            rawX = pendingDx.toInt()
-            rawY = pendingDy.toInt()
+            rawX = roundHalf(pendingDx)
+            rawY = roundHalf(pendingDy)
             pendingDx -= rawX
             pendingDy -= rawY
         }
         val x = rawX.coerceIn(-127, 127)
         val y = rawY.coerceIn(-127, 127)
-        // 超出 int8 上限的部分放回池里下一拍继续发
         if (rawX != x || rawY != y) {
             synchronized(moveLock) {
                 pendingDx += (rawX - x)
                 pendingDy += (rawY - y)
             }
         }
-        if (x != 0 || y != 0) sendMouse(false, false, false, x, y, 0)
+        emitMove(x, y)
+    }
+
+    /**
+     * 发送一帧鼠标位移；即使 x=y=0 也发报告（沿用当前按键状态），
+     * 保持电脑端 HID 心跳节奏恒定。sendReport 失败时把位移放回待发池，避免丢帧卡顿。
+     */
+    private fun emitMove(x: Int, y: Int) {
+        if (x != 0 || y != 0) lastNonZeroMs = System.currentTimeMillis()
+        val b = buttonsMask
+        val ok = sendMouseInternal((b and 1) != 0, (b and 2) != 0, (b and 4) != 0, x, y, 0)
+        if (ok) {
+            consecutiveFail = 0
+        } else if (x != 0 || y != 0) {
+            synchronized(moveLock) {
+                pendingDx = (pendingDx + x).coerceIn(-2000.0, 2000.0)
+                pendingDy = (pendingDy + y).coerceIn(-2000.0, 2000.0)
+            }
+            consecutiveFail++
+            if (consecutiveFail >= 12) {
+                // 蓝牙通道持续不可用，丢弃堆积位移，等恢复后重新起步，避免跳大格
+                clearQueuedMove()
+                stopMovePacer()
+            }
+        }
+    }
+
+    private val moveRunnable = object : Runnable {
+        override fun run() {
+            if (!moveRunning) return
+            try {
+                // 长时间无位移 → 停止空心跳报告省电；queueMouseMove 会重新拉起
+                if (System.currentTimeMillis() - lastNonZeroMs > IDLE_STOP_MS) {
+                    stopMovePacer()
+                    return
+                }
+                flushMove()
+            } catch (e: Throwable) {
+                Log.w(TAG, "节拍发送异常", e)
+            }
+            if (moveRunning) {
+                // 绝对时间补偿 postDelayed 漂移，保持节拍均匀
+                val now = System.currentTimeMillis()
+                if (nextTickMs < now - moveIntervalMs) nextTickMs = now + moveIntervalMs
+                val delay = (nextTickMs - now).coerceIn(1L, moveIntervalMs)
+                nextTickMs += moveIntervalMs
+                moveHandler?.postDelayed(this, delay)
+            }
+        }
     }
 
     private fun startMovePacer() {
-        if (moveRunning) return
-        moveRunning = true
+        synchronized(moveLock) {
+            if (moveRunning) return
+            moveRunning = true
+            nextTickMs = System.currentTimeMillis() + moveIntervalMs
+        }
         val t = HandlerThread("HidMovePacer").apply { start() }
         moveThread = t
         val h = Handler(t.looper)
@@ -372,11 +477,18 @@ class HidDeviceManager(private val context: Context) {
     }
 
     private fun stopMovePacer() {
-        moveRunning = false
-        moveHandler?.removeCallbacks(moveRunnable)
-        try { moveThread?.quitSafely() } catch (e: Throwable) {}
-        moveThread = null
-        moveHandler = null
+        val t: HandlerThread?
+        val h: Handler?
+        synchronized(moveLock) {
+            if (!moveRunning) return
+            moveRunning = false
+            t = moveThread
+            h = moveHandler
+            moveThread = null
+            moveHandler = null
+        }
+        h?.removeCallbacks(moveRunnable)
+        try { t?.quitSafely() } catch (e: Throwable) {}
     }
 
     /** 滚轮：正值向下、负值向上 */

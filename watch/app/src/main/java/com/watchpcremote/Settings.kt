@@ -87,8 +87,12 @@ class Settings(context: Context) {
     // 统一按固定节拍发送（浮点残差累加保留），默认 50Hz 最稳不卡，可按需调高。
     val mouseRateLabels = listOf("50Hz(最稳)", "60Hz", "75Hz", "88Hz(快)")
     val mouseRateIntervalMs = listOf(20L, 16L, 13L, 11L)
-    /** 鼠标数据流节拍间隔（毫秒），默认 20ms ≈ 50Hz */
+    /** 9.1.0 传感器采样周期（微秒），精确对齐 WearMouse：50Hz=20000us、88.89Hz=11250us */
+    val mouseRateSamplingUs = listOf(20000, 16000, 13333, 11250)
+    /** 鼠标数据流节拍间隔（毫秒），默认 20ms ≈ 50Hz（触摸板用；手势鼠标走传感器单时基） */
     val mouseReportIntervalMs: Long get() = mouseRateIntervalMs[mouseRateIndex]
+    /** 手势鼠标传感器采样周期（微秒），与发送节拍一一对应 */
+    val mouseSamplingPeriodUs: Int get() = mouseRateSamplingUs[mouseRateIndex]
     var mouseRateIndex: Int
         get() = sp.getInt("mouse_rate", 0).coerceIn(0, mouseRateLabels.lastIndex)
         set(v) = sp.edit().putInt("mouse_rate", v.coerceIn(0, mouseRateLabels.lastIndex)).apply()

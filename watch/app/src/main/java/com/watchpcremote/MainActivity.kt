@@ -159,8 +159,9 @@ class MainActivity : Activity() {
         safeStep("手势引擎") {
             gesture = GestureEngine(this) { dx, dy ->
                 try {
-                    // 9.0.0：浮点位移进入统一节拍器（默认 50Hz 残差累加），不再逐事件发报告
-                    hid.queueMouseMove(dx, dy)
+                    // 9.1.0：传感器单时基直接发报告（四舍五入+残差累加，与 WearMouse 一致），
+                    // 不再叠加第二个节拍器，避免双时钟拍频导致「一顿一顿」
+                    hid.sendGestureMove(dx, dy)
                 } catch (e: Throwable) {
                     // 连接已断开，忽略
                 }

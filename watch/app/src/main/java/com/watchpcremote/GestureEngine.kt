@@ -18,15 +18,18 @@ import kotlin.math.max
  * 姿态提取/佩戴校正/正交映射、线性软死区 + 低通慢漂移基线、atan2 全角 pitch
  * 等 2.11.0~4.5.0 的方案保持不变。
  *
- * 9.0.0 根治「一顿一顿 / 卡卡的」：
- *  ① 借鉴 WearMouse 的「降低数据流到 50Hz」选项：传感器采样周期与 HID 发送节拍对齐
- *     （默认 20000us=50Hz，可在设置里调），不再用 SENSOR_DELAY_FASTEST 狂采；
- *  ② 不再在本类里起独立定时器抢着发报告，而是把浮点位移直接交给 HidDeviceManager 的
- *     统一节拍器：独立线程按固定节拍取整发出、不足 1px 的残差累加到下一拍。
- *     手势鼠标与触摸板共用这一套节流，报告频率恒定、不与蓝牙 HID 通道抢带宽，
- *     慢速连续、快速不丢位移。
+ * 9.1.0 根治「一顿一顿 / 卡卡的」（严格对齐 WearMouse 官方单时基实现）：
+ *  ① WearMouse 的「Reduce data rate to 50Hz」其实是把传感器采样周期从 11250us(88.89Hz)
+ *     降到 20000us(50Hz)，并在【每次传感器回调里立刻发一帧 HID 报告】（四舍五入+残差累加），
+ *     全程只有一个时基、没有第二个定时器。
+ *  ② v9.0.0 曾在传感器之外又加独立节拍器，两个时钟相位不固定会产生「拍频」
+ *     （一拍攒 2 帧、下一拍 0 帧），叠加 toInt 截断 + 空拍跳过不发报告，
+ *     导致电脑端报告间隔忽长忽短 → 50Hz / 88Hz 都仍「一顿一顿」。
+ *  ③ 现在本类把浮点位移直接交给 HidDeviceManager.sendGestureMove()：传感器回调即时发送、
+ *     四舍五入保留残差、每帧都发报告（含 0 位移）保持节奏恒定，与 WearMouse 一致。
+ *     触摸板因触摸事件频率不可控仍走固定节拍器，两者共用同一套残差与心跳逻辑。
  *
- * 无 Rotation Vector 的老表自动回退到陀螺仪积分，同样走统一节拍器。
+ * 无 Rotation Vector 的老表自动回退到陀螺仪积分，同样走单时基发送。
  */
 class GestureEngine(
     context: Context,
@@ -89,13 +92,15 @@ class GestureEngine(
         // ---- 3.6.0 丝滑参数 ----
         // 慢漂移基线时间常数(秒)：比它更慢的姿态变化被当漂移吸收，快速移动放行
         const val BASE_TAU_S = 0.5
-        // 姿态角死区(rad)：静止时的微小抖动归零（约 0.023°）
-        const val ANGLE_DEADZONE = 0.0004
+        // 姿态角死区(rad)：静止时的微小抖动归零。9.1.0 由 0.0004(约0.023°) 降到 0.00008(约0.0046°)，
+        // 旧值在 50Hz 下相当于 1.15°/s 的角速度门限，慢速移动整帧被砍成 0 造成空拍顿挫；
+        // 现在只滤掉真正的静态噪声，慢速移动交给四舍五入+残差累加连续输出。
+        const val ANGLE_DEADZONE = 0.00008
         // 4.5.0：基线冻结参考角速度(rad/s)。手不动→基线正常吸收漂移；
         // 手在动→基线跟得极慢，姿态角变化能完整变成位移，不会"到某个角度就滑不动"。
         const val BASE_FREEZE_RATE = 0.25
-        // 9.0.0：不再在本类里用独立定时器发报告，统一交给 HidDeviceManager 的节拍器
-        // （默认 50Hz，浮点残差累加）。采样率与发送节拍对齐，彻底消除报告堆积导致的顿挫。
+        // 9.1.0：传感器采样周期即发送节拍（单时基），回调直接经 HidDeviceManager.sendGestureMove
+        // 四舍五入取整+残差累加发出，不再叠加第二个定时器，彻底消除双时钟拍频顿挫。
     }
 
     override fun onSensorChanged(event: SensorEvent) {
@@ -184,8 +189,7 @@ class GestureEngine(
             0 -> py = 0.0   // 仅左右
             1 -> px = 0.0   // 仅上下
         }
-        // 9.0.0：浮点位移直接交给 HidDeviceManager 的统一节拍器（50Hz 残差累加），
-        // 本类不再单独起定时器发报告，避免两个定时器互相抢蓝牙 HID 通道。
+        // 9.1.0：传感器单时基直接发报告（四舍五入+残差累加），不经第二个节拍器。
         onMove(px.toFloat(), py.toFloat())
     }
 
@@ -256,11 +260,12 @@ class GestureEngine(
     fun start() {
         val sm = sensorManager ?: return
         resetFilters()
-        // 9.0.0：采样周期与发送节拍对齐（默认 20000us=50Hz，借鉴 WearMouse 的降速选项），
-        // 并把节拍间隔同步给 HID 发送器；不再用 SENSOR_DELAY_FASTEST 狂采。
-        val intervalMs = settings.mouseReportIntervalMs
-        try { HidDeviceManager.get(appContext).setMoveIntervalMs(intervalMs) } catch (e: Throwable) {}
-        val samplingPeriodUs = (intervalMs * 1000L).toInt().coerceAtLeast(1000)
+        // 9.1.0：采样周期精确对齐 WearMouse（50Hz=20000us、88.89Hz=11250us），
+        // 且传感器回调即发送节拍，全程单一时基，不再叠加第二个定时器。
+        val samplingPeriodUs = settings.mouseSamplingPeriodUs
+        try {
+            HidDeviceManager.get(appContext).setMoveIntervalMs(settings.mouseReportIntervalMs)
+        } catch (e: Throwable) {}
         try {
             val s = if (useRotation) rotationSensor else gyroSensor
             if (s != null) sm.registerListener(this, s, samplingPeriodUs)

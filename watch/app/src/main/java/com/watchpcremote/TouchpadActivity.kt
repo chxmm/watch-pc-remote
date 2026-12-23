@@ -17,7 +17,7 @@ import kotlin.math.abs
 
 /**
  * 7.2.0 全屏触摸板：把手表触摸屏变成电脑鼠标触摸板。
- * - 手指滑动 = 移动光标（9.0.0 起走统一节拍器 hid.queueMouseMove，默认 50Hz）
+ * - 手指滑动 = 移动光标（9.1.0 起按固定节拍 + 四舍五入残差发送，默认 50Hz，节奏恒定）
  * - 轻点一下 = 鼠标左键
  * - 长按 = 弹出菜单：上=右键，下=退出
  * - 禁用侧滑返回（不可 swipe to dismiss），只能从长按菜单点「退出」离开
@@ -62,7 +62,7 @@ class TouchpadActivity : Activity() {
         }
         settings = try { Settings(this) } catch (e: Throwable) { Settings(this) }
 
-        // 9.0.0：触摸板与手势鼠标共用统一节拍器，同步数据流频率（默认 50Hz）
+        // 9.1.0：触摸板按固定节拍发送（默认 50Hz），与手势鼠标共用「四舍五入残差 + 恒定心跳」逻辑
         try { hid.setMoveIntervalMs(settings.mouseReportIntervalMs) } catch (e: Throwable) {}
 
         // 正式版：未连接电脑不允许进入触摸板（测试版曾临时去掉，现恢复）
@@ -135,8 +135,8 @@ class TouchpadActivity : Activity() {
 
     /**
      * 把手指像素位移按「移动比例」设置换算成 HID 相对位移（手表距离→电脑距离）。
-     * 9.0.0：不再每个触摸事件直接发报告（触摸采样率远高于蓝牙 HID 吞吐，会堆积卡卡的），
-     * 改为浮点位移进统一节拍器（默认 50Hz 残差累加），慢速连续、快速不丢。
+     * 9.1.0：触摸事件频率高于蓝牙 HID 吞吐，故浮点位移进固定节拍器（默认 50Hz 四舍五入残差 +
+     * 恒定心跳报告），慢速连续、快速不丢、主机端报告间隔恒定。
      */
     private fun sendMove(px: Float, py: Float) {
         if (!hid.connected.value) return
