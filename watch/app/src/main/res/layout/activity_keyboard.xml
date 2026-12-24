@@ -64,18 +64,20 @@
                 android:textSize="11sp"/>
         </LinearLayout>
 
+        <!-- 9.2.0：6 个快捷短语按钮固定等高(54dp)、文字居中自适应，长文本自动缩小字号，
+             不再因某一格文字换行撑高整行或「往下坠」，两行始终整齐对齐、不错行 -->
         <GridLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:columnCount="3">
 
-            <Button android:id="@+id/phrase1" android:layout_width="0dp" android:layout_columnWeight="1" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="#FFFFFF" />
-            <Button android:id="@+id/phrase2" android:layout_width="0dp" android:layout_columnWeight="1" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="#FFFFFF" />
-            <Button android:id="@+id/phrase3" android:layout_width="0dp" android:layout_columnWeight="1" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="#FFFFFF" />
-            <Button android:id="@+id/phrase4" android:layout_width="0dp" android:layout_columnWeight="1" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="#FFFFFF" />
-            <Button android:id="@+id/phrase5" android:layout_width="0dp" android:layout_columnWeight="1" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="#FFFFFF" />
-            <Button android:id="@+id/phrase6" android:layout_width="0dp" android:layout_columnWeight="1" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="#FFFFFF" />
+            <Button android:id="@+id/phrase1" android:layout_width="0dp" android:layout_columnWeight="1" android:layout_height="54dp" android:gravity="center" android:maxLines="3" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
+            <Button android:id="@+id/phrase2" android:layout_width="0dp" android:layout_columnWeight="1" android:layout_height="54dp" android:gravity="center" android:maxLines="3" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
+            <Button android:id="@+id/phrase3" android:layout_width="0dp" android:layout_columnWeight="1" android:layout_height="54dp" android:gravity="center" android:maxLines="3" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
+            <Button android:id="@+id/phrase4" android:layout_width="0dp" android:layout_columnWeight="1" android:layout_height="54dp" android:gravity="center" android:maxLines="3" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
+            <Button android:id="@+id/phrase5" android:layout_width="0dp" android:layout_columnWeight="1" android:layout_height="54dp" android:gravity="center" android:maxLines="3" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
+            <Button android:id="@+id/phrase6" android:layout_width="0dp" android:layout_columnWeight="1" android:layout_height="54dp" android:gravity="center" android:maxLines="3" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
         </GridLayout>
 
         <Button

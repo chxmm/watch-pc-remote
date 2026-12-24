@@ -9,8 +9,10 @@ import android.graphics.Color
 import android.os.Bundle
 import android.text.InputType
 import android.util.Log
+import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
@@ -18,6 +20,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import kotlin.math.abs
 
 /**
  * 手表键盘输入：编辑文本后点"发送"，逐字符通过 HID 键盘输入到电脑。
@@ -44,6 +47,16 @@ class KeyboardActivity : Activity() {
     )
     private var phrases: MutableList<String> = defaultPhrases.toMutableList()
 
+    /**
+     * 9.2.0 防误触：屏幕/表冠只要还在滑动（含惯性滚动），就暂不接受快捷短语点击，
+     * 等滚动完全停下来再过一小段静默期才允许触发，避免「只是上下滑」误发短语到电脑。
+     */
+    private var lastScrollTimeMs = 0L
+    private var touchDownX = 0f
+    private var touchDownY = 0f
+    private var touchSlopPx = 0
+    private var touchDragging = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_keyboard)
@@ -54,6 +67,12 @@ class KeyboardActivity : Activity() {
         sp = getSharedPreferences("watchpc", Context.MODE_PRIVATE)
         phrases = loadPhrases()
         crownScroll = CrownScrollHelper(this, Settings(this))
+        touchSlopPx = ViewConfiguration.get(this).scaledTouchSlop
+
+        // 监听 ScrollView 的滚动（含手指抬起后的惯性滑动），刷新「最近滚动时间」
+        findViewById<ScrollView>(R.id.keyboard_scroll).setOnScrollChangeListener { _, _, _, _, _ ->
+            lastScrollTimeMs = System.currentTimeMillis()
+        }
 
         editText = findViewById(R.id.edit_text)
         findViewById<Button>(R.id.btn_send).setOnClickListener { sendText() }
@@ -89,12 +108,27 @@ class KeyboardActivity : Activity() {
         editor.apply()
     }
 
+    /** 根据短语长度自适应字号：短的放大、长的缩小，配合固定高度保证一行/多行都居中不撑高 */
+    private fun phraseTextSizeSp(text: String): Float = when {
+        text.length <= 4 -> 12f
+        text.length <= 8 -> 10f
+        text.length <= 14 -> 9f
+        else -> 8f
+    }
+
+    /** 9.2.0：滑动中、或刚停下不足 SCROLL_SETTLE_MS 时，一律不触发短语 */
+    private fun canTriggerPhrase(): Boolean =
+        System.currentTimeMillis() - lastScrollTimeMs >= SCROLL_SETTLE_MS
+
     private fun refreshPhrases() {
         phraseIds.forEachIndexed { index, id ->
             findViewById<Button>(id)?.apply {
                 text = phrases[index]
                 isAllCaps = false   // 7.1.0：保留用户输入的大小写，避免设置页小写、外层按钮被主题强制显示成大写
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, phraseTextSizeSp(phrases[index]))
                 setOnClickListener {
+                    // 9.2.0：上下滑/滚动惯性未停时忽略这次点击，避免误触发
+                    if (!canTriggerPhrase()) return@setOnClickListener
                     val phrase = phrases[index]
                     if (phrase.isEmpty()) {
                         Toast.makeText(this@KeyboardActivity, "此短语为空，点右侧「编辑」自己设置", Toast.LENGTH_SHORT).show()
@@ -263,7 +297,32 @@ class KeyboardActivity : Activity() {
     }
 
     private fun scrollContent(forward: Boolean) {
+        // 表冠/上下键滚动同样算「正在滑动」，滚动期间及刚停下时抑制短语误触
+        lastScrollTimeMs = System.currentTimeMillis()
         crownScroll?.scroll(findViewById(R.id.keyboard_scroll), forward, Settings(this).crownStepDp, resources.displayMetrics.density)
+    }
+
+    /** 9.2.0：捕获手指上下滑手势，只要超过 touch slop 就持续刷新「最近滑动时间」 */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                touchDownX = ev.x
+                touchDownY = ev.y
+                touchDragging = false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!touchDragging &&
+                    (abs(ev.x - touchDownX) > touchSlopPx || abs(ev.y - touchDownY) > touchSlopPx)
+                ) {
+                    touchDragging = true
+                }
+                if (touchDragging) lastScrollTimeMs = System.currentTimeMillis()
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (touchDragging) lastScrollTimeMs = System.currentTimeMillis()
+            }
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -271,5 +330,10 @@ class KeyboardActivity : Activity() {
     override fun onDestroy() {
         super.onDestroy()
         // 共享单例，不 release
+    }
+
+    companion object {
+        /** 9.2.0：滚动彻底停下后再等这么久才接受短语点击，滤掉滑动/惯性尾巴的误触 */
+        private const val SCROLL_SETTLE_MS = 300L
     }
 }
