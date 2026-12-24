@@ -64,21 +64,31 @@
                 android:textSize="11sp"/>
         </LinearLayout>
 
-        <!-- 9.2.0：6 个快捷短语按钮固定等高(54dp)、文字居中自适应，长文本自动缩小字号，
-             不再因某一格文字换行撑高整行或「往下坠」，两行始终整齐对齐、不错行 -->
-        <GridLayout
+        <!-- 9.3.0：改用两行独立的水平 LinearLayout，每行 3 个严格等高等宽按钮。
+             GridLayout + columnWeight 在单格文字换行时会把同行格子错开/下坠(实测第三格下移 13px)，
+             改为 LinearLayout 行后顶边、水平中线、底边绝对对齐；格子适当拉高(60dp)容纳两行文字，
+             行高固定不挤占下一行，文字 gravity=center 保证水平中线跟左边一行对齐 -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:columnCount="3">
+            android:orientation="horizontal">
 
-            <Button android:id="@+id/phrase1" android:layout_width="0dp" android:layout_columnWeight="1" android:layout_height="54dp" android:gravity="center" android:maxLines="3" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
-            <Button android:id="@+id/phrase2" android:layout_width="0dp" android:layout_columnWeight="1" android:layout_height="54dp" android:gravity="center" android:maxLines="3" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
-            <Button android:id="@+id/phrase3" android:layout_width="0dp" android:layout_columnWeight="1" android:layout_height="54dp" android:gravity="center" android:maxLines="3" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
-            <Button android:id="@+id/phrase4" android:layout_width="0dp" android:layout_columnWeight="1" android:layout_height="54dp" android:gravity="center" android:maxLines="3" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
-            <Button android:id="@+id/phrase5" android:layout_width="0dp" android:layout_columnWeight="1" android:layout_height="54dp" android:gravity="center" android:maxLines="3" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
-            <Button android:id="@+id/phrase6" android:layout_width="0dp" android:layout_columnWeight="1" android:layout_height="54dp" android:gravity="center" android:maxLines="3" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
-        </GridLayout>
+            <Button android:id="@+id/phrase1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="60dp" android:minHeight="0dp" android:minWidth="0dp" android:gravity="center" android:maxLines="2" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
+            <Button android:id="@+id/phrase2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="60dp" android:minHeight="0dp" android:minWidth="0dp" android:gravity="center" android:maxLines="2" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
+            <Button android:id="@+id/phrase3" android:layout_width="0dp" android:layout_weight="1" android:layout_height="60dp" android:minHeight="0dp" android:minWidth="0dp" android:gravity="center" android:maxLines="2" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+
+            <Button android:id="@+id/phrase4" android:layout_width="0dp" android:layout_weight="1" android:layout_height="60dp" android:minHeight="0dp" android:minWidth="0dp" android:gravity="center" android:maxLines="2" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
+            <Button android:id="@+id/phrase5" android:layout_width="0dp" android:layout_weight="1" android:layout_height="60dp" android:minHeight="0dp" android:minWidth="0dp" android:gravity="center" android:maxLines="2" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
+            <Button android:id="@+id/phrase6" android:layout_width="0dp" android:layout_weight="1" android:layout_height="60dp" android:minHeight="0dp" android:minWidth="0dp" android:gravity="center" android:maxLines="2" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
+        </LinearLayout>
 
         <Button
             android:id="@+id/btn_shortcuts"

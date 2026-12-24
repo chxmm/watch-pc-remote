@@ -1,11 +1,11 @@
 {
-  "versionCode": 9200,
-  "versionName": "9.2.0",
-  "build": 89,
-  "notes": "① 快捷短语排版对齐：6 个短语按钮改为固定等高、文字居中并按长度自适应字号，长短语（如 IP 地址）不再换行撑高、把整行往下坠或挤歪上下两行，两行始终齐平不错行。② 快捷短语防误触：手指上下滑或表冠滚动期间（含惯性滑动）不再触发短语发送，等滚动完全停下再过一小段静默期才响应，避免只是滑动页面就误发短语到电脑。签名与 HID 描述符不变，可直接覆盖安装、设置不丢。",
+  "versionCode": 9300,
+  "versionName": "9.3.0",
+  "build": 90,
+  "notes": "① 再次修正快捷短语对齐：改用两行独立水平排列、每行 3 个严格等高按钮，彻底解决 GridLayout 在长短语换行时把同行格子错开下坠的问题；顶边、水平中线、底边全部对齐，格子适当拉高(60dp)容纳两行文字，行高固定不挤到下一行。② 保留「滑动停止后再触发」的防误触逻辑，快捷短语照常秒发不误触。签名与 HID 描述符不变，可直接覆盖安装、设置不丢。",
   "apkUrls": [
     "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
     "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
   ],
-  "md5": "c469f18a1d5bbf678c737e48b3fb2ef0"
+  "md5": "60aac4f865424b442c5db7bfd1322f2d"
 }
