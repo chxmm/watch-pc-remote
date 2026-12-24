@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 8.0.1 本地测试版：首次启动使用引导页。全屏可滚动，圆屏留白，表冠/上下键滚动。
-     不占主界面按钮，不影响 HID 注册（单例基于 applicationContext）。 -->
+     不占主界面按钮，不影响 HID 注册(单例基于 applicationContext)。 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/guide_scroll"
     android:layout_width="match_parent"
@@ -76,7 +76,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="首页最上方蓝色「切模式」按钮点一下换一种：不操控 / 刷视频 / 手势鼠标 / 触摸板。它固定在顶部，不会被下面的按钮挤走。"
+            android:text="首页最上方蓝色「切模式」按钮点一下换一种：不操控 / 触摸板 / 刷视频 / 手势鼠标。它固定在顶部，不会被下面的按钮挤走。\n(触摸板可在设置中关闭)"
             android:textSize="11sp"
             android:textColor="#E0E0E0"
             android:lineSpacingExtra="2dp"
@@ -94,7 +94,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="刷视频：上下键或表冠翻页，翻页方式可在设置里换。\n手势鼠标：摆动手腕移动光标，下方是左右键、中键、回中。\n触摸板：全屏滑动移光标，轻点=左键，长按=菜单（右键/退出），双击=右键需在设置开启。\n键盘 / 快捷键：手表直接打字（文字不支持汉字，只支持字母或数字），或发送音量、锁屏等常用键。"
+            android:text="刷视频：上下键或表冠翻页，翻页方式可在设置里换。\n手势鼠标：摆动手腕移动光标，下方是左右键、中键、回中。\n触摸板：全屏滑动移光标，轻点=左键，长按=菜单(右键/退出)，双击=右键需在设置开启。\n键盘 / 快捷键：手表直接打字(文字不支持汉字，只支持字母或数字)，或发送音量、锁屏等常用键。"
             android:textSize="11sp"
             android:textColor="#E0E0E0"
             android:lineSpacingExtra="2dp"

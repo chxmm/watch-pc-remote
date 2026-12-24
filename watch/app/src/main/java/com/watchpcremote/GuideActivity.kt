@@ -12,11 +12,11 @@ import android.widget.ScrollView
 
 /**
  * 8.0.1 本地测试版：首次启动使用引导页。
- * 全屏可滚动，圆屏留白，表冠 / 上下键滚动统一走 CrownScrollHelper（含反转与震动）。
+ * 全屏可滚动，圆屏留白，表冠 / 上下键滚动统一走 CrownScrollHelper(含反转与震动)。
  * 「开始使用」写 guideShown=true 后关闭，下次冷启动不再提示；
- * 「稍后再看」会把 guideShown 显式写回 false（清除之前可能点过「开始使用」留下的已看过标志），
+ * 「稍后再看」会把 guideShown 显式写回 false(清除之前可能点过「开始使用」留下的已看过标志)，
  * 下次冷启动仍会提示——这样从设置里再次查看引导、点「稍后再看」后，下次打开还会弹。
- * 本页不注册/不连接 HID，不影响首页的静默 HID 注册（单例基于 applicationContext）。
+ * 本页不注册/不连接 HID，不影响首页的静默 HID 注册(单例基于 applicationContext)。
  */
 class GuideActivity : Activity() {
 
@@ -88,7 +88,7 @@ class GuideActivity : Activity() {
             }
             super.onGenericMotionEvent(event)
         } catch (e: Throwable) {
-            Log.w("GuideActivity", "表冠滚动失败（已忽略）", e)
+            Log.w("GuideActivity", "表冠滚动失败(已忽略)", e)
             false
         }
     }
@@ -111,7 +111,7 @@ class GuideActivity : Activity() {
             }
             super.dispatchKeyEvent(event)
         } catch (e: Throwable) {
-            Log.w("GuideActivity", "按键滚动失败（已忽略）", e)
+            Log.w("GuideActivity", "按键滚动失败(已忽略)", e)
             false
         }
     }

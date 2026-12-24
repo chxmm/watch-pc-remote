@@ -6,11 +6,11 @@
     <!-- 本 App 只用经典蓝牙 HID，不依赖 BLE；设为非必需，避免商店过滤掉无 BLE 的设备 -->
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 
-    <!-- 蓝牙权限：HID 设备注册与连接需要 CONNECT（Android 12+ 为运行时权限） -->
+    <!-- 蓝牙权限：HID 设备注册与连接需要 CONNECT(Android 12+ 为运行时权限) -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <!-- 应用内扫描附近设备需要 SCAN（Android 12+） -->
+    <!-- 应用内扫描附近设备需要 SCAN(Android 12+) -->
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <!-- 旧系统(Android 11-)扫描蓝牙需要定位权限；FINE 与 COARSE 需成对声明 -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />

@@ -13,20 +13,20 @@ import kotlin.math.exp
 import kotlin.math.max
 
 /**
- * 手势/姿态引擎 —— 姿态算法基于 Google 开源 WearMouse（ginkage/wearmouse）。
+ * 手势/姿态引擎 —— 姿态算法基于 Google 开源 WearMouse(ginkage/wearmouse)。
  *
  * 姿态提取/佩戴校正/正交映射、线性软死区 + 低通慢漂移基线、atan2 全角 pitch
  * 等 2.11.0~4.5.0 的方案保持不变。
  *
- * 9.1.0 根治「一顿一顿 / 卡卡的」（严格对齐 WearMouse 官方单时基实现）：
+ * 9.1.0 根治「一顿一顿 / 卡卡的」(严格对齐 WearMouse 官方单时基实现)：
  *  ① WearMouse 的「Reduce data rate to 50Hz」其实是把传感器采样周期从 11250us(88.89Hz)
- *     降到 20000us(50Hz)，并在【每次传感器回调里立刻发一帧 HID 报告】（四舍五入+残差累加），
+ *     降到 20000us(50Hz)，并在【每次传感器回调里立刻发一帧 HID 报告】(四舍五入+残差累加)，
  *     全程只有一个时基、没有第二个定时器。
  *  ② v9.0.0 曾在传感器之外又加独立节拍器，两个时钟相位不固定会产生「拍频」
- *     （一拍攒 2 帧、下一拍 0 帧），叠加 toInt 截断 + 空拍跳过不发报告，
+ *     (一拍攒 2 帧、下一拍 0 帧)，叠加 toInt 截断 + 空拍跳过不发报告，
  *     导致电脑端报告间隔忽长忽短 → 50Hz / 88Hz 都仍「一顿一顿」。
  *  ③ 现在本类把浮点位移直接交给 HidDeviceManager.sendGestureMove()：传感器回调即时发送、
- *     四舍五入保留残差、每帧都发报告（含 0 位移）保持节奏恒定，与 WearMouse 一致。
+ *     四舍五入保留残差、每帧都发报告(含 0 位移)保持节奏恒定，与 WearMouse 一致。
  *     触摸板因触摸事件频率不可控仍走固定节拍器，两者共用同一套残差与心跳逻辑。
  *
  * 无 Rotation Vector 的老表自动回退到陀螺仪积分，同样走单时基发送。
@@ -65,14 +65,14 @@ class GestureEngine(
             }
         }
 
-    // ---- 姿态路径状态（Rotation Vector）----
+    // ---- 姿态路径状态(Rotation Vector)----
     private var baseYaw = 0.0
     private var basePitch = 0.0
     private var lastEffYaw = 0.0
     private var lastEffPitch = 0.0
     private var lastRotTs = 0L
     private var firstFrame = true
-    // 原始姿态角（未减基线），用于算真实角速度、判断"是否在主动移动"
+    // 原始姿态角(未减基线)，用于算真实角速度、判断"是否在主动移动"
     private var lastRawYaw = 0.0
     private var lastRawPitch = 0.0
 
@@ -99,7 +99,7 @@ class GestureEngine(
         // 4.5.0：基线冻结参考角速度(rad/s)。手不动→基线正常吸收漂移；
         // 手在动→基线跟得极慢，姿态角变化能完整变成位移，不会"到某个角度就滑不动"。
         const val BASE_FREEZE_RATE = 0.25
-        // 9.1.0：传感器采样周期即发送节拍（单时基），回调直接经 HidDeviceManager.sendGestureMove
+        // 9.1.0：传感器采样周期即发送节拍(单时基)，回调直接经 HidDeviceManager.sendGestureMove
         // 四舍五入取整+残差累加发出，不再叠加第二个定时器，彻底消除双时钟拍频顿挫。
     }
 
@@ -120,14 +120,14 @@ class GestureEngine(
         val q3 = v[2].toDouble()          // z
         val q0 = v[3].toDouble()          // w (scalar)
 
-        // 佩戴方式：旋转四元数虚部 x/y，校正手腕佩戴造成的轴向旋转（斜着走的根因）
+        // 佩戴方式：旋转四元数虚部 x/y，校正手腕佩戴造成的轴向旋转(斜着走的根因)
         // 对齐 WearMouse：左腕逆时针 90°、右腕顺时针 90°
         when (settings.wearIndex) {
             1 -> { val x = q1; q1 = -q2; q2 = x }   // 左手腕
             2 -> { val x = q1; q1 = q2; q2 = -x }   // 右手腕
         }
 
-        // 提取两个正交旋转角（WearMouse 官方公式）
+        // 提取两个正交旋转角(WearMouse 官方公式)
         val yaw = atan2(2 * (q0 * q3 - q1 * q2), 1 - 2 * (q1 * q1 + q3 * q3))
         // 4.5.0 修「上下到某个限度就滑不动」：原来用 asin(参数.coerceIn(-1,1))，
         // 姿态超过 ±90° 时参数被钳到 ±1，pitch 恒为 ±π/2 再也不变，上下彻底卡死。
@@ -135,7 +135,7 @@ class GestureEngine(
         val pitch = atan2(2 * (q0 * q1 + q2 * q3), 1 - 2 * (q1 * q1 + q2 * q2))
         if (yaw.isNaN() || pitch.isNaN()) return
 
-        // 时间步长（秒），用于让基线跟踪速度与帧率无关
+        // 时间步长(秒)，用于让基线跟踪速度与帧率无关
         var dt = if (lastRotTs > 0L) (tsNs - lastRotTs) / 1_000_000_000.0 else 0.008
         lastRotTs = tsNs
         if (dt <= 0.0 || dt > 0.2) dt = 0.008
@@ -151,15 +151,15 @@ class GestureEngine(
             return
         }
 
-        // 真实角速度（用未减基线的原始姿态角算），判断此刻是不是"手在主动移动"
+        // 真实角速度(用未减基线的原始姿态角算)，判断此刻是不是"手在主动移动"
         val rawDYaw = clampAngle(lastRawYaw - yaw)
         val rawDPitch = lastRawPitch - pitch
         lastRawYaw = yaw
         lastRawPitch = pitch
         val rate = max(abs(rawDYaw), abs(rawDPitch)) / dt
         val k = rate / BASE_FREEZE_RATE
-        // 连续过渡、无开关效应：静止时 freeze≈1（正常吸收漂移），
-        // 移动时 freeze→0（基线几乎冻结，姿态变化完整映射成光标位移）
+        // 连续过渡、无开关效应：静止时 freeze≈1(正常吸收漂移)，
+        // 移动时 freeze→0(基线几乎冻结，姿态变化完整映射成光标位移)
         val freeze = 1.0 / (1.0 + k * k)
 
         // 低通慢漂移基线：base 缓慢跟随当前姿态，吸收手抖/重力引起的缓慢变化
@@ -177,7 +177,7 @@ class GestureEngine(
         lastEffYaw = effYaw
         lastEffPitch = effPitch
 
-        // 线性软死区：静止微抖归零，有意移动按比例线性放行（无 pow 开关效应）
+        // 线性软死区：静止微抖归零，有意移动按比例线性放行(无 pow 开关效应)
         if (abs(dYaw) < ANGLE_DEADZONE) dYaw = 0.0
         if (abs(dPitch) < ANGLE_DEADZONE) dPitch = 0.0
 
@@ -189,11 +189,11 @@ class GestureEngine(
             0 -> py = 0.0   // 仅左右
             1 -> px = 0.0   // 仅上下
         }
-        // 9.1.0：传感器单时基直接发报告（四舍五入+残差累加），不经第二个节拍器。
+        // 9.1.0：传感器单时基直接发报告(四舍五入+残差累加)，不经第二个节拍器。
         onMove(px.toFloat(), py.toFloat())
     }
 
-    /** 陀螺仪回退（无 Rotation Vector 的老表）：保留积分逻辑 + 佩戴符号，同样走平滑输出池 */
+    /** 陀螺仪回退(无 Rotation Vector 的老表)：保留积分逻辑 + 佩戴符号，同样走平滑输出池 */
     private fun onGyro(v: FloatArray, ts: Long) {
         val rawY = v[1]   // 绕 Y 轴 → 鼠标 X
         val rawX = v[0]   // 绕 X 轴 → 鼠标 Y
@@ -225,7 +225,7 @@ class GestureEngine(
             1 -> mx = 0f
         }
         val signs = settings.gestureSigns()
-        // 陀螺仪路径沿用旧的佩戴镜像符号（四元数路径已在四元数层校正）
+        // 陀螺仪路径沿用旧的佩戴镜像符号(四元数路径已在四元数层校正)
         val wearSx = if (settings.wearIndex == 1) -1 else 1
         val wearSy = if (settings.wearIndex == 2) -1 else 1
         mx *= signs.first * wearSx
@@ -260,7 +260,7 @@ class GestureEngine(
     fun start() {
         val sm = sensorManager ?: return
         resetFilters()
-        // 9.1.0：采样周期精确对齐 WearMouse（50Hz=20000us、88.89Hz=11250us），
+        // 9.1.0：采样周期精确对齐 WearMouse(50Hz=20000us、88.89Hz=11250us)，
         // 且传感器回调即发送节拍，全程单一时基，不再叠加第二个定时器。
         val samplingPeriodUs = settings.mouseSamplingPeriodUs
         try {
@@ -270,7 +270,7 @@ class GestureEngine(
             val s = if (useRotation) rotationSensor else gyroSensor
             if (s != null) sm.registerListener(this, s, samplingPeriodUs)
         } catch (e: Throwable) {
-            Log.e("GestureEngine", "注册传感器监听失败（已忽略）", e)
+            Log.e("GestureEngine", "注册传感器监听失败(已忽略)", e)
         }
     }
 
@@ -278,12 +278,12 @@ class GestureEngine(
         try {
             sensorManager?.unregisterListener(this)
         } catch (e: Throwable) {
-            Log.e("GestureEngine", "注销传感器监听失败（已忽略）", e)
+            Log.e("GestureEngine", "注销传感器监听失败(已忽略)", e)
         }
         try { HidDeviceManager.get(appContext).clearQueuedMove() } catch (e: Throwable) {}
         resetFilters()
     }
 
-    /** 传感器是否可用（Rotation Vector 或陀螺仪，二选一） */
+    /** 传感器是否可用(Rotation Vector 或陀螺仪，二选一) */
     fun available(): Boolean = rotationSensor != null || gyroSensor != null
 }

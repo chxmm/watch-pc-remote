@@ -17,7 +17,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:gravity="center"
-        android:text="滑动 = 移动光标\n轻点 = 左键\n长按 = 菜单（右键 / 退出）\n双击 = 右键（需设置开启）"
+        android:text="滑动 = 移动光标\n轻点 = 左键\n长按 = 菜单(右键 / 退出)\n双击 = 右键(需设置开启)"
         android:textSize="13sp"
         android:textColor="#BFFFFFFF"
         android:lineSpacingExtra="4dp"

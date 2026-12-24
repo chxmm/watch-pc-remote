@@ -17,10 +17,10 @@ import kotlin.math.abs
 
 /**
  * 7.2.0 全屏触摸板：把手表触摸屏变成电脑鼠标触摸板。
- * - 手指滑动 = 移动光标（9.1.0 起按固定节拍 + 四舍五入残差发送，默认 50Hz，节奏恒定）
+ * - 手指滑动 = 移动光标(9.1.0 起按固定节拍 + 四舍五入残差发送，默认 50Hz，节奏恒定)
  * - 轻点一下 = 鼠标左键
  * - 长按 = 弹出菜单：上=右键，下=退出
- * - 禁用侧滑返回（不可 swipe to dismiss），只能从长按菜单点「退出」离开
+ * - 禁用侧滑返回(不可 swipe to dismiss)，只能从长按菜单点「退出」离开
  * - 表冠在本界面停用，避免与手表表冠手势冲突
  */
 class TouchpadActivity : Activity() {
@@ -62,10 +62,10 @@ class TouchpadActivity : Activity() {
         }
         settings = try { Settings(this) } catch (e: Throwable) { Settings(this) }
 
-        // 9.1.0：触摸板按固定节拍发送（默认 50Hz），与手势鼠标共用「四舍五入残差 + 恒定心跳」逻辑
+        // 9.1.0：触摸板按固定节拍发送(默认 50Hz)，与手势鼠标共用「四舍五入残差 + 恒定心跳」逻辑
         try { hid.setMoveIntervalMs(settings.mouseReportIntervalMs) } catch (e: Throwable) {}
 
-        // 正式版：未连接电脑不允许进入触摸板（测试版曾临时去掉，现恢复）
+        // 正式版：未连接电脑不允许进入触摸板(测试版曾临时去掉，现恢复)
         if (!hid.connected.value) {
             Toast.makeText(this, "请先在蓝牙设备管理里连接电脑", Toast.LENGTH_SHORT).show()
             finish(); return
@@ -82,7 +82,7 @@ class TouchpadActivity : Activity() {
     private fun handleTouch(ev: MotionEvent): Boolean {
         if (menuShowing) {
             // 菜单弹出时：两个按钮由自身 OnClickListener 消费，事件到不了这里；
-            // 落到 tp_area 的都是菜单外的空白（含菜单四周的空隙）→ 点一下关闭菜单。
+            // 落到 tp_area 的都是菜单外的空白(含菜单四周的空隙)→ 点一下关闭菜单。
             // 标记 suppressNextTap，避免这次抬手被当成左键点击。
             if (ev.action == MotionEvent.ACTION_DOWN) {
                 dismissMenu()
@@ -134,9 +134,9 @@ class TouchpadActivity : Activity() {
     }
 
     /**
-     * 把手指像素位移按「移动比例」设置换算成 HID 相对位移（手表距离→电脑距离）。
-     * 9.1.0：触摸事件频率高于蓝牙 HID 吞吐，故浮点位移进固定节拍器（默认 50Hz 四舍五入残差 +
-     * 恒定心跳报告），慢速连续、快速不丢、主机端报告间隔恒定。
+     * 把手指像素位移按「移动比例」设置换算成 HID 相对位移(手表距离→电脑距离)。
+     * 9.1.0：触摸事件频率高于蓝牙 HID 吞吐，故浮点位移进固定节拍器(默认 50Hz 四舍五入残差 +
+     * 恒定心跳报告)，慢速连续、快速不丢、主机端报告间隔恒定。
      */
     private fun sendMove(px: Float, py: Float) {
         if (!hid.connected.value) return

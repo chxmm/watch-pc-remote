@@ -31,20 +31,20 @@ import android.widget.Toast
 /**
  * 5.3.0 快捷键面板：音量 / 静音 / 多媒体播放 / 常用系统快捷键。
  *
- * 交互（5.1.0 重构，5.3.0 修复对齐与拖动）：
- *  - 普通模式：点一下=发送一次；6.5.0 起长按=连续发送（每 180ms 一次），不再自动进入编辑；
+ * 交互(5.1.0 重构，5.3.0 修复对齐与拖动)：
+ *  - 普通模式：点一下=发送一次；6.5.0 起长按=连续发送(每 180ms 一次)，不再自动进入编辑；
  *    编辑只能点底部「编辑 / 完成」按钮进入。
  *  - 编辑模式：每个快捷键右上角出现「－」，点它直接隐藏；长按拖动可调整位置；
  *    底部「编辑」变「完成」退出编辑。
- *  - 底部仅两个等宽按钮：左「编辑 / 完成」，右「显示已隐藏（长按重置）」；
- *    6.2.0 起右侧按钮内两行排版（第二行小字「（长按重置）」），没有隐藏快捷键时隐藏该按钮。
+ *  - 底部仅两个等宽按钮：左「编辑 / 完成」，右「显示已隐藏(长按重置)」；
+ *    6.2.0 起右侧按钮内两行排版(第二行小字「(长按重置)」)，没有隐藏快捷键时隐藏该按钮。
  *  - 5.3.0：拖动排序期间彻底禁止表冠 / 上下键 / 触摸引发的页面滚动，并停掉残留平滑滚动。
  *
  * 发送分两类：
- *  - Consumer 类走 sendConsumer()（音量、播放、切歌等，电脑端免装软件）；
- *  - 键盘类走 tapKeys()（锁屏、刷新、显示桌面等组合键）。
+ *  - Consumer 类走 sendConsumer()(音量、播放、切歌等，电脑端免装软件)；
+ *  - 键盘类走 tapKeys()(锁屏、刷新、显示桌面等组合键)。
  *
- * 顺序、隐藏状态用 SharedPreferences 持久化（key=order / hidden），整页支持表冠/上下键滚动。
+ * 顺序、隐藏状态用 SharedPreferences 持久化(key=order / hidden)，整页支持表冠/上下键滚动。
  */
 class ShortcutsActivity : Activity() {
 
@@ -72,7 +72,7 @@ class ShortcutsActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private var editing = false
 
-    // ===== 5.5.0 拖拽状态（重写）=====
+    // ===== 5.5.0 拖拽状态(重写)=====
     // 关键修复：旧版在 GridLayout 子视图上调 bringToFront()，会把该子视图移到 child 列表末尾，
     // 从而改变它在 GridLayout 中的行列位置——表现就是「只有最后一个能拖，其他一拖就跳位」。
     // 新方案：由 Activity 的 dispatchTouchEvent 统一处理拖动，用 translationZ 提升视觉层级，
@@ -84,7 +84,7 @@ class ShortcutsActivity : Activity() {
     private var touchDownY = 0f
     private var touchMoved = false
     private val longPress = Runnable { onLongPressFired() }
-    // 6.5.0：普通模式长按 = 连续发送（每 REPEAT_INTERVAL_MS 一次），不再自动进编辑
+    // 6.5.0：普通模式长按 = 连续发送(每 REPEAT_INTERVAL_MS 一次)，不再自动进编辑
     private val repeatPress = Runnable { repeatTick() }
     private var repeatSending = false
 
@@ -96,7 +96,7 @@ class ShortcutsActivity : Activity() {
         sendShortcut(s, silent = true)
         handler.postDelayed(repeatPress, REPEAT_INTERVAL_MS)
     }
-    private var dragHoverId: String? = null   // 当前悬停覆盖的目标格子（避免重复重绘）
+    private var dragHoverId: String? = null   // 当前悬停覆盖的目标格子(避免重复重绘)
     // 7.1.0：拖动到屏幕边缘自动滚动
     private var lastDragX = 0f
     private var lastDragY = 0f
@@ -107,7 +107,7 @@ class ShortcutsActivity : Activity() {
         private const val AUTO_SCROLL_INTERVAL_MS = 30L
     }
 
-    // 内置快捷键清单（id 顺序即默认显示顺序）
+    // 内置快捷键清单(id 顺序即默认显示顺序)
     private val shortcuts = listOf(
         Shortcut("vol_up", "音量+", 0, KeyMap.VOL_UP),
         Shortcut("vol_down", "音量-", 0, KeyMap.VOL_DOWN),
@@ -146,7 +146,7 @@ class ShortcutsActivity : Activity() {
         btnRestore = findViewById(R.id.btn_restore_hidden)
         btnEdit = findViewById(R.id.btn_edit_shortcuts)
         btnRestore.setOnClickListener { showRestoreHidden() }
-        // 长按「显示已隐藏」恢复默认排序与显示状态（6.2.0 取消独立「重置」按钮）
+        // 长按「显示已隐藏」恢复默认排序与显示状态(6.2.0 取消独立「重置」按钮)
         btnRestore.setOnLongClickListener { resetToDefault(); true }
         btnEdit.setOnClickListener { toggleEditMode() }
         findViewById<Button>(R.id.btn_back_shortcuts).setOnClickListener { finish() }
@@ -177,7 +177,7 @@ class ShortcutsActivity : Activity() {
                 setTextColor(Color.WHITE)
                 setBackgroundResource(R.drawable.card_bg)
             }
-            // UNDEFINED（Integer.MIN_VALUE）= 不指定行列；不能用 -1（会被当成非法起始索引引发布局崩溃）
+            // UNDEFINED(Integer.MIN_VALUE)= 不指定行列；不能用 -1(会被当成非法起始索引引发布局崩溃)
             val lp = GridLayout.LayoutParams(
                 GridLayout.spec(GridLayout.UNDEFINED, 1f),
                 GridLayout.spec(GridLayout.UNDEFINED, 1f)
@@ -192,7 +192,7 @@ class ShortcutsActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
             // 编辑模式：右上角「－」直接隐藏该快捷键
-            // 6.4.0：不再依赖 TextView 自己的 OnClickListener（会被网格统一触摸分发干扰），
+            // 6.4.0：不再依赖 TextView 自己的 OnClickListener(会被网格统一触摸分发干扰)，
             // 改为打 tag 后在 dispatchTouchEvent 的 ACTION_UP 里直接判定并隐藏
             if (editing) {
                 val minus = TextView(this).apply {
@@ -212,11 +212,11 @@ class ShortcutsActivity : Activity() {
         }
 
         val hiddenCount = shortcuts.count { it.id in hiddenIds() }
-        // 6.4.0：底部固定两个等宽按钮，右侧始终显示（即使 0 个隐藏也显示「显示已隐藏 0」）
+        // 6.4.0：底部固定两个等宽按钮，右侧始终显示(即使 0 个隐藏也显示「显示已隐藏 0」)
         btnRestore.visibility = View.VISIBLE
         val sb = SpannableStringBuilder("显示已隐藏 $hiddenCount\n")
         val start = sb.length
-        sb.append("（长按重置）")
+        sb.append("(长按重置)")
         sb.setSpan(RelativeSizeSpan(0.75f), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         btnRestore.text = sb
         btnEdit.text = if (editing) "完成" else "编辑"
@@ -236,7 +236,7 @@ class ShortcutsActivity : Activity() {
     // ===== 统一触摸分发：长按进编辑 / 编辑模式长按拖动 =====
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        // 只接管落在快捷键网格区域内的触摸，其余（按钮、空白）交给系统默认处理
+        // 只接管落在快捷键网格区域内的触摸，其余(按钮、空白)交给系统默认处理
         val inGrid = isInsideGrid(event.rawX, event.rawY)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -300,7 +300,7 @@ class ShortcutsActivity : Activity() {
                     repeatSending = false
                     return true
                 }
-                // 6.5.0：长按连续发送时，抬手那一下不要再触发一次普通点击（避免多发一次）
+                // 6.5.0：长按连续发送时，抬手那一下不要再触发一次普通点击(避免多发一次)
                 val wasRepeating = repeatSending
                 repeatSending = false
                 if (event.actionMasked == MotionEvent.ACTION_UP && wasRepeating) {
@@ -336,7 +336,7 @@ class ShortcutsActivity : Activity() {
         draggingId = id
         dragHoverId = id
         val cell = cellById(id) ?: return
-        // 5.5.0：用 translationZ 提升层级，绝不用 bringToFront（后者会打乱 GridLayout 位置）
+        // 5.5.0：用 translationZ 提升层级，绝不用 bringToFront(后者会打乱 GridLayout 位置)
         cell.translationZ = 1000f
         cell.alpha = 0.88f
         lastDragX = touchDownX
@@ -365,14 +365,14 @@ class ShortcutsActivity : Activity() {
         val maxStep = dp(16)
         var dy = 0
         if (lastDragY < viewTop + edge) {
-            // 顶部热区：内容下移、露出上方格子（scrollY 减小）
+            // 顶部热区：内容下移、露出上方格子(scrollY 减小)
             if (sv.scrollY > 0) {
                 val strength = ((viewTop + edge - lastDragY) / edge).coerceIn(0f, 1f)
                 dy = -(maxStep * strength).toInt()
                 if (dy > -1) dy = -1
             }
         } else if (lastDragY > viewBottom - edge) {
-            // 底部热区：内容上移、露出下方格子（scrollY 增大）
+            // 底部热区：内容上移、露出下方格子(scrollY 增大)
             if (sv.canScrollVertically(1)) {
                 val strength = ((lastDragY - (viewBottom - edge)) / edge).coerceIn(0f, 1f)
                 dy = (maxStep * strength).toInt()
@@ -392,7 +392,7 @@ class ShortcutsActivity : Activity() {
      * 6.0.0 起改为「网格方向约束」：
      *  - 上下拖 → 仅在同列内上下交换，绝不动另一列；
      *  - 左右拖 → 仅交换同一行的左右两个；
-     *  - 斜向拖 → 按主移动方向取同列（上下）或同行（左右）的目标，不跨列串联。
+     *  - 斜向拖 → 按主移动方向取同列(上下)或同行(左右)的目标，不跨列串联。
      * 采用「两两交换」而非整体插入，避免右边一列跟着顺移。
      */
     private fun dragTo(rawX: Float, rawY: Float) {
@@ -443,7 +443,7 @@ class ShortcutsActivity : Activity() {
         }
     }
 
-    /** 把被拖格子平移到手指处（居中于手指） */
+    /** 把被拖格子平移到手指处(居中于手指) */
     private fun moveDragCell(rawX: Float, rawY: Float) {
         val id = draggingId ?: return
         val cell = cellById(id) ?: return
@@ -460,7 +460,7 @@ class ShortcutsActivity : Activity() {
         renderShortcuts()   // 清掉 translation 并落定最终顺序
     }
 
-    /** 6.4.0：找到手指下编辑模式的红色「－」对应的快捷键 id（屏幕坐标命中） */
+    /** 6.4.0：找到手指下编辑模式的红色「－」对应的快捷键 id(屏幕坐标命中) */
     private fun minusIdUnder(rawX: Float, rawY: Float): String? {
         for (i in 0 until grid.childCount) {
             val group = grid.getChildAt(i) as? ViewGroup ?: continue
@@ -491,10 +491,10 @@ class ShortcutsActivity : Activity() {
     }
 
     /**
-     * 找到手指下另一个格子的 id（屏幕坐标命中，排除正在拖动的那个）。
+     * 找到手指下另一个格子的 id(屏幕坐标命中，排除正在拖动的那个)。
      * 7.8.0：往上拖时手指常落在两个格子间隙或圆屏边缘的空白区，旧版只做「矩形精确命中」，
      * 一旦没正好压在格子上就返回 null，dragTo 直接放弃 → 表现就是「往下能换、往上不走」。
-     * 现在增加「最近格子」回退：精确命中优先，否则返回手指附近（约 1.3 个格子内）最近的格子。
+     * 现在增加「最近格子」回退：精确命中优先，否则返回手指附近(约 1.3 个格子内)最近的格子。
      */
     private fun cellIdUnder(rawX: Float, rawY: Float, excludeId: String? = null): String? {
         var nearestId: String? = null
@@ -556,7 +556,7 @@ class ShortcutsActivity : Activity() {
             true
         }
         if (!silent) toast(if (ok || s.kind == 1) "已发送：${s.label}" else "发送失败，请删除设备后重新配对")
-        // 6.6.0：点一下震一下；长按连续发送时每发一次震一下（180ms 间隔，形成「当、当、当」的节奏）
+        // 6.6.0：点一下震一下；长按连续发送时每发一次震一下(180ms 间隔，形成「当、当、当」的节奏)
         // 时长跟随设置里的震动强度，选「关闭」时不震
         if (ok || s.kind == 1) feedback(settings.vibrationMs)
     }
@@ -696,7 +696,7 @@ class ShortcutsActivity : Activity() {
             }
             super.onGenericMotionEvent(event)
         } catch (e: Throwable) {
-            Log.w("ShortcutsActivity", "表冠滚动失败（已忽略）", e)
+            Log.w("ShortcutsActivity", "表冠滚动失败(已忽略)", e)
             false
         }
     }
@@ -717,7 +717,7 @@ class ShortcutsActivity : Activity() {
             }
             super.dispatchKeyEvent(event)
         } catch (e: Throwable) {
-            Log.w("ShortcutsActivity", "按键滚动失败（已忽略）", e)
+            Log.w("ShortcutsActivity", "按键滚动失败(已忽略)", e)
             false
         }
     }

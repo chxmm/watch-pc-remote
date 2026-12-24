@@ -46,7 +46,7 @@
         android:clickable="true"
         android:focusable="true">
 
-        <!-- 6.5.0：不再用 emoji 字符（手表上渲染成灰块），直接嵌入白色下载箭头 PNG -->
+        <!-- 6.5.0：不再用 emoji 字符(手表上渲染成灰块)，直接嵌入白色下载箭头 PNG -->
         <ImageView
             android:layout_width="42dp"
             android:layout_height="42dp"
@@ -57,7 +57,7 @@
             android:src="@drawable/ic_install_download" />
     </FrameLayout>
 
-    <!-- 下方两行：说明 + 稍后（与上方两行对称） -->
+    <!-- 下方两行：说明 + 稍后(与上方两行对称) -->
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

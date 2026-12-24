@@ -34,7 +34,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * 设置分类首页（2.12.0 新增）。
+ * 设置分类首页(2.12.0 新增)。
  * 点击进入某一个分类，再在分类页里改具体设置项，避免所有设置一口气铺出来太乱。
  * 底部关于卡片含：反馈邮箱 / 开发者 / 感谢开源 / 版本。
  */
@@ -50,7 +50,7 @@ class SettingsHomeActivity : Activity() {
     private lateinit var settings: Settings
     private var qqZoom: View? = null
     private var qqZoomImage: ImageView? = null
-    /** 放大二维码前的窗口亮度，关闭时恢复（避免一直最亮耗电） */
+    /** 放大二维码前的窗口亮度，关闭时恢复(避免一直最亮耗电) */
     private var savedBrightness: Float? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,7 +71,7 @@ class SettingsHomeActivity : Activity() {
             findViewById<Button>(R.id.home_btn_back)?.setOnClickListener { finish() }
 
             // 8.7.0：使用引导卡片放大——主标题字号加大、说明用英文括号小字填满右侧，
-            // 仍是一行（singleLine + ellipsize 保证圆屏上不超出被裁）
+            // 仍是一行(singleLine + ellipsize 保证圆屏上不超出被裁)
             findViewById<TextView>(R.id.home_guide_label)?.let { tv ->
                 val label = SpannableStringBuilder("使用引导")
                 val start = label.length
@@ -153,8 +153,8 @@ class SettingsHomeActivity : Activity() {
             // 8.0.0：反馈邮箱已移到下方的「反馈」卡片，见 bindFeedback()
             findViewById<TextView>(R.id.home_about_dev).text = "开发者：@小喵咪 & AI"
             findViewById<TextView>(R.id.home_about_credit).text =
-                "感谢开源：手势算法参考 ginkage 的 WearMouse 开源项目（GitHub）"
-            // 5.7.0：去掉「版本 」前缀给左侧开关腾地方，vX.Y.Z（Build N）已能表明含义
+                "感谢开源：手势算法参考 ginkage 的 WearMouse 开源项目(GitHub)"
+            // 5.7.0：去掉「版本 」前缀给左侧开关腾地方，vX.Y.Z(Build N)已能表明含义
             findViewById<TextView>(R.id.home_about_version).text = appVersion()
 
             // 头像裁剪成圆形
@@ -188,7 +188,7 @@ class SettingsHomeActivity : Activity() {
     private fun bindCheckUpdate() {
         try {
             findViewById<View>(R.id.home_btn_check_update)?.setOnClickListener { startCheckUpdate() }
-            // 5.7.0 自动检测更新开关：默认开，切换用小窗（Toast）提示
+            // 5.7.0 自动检测更新开关：默认开，切换用小窗(Toast)提示
             val sw = findViewById<android.widget.Switch>(R.id.home_sw_auto_update)
             sw.isChecked = settings.autoCheckUpdate
             sw.setOnCheckedChangeListener { _, checked ->
@@ -202,7 +202,7 @@ class SettingsHomeActivity : Activity() {
         }
     }
 
-    /** 8.9.0：历史更新日志卡片（常驻）——点进去才显示最近 10 个版本日志，不在首页铺开 */
+    /** 8.9.0：历史更新日志卡片(常驻)——点进去才显示最近 20 个版本日志，不在首页铺开 */
     private fun bindLogsCard() {
         try {
             findViewById<View>(R.id.home_logs_card)?.setOnClickListener {
@@ -271,7 +271,7 @@ class SettingsHomeActivity : Activity() {
             }
             return
         }
-        // 5.6.0：先扫缓存——之前下过且校验通过就直接用，不重复下载（防三星睡眠模式反复下）
+        // 5.6.0：先扫缓存——之前下过且校验通过就直接用，不重复下载(防三星睡眠模式反复下)
         val cached = UpdateManager.cachedApk(this, info)
         if (cached != null) {
             pendingApk = cached
@@ -393,7 +393,7 @@ class SettingsHomeActivity : Activity() {
         }
     }
 
-    /** 5.6.0：安装界面/权限页被系统覆盖（如三星睡眠模式）返回后，恢复更新界面 */
+    /** 5.6.0：安装界面/权限页被系统覆盖(如三星睡眠模式)返回后，恢复更新界面 */
     override fun onResume() {
         super.onResume()
         try {
@@ -510,7 +510,7 @@ class SettingsHomeActivity : Activity() {
             }
             super.onGenericMotionEvent(event)
         } catch (e: Throwable) {
-            Log.w("SettingsHomeActivity", "表冠滚动失败（已忽略）", e)
+            Log.w("SettingsHomeActivity", "表冠滚动失败(已忽略)", e)
             false
         }
     }
@@ -540,7 +540,7 @@ class SettingsHomeActivity : Activity() {
             }
             super.dispatchKeyEvent(event)
         } catch (e: Throwable) {
-            Log.w("SettingsHomeActivity", "按键滚动失败（已忽略）", e)
+            Log.w("SettingsHomeActivity", "按键滚动失败(已忽略)", e)
             false
         }
     }

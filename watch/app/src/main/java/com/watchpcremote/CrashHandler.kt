@@ -28,11 +28,11 @@ object CrashHandler {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             try {
-                record("未捕获异常（线程 " + thread.name + "）", error)
+                record("未捕获异常(线程 " + thread.name + ")", error)
             } catch (ignored: Throwable) {
                 // 记录本身失败也不能再抛，否则会掩盖原始崩溃
             }
-            // 交回系统默认处理，保持正常崩溃行为（进程会被回收）
+            // 交回系统默认处理，保持正常崩溃行为(进程会被回收)
             previous?.uncaughtException(thread, error)
         }
     }
@@ -56,7 +56,7 @@ object CrashHandler {
             }
             Log.e(TAG, body)
 
-            // 写两份：应用内私有目录（一定能写）+ 外部目录（方便通过文件管理导出）
+            // 写两份：应用内私有目录(一定能写)+ 外部目录(方便通过文件管理导出)
             File(ctx.filesDir, FILE_NAME).writeText(body)
             try {
                 val ext = ctx.getExternalFilesDir(null)
@@ -82,7 +82,7 @@ object CrashHandler {
         }
     }
 
-    /** 清除崩溃记录（主页正常跑起来后调用） */
+    /** 清除崩溃记录(主页正常跑起来后调用) */
     fun clear(context: Context) {
         try {
             File(context.filesDir, FILE_NAME).delete()

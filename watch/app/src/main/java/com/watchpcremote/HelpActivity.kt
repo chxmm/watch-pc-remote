@@ -17,7 +17,7 @@ import android.widget.Toast
 /**
  * 单个设置项的说明页。
  * 顶部显示选项名，下面分条详细解释，底部是开发者关于框。
- * "锁屏方式"这一项还额外提供页内高级设置（选模式 + 自定义延迟）。
+ * "锁屏方式"这一项还额外提供页内高级设置(选模式 + 自定义延迟)。
  */
 class HelpActivity : Activity() {
 
@@ -51,7 +51,7 @@ class HelpActivity : Activity() {
                 findViewById<View>(R.id.help_points).visibility = View.GONE
                 renderLockExtras()
             } else {
-                // 完整帮助页（右侧 ? 入口）：标题=选项名，含介绍与说明条目
+                // 完整帮助页(右侧 ? 入口)：标题=选项名，含介绍与说明条目
                 findViewById<TextView>(R.id.help_title).text = entry.title
                 findViewById<TextView>(R.id.help_summary).text = entry.summary
                 renderPoints(entry)
@@ -128,7 +128,7 @@ class HelpActivity : Activity() {
             )
         }
 
-        box.addView(sectionLabel("延迟时间（影响“先桌面→再锁屏”与“关应用→桌面→睡眠”）"))
+        box.addView(sectionLabel("延迟时间(影响“先桌面→再锁屏”与“关应用→桌面→睡眠”)"))
         settings.lockDelayOptions.forEach { ms ->
             val label = if (ms % 1000 == 0) "${ms / 1000}秒" else "${ms / 1000.0}秒"
             box.addView(
@@ -140,8 +140,8 @@ class HelpActivity : Activity() {
             )
         }
 
-        // 8.6.0：睡眠序列 Win+X→U→S 每步间隔档位（含「立即」档）
-        box.addView(sectionLabel("睡眠序列每步间隔（Win+X→U→S）"))
+        // 8.6.0：睡眠序列 Win+X→U→S 每步间隔档位(含「立即」档)
+        box.addView(sectionLabel("睡眠序列每步间隔(Win+X→U→S)"))
         settings.sleepStepOptions.forEachIndexed { index, ms ->
             val label = settings.sleepStepLabels[index]
             box.addView(
@@ -179,7 +179,7 @@ class HelpActivity : Activity() {
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
     /**
-     * 表冠 / 旋转表圈滚动帮助页（ ACTION_SCROLL ）。
+     * 表冠 / 旋转表圈滚动帮助页( ACTION_SCROLL )。
      * 主页能滚、帮助页滚不动，正是因为少了这段。
      */
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
@@ -191,12 +191,12 @@ class HelpActivity : Activity() {
             }
             super.onGenericMotionEvent(event)
         } catch (e: Throwable) {
-            Log.w("HelpActivity", "表冠滚动失败（已忽略）", e)
+            Log.w("HelpActivity", "表冠滚动失败(已忽略)", e)
             false
         }
     }
 
-    /** 部分手表把表冠上报为按键事件（上下键 / STEM 键） */
+    /** 部分手表把表冠上报为按键事件(上下键 / STEM 键) */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         return try {
             when (event.keyCode) {
@@ -215,12 +215,12 @@ class HelpActivity : Activity() {
             }
             super.dispatchKeyEvent(event)
         } catch (e: Throwable) {
-            Log.w("HelpActivity", "按键滚动失败（已忽略）", e)
+            Log.w("HelpActivity", "按键滚动失败(已忽略)", e)
             false
         }
     }
 
-    /** 真正滚动内容区：统一走 CrownScrollHelper（含表冠反转 + 震动），60ms 节流 */
+    /** 真正滚动内容区：统一走 CrownScrollHelper(含表冠反转 + 震动)，60ms 节流 */
     private fun scrollHelp(forward: Boolean) {
         crownScroll?.scroll(helpScroll, forward, settings.crownStepDp, resources.displayMetrics.density)
     }
@@ -230,7 +230,7 @@ class HelpActivity : Activity() {
         try {
             val content: View = findViewById<View>(R.id.help_content) ?: return
             val padH = dp(14)
-            // 圆屏留白不再放到根布局（会把底部返回按钮挤出屏幕），而是放到可滚动内容里
+            // 圆屏留白不再放到根布局(会把底部返回按钮挤出屏幕)，而是放到可滚动内容里
             val padV = if (settings.roundMode) dp(40) else dp(6)
             content.setPadding(padH, padV, padH, padV)
         } catch (e: Throwable) {

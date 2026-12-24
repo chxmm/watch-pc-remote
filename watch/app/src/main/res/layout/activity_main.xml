@@ -33,14 +33,14 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/mouse_mode"
-            android:textSize="15sp"
+            android:textSize="17sp"
             android:textStyle="bold"
-            android:textColor="#FFFFFF"
+            android:textColor="#FF6B6B"
             android:textAlignment="center"
             android:paddingBottom="8dp" />
 
         <!-- 7.7.0 切模式按钮固定在最顶部：上方只有 status/mode 两行固定文字，
-             下方所有模式按钮（翻页/左右键/中键/回中/触摸板入口）如何增减都顶不到它，
+             下方所有模式按钮(翻页/左右键/中键/回中/触摸板入口)如何增减都顶不到它，
              位置永远不变、切换模式时页面也不跟着滑动。 -->
         <Button
             android:id="@+id/btn_mode"
@@ -55,7 +55,7 @@
             android:paddingBottom="8dp"
             android:layout_marginTop="2dp" />
 
-        <!-- 翻页按钮（刷视频模式） -->
+        <!-- 翻页按钮(刷视频模式) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -84,7 +84,7 @@
                 android:layout_marginStart="6dp" />
         </LinearLayout>
 
-        <!-- 鼠标左右键（鼠标模式） -->
+        <!-- 鼠标左右键(鼠标模式) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -92,7 +92,7 @@
             android:gravity="center"
             android:layout_marginTop="6dp">
 
-            <!-- 4.5.0：左键/右键高度缩短一半（60dp → 30dp），给下面两行新按钮腾位置 -->
+            <!-- 4.5.0：左键/右键高度缩短一半(60dp → 30dp)，给下面两行新按钮腾位置 -->
             <Button
                 android:id="@+id/btn_left"
                 android:layout_width="0dp"
@@ -115,7 +115,7 @@
                 android:layout_marginStart="6dp" />
         </LinearLayout>
 
-        <!-- 4.5.0：左键右键下面两行整宽按钮：中键（滚轮按下）、回中（光标回屏幕正中间） -->
+        <!-- 4.5.0：左键右键下面两行整宽按钮：中键(滚轮按下)、回中(光标回屏幕正中间) -->
         <Button
             android:id="@+id/btn_middle"
             android:layout_width="match_parent"
@@ -140,7 +140,7 @@
             android:paddingBottom="8dp"
             android:layout_marginTop="6dp" />
 
-        <!-- 7.5.0 触摸板入口：仅触摸板模式显示（默认 GONE，不占位不常驻），避免之前所有模式都出现、不消失的 bug -->
+        <!-- 7.5.0 触摸板入口：仅触摸板模式显示(默认 GONE，不占位不常驻)，避免之前所有模式都出现、不消失的 bug -->
         <Button
             android:id="@+id/btn_touchpad"
             android:layout_width="match_parent"
@@ -206,7 +206,7 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- 6.0.0 顶部时间浮层：点击穿透（不拦截触摸）；6.2.0 起常驻显示 -->
+    <!-- 6.0.0 顶部时间浮层：点击穿透(不拦截触摸)；6.2.0 起常驻显示 -->
     <TextView
         android:id="@+id/top_clock"
         android:layout_width="wrap_content"

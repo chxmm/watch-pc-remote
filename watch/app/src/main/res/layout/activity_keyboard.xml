@@ -95,7 +95,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:text="快捷键（音量 / 播放 / 常用键）→"
+            android:text="快捷键(音量 / 播放 / 常用键)→"
             android:textSize="11sp" />
 
         <Button
@@ -103,7 +103,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="键盘自检（无反应点这里）"
+            android:text="键盘自检(无反应点这里)"
             android:textSize="11sp" />
 
     </LinearLayout>

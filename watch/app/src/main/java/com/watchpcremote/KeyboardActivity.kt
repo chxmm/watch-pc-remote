@@ -34,8 +34,8 @@ class KeyboardActivity : Activity() {
     private var crownScroll: CrownScrollHelper? = null
 
     /**
-     * v4.3.0：标准 HID 键盘只发按键扫描码，无法传输中文/Unicode（网上方案均需主机端输入法、
-     * Windows Alt+X/Alt+小键盘，或电脑端常驻转译程序）。故默认短语不再预置中文：
+     * v4.3.0：标准 HID 键盘只发按键扫描码，无法传输中文/Unicode(网上方案均需主机端输入法、
+     * Windows Alt+X/Alt+小键盘，或电脑端常驻转译程序)。故默认短语不再预置中文：
      * 只留第 1 个 "123"，其余 5 个全部为空，由用户点右侧「编辑」自己设置。
      */
     private val defaultPhrases = listOf("123", "", "", "", "", "")
@@ -48,7 +48,7 @@ class KeyboardActivity : Activity() {
     private var phrases: MutableList<String> = defaultPhrases.toMutableList()
 
     /**
-     * 9.2.0 防误触：屏幕/表冠只要还在滑动（含惯性滚动），就暂不接受快捷短语点击，
+     * 9.2.0 防误触：屏幕/表冠只要还在滑动(含惯性滚动)，就暂不接受快捷短语点击，
      * 等滚动完全停下来再过一小段静默期才允许触发，避免「只是上下滑」误发短语到电脑。
      */
     private var lastScrollTimeMs = 0L
@@ -69,7 +69,7 @@ class KeyboardActivity : Activity() {
         crownScroll = CrownScrollHelper(this, Settings(this))
         touchSlopPx = ViewConfiguration.get(this).scaledTouchSlop
 
-        // 监听 ScrollView 的滚动（含手指抬起后的惯性滑动），刷新「最近滚动时间」
+        // 监听 ScrollView 的滚动(含手指抬起后的惯性滑动)，刷新「最近滚动时间」
         findViewById<ScrollView>(R.id.keyboard_scroll).setOnScrollChangeListener { _, _, _, _, _ ->
             lastScrollTimeMs = System.currentTimeMillis()
         }
@@ -84,7 +84,7 @@ class KeyboardActivity : Activity() {
         findViewById<Button>(R.id.btn_back).setOnClickListener { finish() }
         findViewById<Button>(R.id.btn_edit_phrases).setOnClickListener { showPhraseEditor() }
         findViewById<Button>(R.id.btn_test_keyboard).setOnClickListener { showKeyboardSelfTest() }
-        // 4.9.0：快捷键面板入口（音量/播放/常用键）
+        // 4.9.0：快捷键面板入口(音量/播放/常用键)
         findViewById<Button>(R.id.btn_shortcuts).setOnClickListener {
             startActivity(Intent(this, ShortcutsActivity::class.java))
         }
@@ -223,14 +223,14 @@ class KeyboardActivity : Activity() {
         val skipped = text.length - queued
         Toast.makeText(
             this,
-            if (skipped > 0) "正在发送 $queued 个字符（跳过 $skipped 个不支持的字符）"
+            if (skipped > 0) "正在发送 $queued 个字符(跳过 $skipped 个不支持的字符)"
             else "正在发送 $queued 个字符",
             Toast.LENGTH_SHORT
         ).show()
         editText.text.clear()
     }
 
-    /** 键盘自检（v4.2.0）：发一个固定字母，并把「主机缓存描述符」的排查引导写进 App */
+    /** 键盘自检(v4.2.0)：发一个固定字母，并把「主机缓存描述符」的排查引导写进 App */
     private fun showKeyboardSelfTest() {
         if (!hid.connected.value) {
             toastNoConnection()
@@ -245,8 +245,8 @@ class KeyboardActivity : Activity() {
         val tv = TextView(this).apply {
             text = "已尝试发送字母 a，请到目标设备的【输入框】里看结果。\n\n" +
                     "✅ 出现 a：键盘正常，之前多半是没点开输入框、主机没给输入焦点。\n\n" +
-                    "❌ 没反应：主机缓存了旧的 HID 描述符。请在电脑/手机的蓝牙设置里【删除本设备】（不是在 App 里点断开），然后重新配对。\n\n" +
-                    "📵 如果连的是【平时和手表配对的那台手机】：它同时承担手表配套连接，会缓存旧的蓝牙服务列表并占用链路，容易鼠标键盘一起失效；换另一台手机或电脑做主机通常就正常。想继续用它，需在手机蓝牙设置里删除本设备重新配对（会断开配套 App，需重新绑定）。\n\n" +
+                    "❌ 没反应：主机缓存了旧的 HID 描述符。请在电脑/手机的蓝牙设置里【删除本设备】(不是在 App 里点断开)，然后重新配对。\n\n" +
+                    "📵 如果连的是【平时和手表配对的那台手机】：它同时承担手表配套连接，会缓存旧的蓝牙服务列表并占用链路，容易鼠标键盘一起失效；换另一台手机或电脑做主机通常就正常。想继续用它，需在手机蓝牙设置里删除本设备重新配对(会断开配套 App，需重新绑定)。\n\n" +
                     "📱 连手机时：先点开一个能输入的文本框，并确认「设置 → 辅助功能 → 物理键盘」已开启；部分机型还要在输入法里打开「硬件键盘支持」。\n\n" +
                     "💡 鼠标能动、键盘没反应，是描述符被主机缓存的典型现象，改动只在重新配对后生效。"
             textSize = 12f
@@ -274,7 +274,7 @@ class KeyboardActivity : Activity() {
             }
             super.onGenericMotionEvent(event)
         } catch (e: Throwable) {
-            Log.w("KeyboardActivity", "表冠滚动失败（已忽略）", e)
+            Log.w("KeyboardActivity", "表冠滚动失败(已忽略)", e)
             false
         }
     }
@@ -291,7 +291,7 @@ class KeyboardActivity : Activity() {
             }
             super.dispatchKeyEvent(event)
         } catch (e: Throwable) {
-            Log.w("KeyboardActivity", "按键滚动失败（已忽略）", e)
+            Log.w("KeyboardActivity", "按键滚动失败(已忽略)", e)
             false
         }
     }

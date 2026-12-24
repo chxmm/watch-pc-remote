@@ -38,7 +38,7 @@
         android:textColor="#64B5F6"
         android:singleLine="true" />
 
-    <!-- 5.9.0：进度条上方新增百分比，只显示 0%-100%（不带斜杠），靠左对齐 -->
+    <!-- 5.9.0：进度条上方新增百分比，只显示 0%-100%(不带斜杠)，靠左对齐 -->
     <TextView
         android:id="@+id/dl_percent"
         android:layout_width="match_parent"
@@ -61,7 +61,7 @@
         android:max="100"
         android:progress="0" />
 
-    <!-- 6.7.0：进度条下方显示当前下载线路（GitHub / 分享页） -->
+    <!-- 6.7.0：进度条下方显示当前下载线路(GitHub / 分享页) -->
     <TextView
         android:id="@+id/dl_source"
         android:layout_width="wrap_content"

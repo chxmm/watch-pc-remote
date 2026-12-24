@@ -17,14 +17,14 @@ import java.util.Collections
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * 应用内检查更新（5.4.0 新增，5.6.0 优化）。
+ * 应用内检查更新(5.4.0 新增，5.6.0 优化)。
  *
  * 数据源：GitHub 仓库 apk/version.json 与分享页托管的同名文件【并行】请求，谁先拿到用谁，
- * 避免某个源慢/超时把整个检查拖住（5.6.0）。
+ * 避免某个源慢/超时把整个检查拖住(5.6.0)。
  *
  * 下载：进度携带「已下载字节 / 总字节 / 瞬时速度 / 预计剩余秒」，供界面显示 MB 与速度。
  * 缓存：下载完成后保留 cacheDir/update.apk；下次更新前先校验缓存，命中则跳过下载直接安装
- * （解决三星手表睡眠模式下安装被打断、返回后重复下载的问题）。
+ * (解决三星手表睡眠模式下安装被打断、返回后重复下载的问题)。
  *
  * 覆盖安装：签名与包名不变时，系统覆盖安装会保留原有设置。
  * Android 8.0 起普通应用无法完全静默安装，最终一步必须由用户在系统安装界面点「安装」确认。
@@ -36,7 +36,7 @@ object UpdateManager {
     const val VERSION_URL_BACKUP =
         "https://a70e677790c38e025.app.workbuddy.host/version.json?sharecode=BWX4XINJGZ"
 
-    /** 缓存的 APK 文件名（固定，便于复用；版本一致性由 MD5 / 大小校验保证） */
+    /** 缓存的 APK 文件名(固定，便于复用；版本一致性由 MD5 / 大小校验保证) */
     const val CACHE_APK_NAME = "update.apk"
 
     data class UpdateInfo(
@@ -71,8 +71,8 @@ object UpdateManager {
     @Volatile private var fastestForVersion: Int = -1
 
     /**
-     * 并发探测 info.apkUrls 中各下载地址的延迟（连接+首字节耗时），记录最快的源。
-     * 在更新弹窗弹出时（用户看更新日志的空档）后台调用，下载时优先用评测结果。
+     * 并发探测 info.apkUrls 中各下载地址的延迟(连接+首字节耗时)，记录最快的源。
+     * 在更新弹窗弹出时(用户看更新日志的空档)后台调用，下载时优先用评测结果。
      * 任何异常都静默忽略，测速失败时下载仍按原地址顺序回退。
      */
     fun probeFastestUrl(info: UpdateInfo) {
@@ -111,12 +111,12 @@ object UpdateManager {
                     Log.i(TAG, "下载源测速：最快 ${urls[bestIdx]} (${best}ms)")
                 }
             } catch (e: Throwable) {
-                Log.w(TAG, "下载源测速失败（忽略）", e)
+                Log.w(TAG, "下载源测速失败(忽略)", e)
             }
         }.start()
     }
 
-    /** 测一个地址的延迟（毫秒）：建立连接并拿到响应头/首字节即断开，失败返回 Long.MAX_VALUE */
+    /** 测一个地址的延迟(毫秒)：建立连接并拿到响应头/首字节即断开，失败返回 Long.MAX_VALUE */
     private fun measureLatencyMs(url: String): Long {
         var conn: HttpURLConnection? = null
         return try {
@@ -141,7 +141,7 @@ object UpdateManager {
     }
 
     /**
-     * 检查是否有新版本（5.6.0：两个源并行，谁先成功用谁；都失败才回报错误）。
+     * 检查是否有新版本(5.6.0：两个源并行，谁先成功用谁；都失败才回报错误)。
      * cb(info, error)：有新版本 → (info, null)；已是最新 → (null, null)；失败 → (null, 错误描述)
      */
     fun checkForUpdate(context: Context, cb: (UpdateInfo?, String?) -> Unit) {
@@ -174,7 +174,7 @@ object UpdateManager {
             }
             workers.forEach { it.start() }
 
-            // 兜底：两个源在 9 秒内都没成功，回报聚合错误（避免进度圈无限转）
+            // 兜底：两个源在 9 秒内都没成功，回报聚合错误(避免进度圈无限转)
             val deadline = System.currentTimeMillis() + 9000
             while (!fired.get() && System.currentTimeMillis() < deadline) {
                 try { Thread.sleep(100) } catch (e: InterruptedException) { break }
@@ -225,7 +225,7 @@ object UpdateManager {
     }
 
     /**
-     * 扫描已缓存的安装包：存在、大小合理、且（有 md5 时）校验通过才返回。
+     * 扫描已缓存的安装包：存在、大小合理、且(有 md5 时)校验通过才返回。
      * 用于「之前下过就直接安装，不重复下载」。
      */
     fun cachedApk(context: Context, info: UpdateInfo): File? {
@@ -304,7 +304,7 @@ object UpdateManager {
                     if (!info.md5.isNullOrBlank()) {
                         val actual = md5(out)
                         if (!actual.equals(info.md5, ignoreCase = true)) {
-                            lastError = "校验失败（$actual）"
+                            lastError = "校验失败($actual)"
                             out.delete()
                             continue
                         }

@@ -33,10 +33,10 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
 /**
- * 蓝牙设备管理（全部在应用内完成，不跳系统）：
+ * 蓝牙设备管理(全部在应用内完成，不跳系统)：
  * - 上半区"未配对设备"：应用内扫描出来的新设备，点按发起配对
  * - 下半区"已配对设备"：点按直接连接
- * - 每个设备前有类型图标（电脑/手机/耳机/手表/通用），右侧显示信号百分比
+ * - 每个设备前有类型图标(电脑/手机/耳机/手表/通用)，右侧显示信号百分比
  */
 class BluetoothActivity : Activity() {
 
@@ -54,7 +54,7 @@ class BluetoothActivity : Activity() {
     private lateinit var titlePaired: TextView
     private lateinit var btnScan: TextView
 
-    // 4.8.0：补上表冠/上下键滚动（此前本页漏接，圆屏下设备列表滑不动）
+    // 4.8.0：补上表冠/上下键滚动(此前本页漏接，圆屏下设备列表滑不动)
     private var btScroll: ScrollView? = null
     private var crownScroll: CrownScrollHelper? = null
 
@@ -67,8 +67,8 @@ class BluetoothActivity : Activity() {
 
     /**
      * 连接状态监听器：连接成功后立即刷新列表。
-     * 之前只有首页注册了 onConnectionChanged（触发震动），本页未监听，
-     * 所以点已配对设备连上后只会震动、列表不刷新（仍显示"已配对"）。
+     * 之前只有首页注册了 onConnectionChanged(触发震动)，本页未监听，
+     * 所以点已配对设备连上后只会震动、列表不刷新(仍显示"已配对")。
      */
     private val connectionListener: (Boolean, String?) -> Unit = { connected, _ ->
         runOnUiThread {
@@ -79,7 +79,7 @@ class BluetoothActivity : Activity() {
         }
     }
 
-    /** 扫描到的一个设备记录。-127 表示设备没上报信号（会排到最后） */
+    /** 扫描到的一个设备记录。-127 表示设备没上报信号(会排到最后) */
     private data class Scanned(
         val device: BluetoothDevice,
         val name: String,
@@ -90,7 +90,7 @@ class BluetoothActivity : Activity() {
     /** 扫描结果：地址 → 记录。用 Map 保证同一设备只出现一次，信号更新后重排 */
     private val scanned = LinkedHashMap<String, Scanned>()
 
-    // 4.5.0 长按「隐藏（不显示）」：只在本 App 的列表里隐藏，不动系统配对
+    // 4.5.0 长按「隐藏(不显示)」：只在本 App 的列表里隐藏，不动系统配对
     private val hiddenPrefs by lazy {
         getSharedPreferences("watchpc_hidden_devices", Context.MODE_PRIVATE)
     }
@@ -139,7 +139,7 @@ class BluetoothActivity : Activity() {
 
     /**
      * 配对流程防"假卡"：记录我们主动发起配对的设备地址 + 超时兜底。
-     * 部分手表（如 OPPO Watch X2 的 ColorOS Watch）在系统配对对话框不弹/被吞时，
+     * 部分手表(如 OPPO Watch X2 的 ColorOS Watch)在系统配对对话框不弹/被吞时，
      * 会一直停在 BOND_BONDING，看起来像卡住。这里 30 秒后主动提示改用电脑配对。
      */
     private var pendingBondAddr: String? = null
@@ -181,7 +181,7 @@ class BluetoothActivity : Activity() {
         titlePaired = findViewById(R.id.title_paired)
         btnScan = findViewById(R.id.btn_scan)
 
-        // 4.8.0：绑定滚动容器 + 表冠辅助，与其他页面一致（含反转/震动）
+        // 4.8.0：绑定滚动容器 + 表冠辅助，与其他页面一致(含反转/震动)
         btScroll = findViewById(R.id.bt_scroll)
         crownScroll = CrownScrollHelper(this, settings)
 
@@ -236,9 +236,9 @@ class BluetoothActivity : Activity() {
         root.setPadding(padH.toInt(), padV.toInt(), padH.toInt(), padV.toInt())
     }
 
-    // ---------------- 4.8.0 表冠 / 上下键滚动（本页此前漏接） ----------------
+    // ---------------- 4.8.0 表冠 / 上下键滚动(本页此前漏接) ----------------
 
-    /** 表冠 / 旋转表圈滚动（ACTION_SCROLL），与设置页、帮助页一致 */
+    /** 表冠 / 旋转表圈滚动(ACTION_SCROLL)，与设置页、帮助页一致 */
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         return try {
             if (event.action == MotionEvent.ACTION_SCROLL) {
@@ -248,12 +248,12 @@ class BluetoothActivity : Activity() {
             }
             super.onGenericMotionEvent(event)
         } catch (e: Throwable) {
-            Log.w("BluetoothActivity", "表冠滚动失败（已忽略）", e)
+            Log.w("BluetoothActivity", "表冠滚动失败(已忽略)", e)
             false
         }
     }
 
-    /** 部分手表把表冠上报为按键事件（上下键 / STEM 键） */
+    /** 部分手表把表冠上报为按键事件(上下键 / STEM 键) */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         return try {
             when (event.keyCode) {
@@ -272,17 +272,17 @@ class BluetoothActivity : Activity() {
             }
             super.dispatchKeyEvent(event)
         } catch (e: Throwable) {
-            Log.w("BluetoothActivity", "按键滚动失败（已忽略）", e)
+            Log.w("BluetoothActivity", "按键滚动失败(已忽略)", e)
             false
         }
     }
 
-    /** 真正滚动内容区：统一走 CrownScrollHelper（含表冠反转 + 震动） */
+    /** 真正滚动内容区：统一走 CrownScrollHelper(含表冠反转 + 震动) */
     private fun scrollBt(forward: Boolean) {
         crownScroll?.scroll(btScroll, forward, settings.crownStepDp, resources.displayMetrics.density)
     }
 
-    // ---------------- 已配对设备（下半区） ----------------
+    // ---------------- 已配对设备(下半区) ----------------
 
     private fun loadPaired() {
         applyRoundPadding()
@@ -316,9 +316,9 @@ class BluetoothActivity : Activity() {
                 compareByDescending<BluetoothDevice> { isPinned(safeAddress(it)) }
                     .thenBy { safeName(it).lowercase() }
             ).forEach { device ->
-                // 4.5.0：被长按「隐藏」的设备不显示（配对关系仍在）
+                // 4.5.0：被长按「隐藏」的设备不显示(配对关系仍在)
                 if (isHidden(safeAddress(device))) return@forEach
-                // 用 MAC 地址判断是否为当前连接设备，比设备名更可靠（重名/无权限时名字可能为空）
+                // 用 MAC 地址判断是否为当前连接设备，比设备名更可靠(重名/无权限时名字可能为空)
                 val connected = hid.connected.value && try {
                     hid.connectedAddress() == device.address
                 } catch (e: SecurityException) { false }
@@ -352,7 +352,7 @@ class BluetoothActivity : Activity() {
 
     // ---------------- 4.5.0 长按：隐藏 / 删除设备 ----------------
 
-    /** 4.7.0 长按设备：从上到下「置顶/取消置顶」→「隐藏（不显示）」→「删除设备」 */
+    /** 4.7.0 长按设备：从上到下「置顶/取消置顶」→「隐藏(不显示)」→「删除设备」 */
     private fun showDeviceActions(device: BluetoothDevice) {
         val name = safeName(device)
         val addr = safeAddress(device)
@@ -361,7 +361,7 @@ class BluetoothActivity : Activity() {
         try {
             AlertDialog.Builder(this)
                 .setTitle(name)
-                .setItems(arrayOf(pinLabel, "隐藏（不显示）", "删除设备")) { _, which ->
+                .setItems(arrayOf(pinLabel, "隐藏(不显示)", "删除设备")) { _, which ->
                     when (which) {
                         0 -> {
                             val nowPinned = togglePin(addr)
@@ -437,15 +437,15 @@ class BluetoothActivity : Activity() {
         val b = findViewById<TextView>(R.id.btn_show_hidden) ?: return
         val n = hiddenAddresses().size
         b.visibility = if (n > 0) android.view.View.VISIBLE else android.view.View.GONE
-        b.text = "显示已隐藏设备（$n）"
+        b.text = "显示已隐藏设备($n)"
     }
 
-    // ---------------- 应用内扫描（上半区） ----------------
+    // ---------------- 应用内扫描(上半区) ----------------
 
     private fun toggleScan() {
         val ad = adapter ?: return
         if (!ad.isEnabled) {
-            // 开启蓝牙需要 BLUETOOTH_CONNECT，先显式检查再发起（避免权限被拒时抛异常）
+            // 开启蓝牙需要 BLUETOOTH_CONNECT，先显式检查再发起(避免权限被拒时抛异常)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
                 != PackageManager.PERMISSION_GRANTED
@@ -486,7 +486,7 @@ class BluetoothActivity : Activity() {
             val ok = ad.startDiscovery()
             scanning = ok
             btnScan.text = if (ok) "停止扫描" else "扫描附近设备"
-            statusText.text = if (ok) "正在扫描附近设备…（发现后按信号强弱排序）" else "扫描启动失败，请检查蓝牙与权限"
+            statusText.text = if (ok) "正在扫描附近设备…(发现后按信号强弱排序)" else "扫描启动失败，请检查蓝牙与权限"
             if (ok) listUnpaired.addView(hint("搜索中…"))
         } catch (e: SecurityException) {
             toast("缺少扫描权限")
@@ -500,7 +500,7 @@ class BluetoothActivity : Activity() {
         statusText.text = if (scanned.isEmpty()) {
             "已停止扫描，未发现设备"
         } else {
-            "已停止扫描，发现 ${scanned.size} 个设备（已按信号排序）"
+            "已停止扫描，发现 ${scanned.size} 个设备(已按信号排序)"
         }
         // 停止时再刷一次，确保最终顺序一定是按信号从强到弱
         renderScanned()
@@ -523,7 +523,7 @@ class BluetoothActivity : Activity() {
                         statusText.text = if (scanned.isEmpty()) {
                             "未发现附近设备"
                         } else {
-                            "扫描结束，发现 ${scanned.size} 个设备（已按信号排序）"
+                            "扫描结束，发现 ${scanned.size} 个设备(已按信号排序)"
                         }
                     }
                     BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
@@ -621,7 +621,7 @@ class BluetoothActivity : Activity() {
 
     /**
      * 重建"未配对设备"列表：严格按信号从强到弱排序。
-     * 信号相同按名称排；没上报信号的（NO_RSSI）必然排在最后。
+     * 信号相同按名称排；没上报信号的(NO_RSSI)必然排在最后。
      */
     private fun renderScanned() {
         listUnpaired.removeAllViews()
@@ -695,7 +695,7 @@ class BluetoothActivity : Activity() {
         return pct.coerceIn(0, 100)
     }
 
-    // ---------------- 设备行（图标 + 名称 + 信号） ----------------
+    // ---------------- 设备行(图标 + 名称 + 信号) ----------------
 
     private fun deviceRow(
         device: BluetoothDevice,
@@ -775,7 +775,7 @@ class BluetoothActivity : Activity() {
         row.addView(signal)
 
         row.setOnClickListener { onClick() }
-        // 4.5.0：长按弹出「隐藏（不显示）/ 删除设备」菜单
+        // 4.5.0：长按弹出「隐藏(不显示)/ 删除设备」菜单
         if (onLongClick != null) {
             row.isLongClickable = true
             row.setOnLongClickListener { onLongClick.invoke(); true }
@@ -806,7 +806,7 @@ class BluetoothActivity : Activity() {
     private fun safeName(device: BluetoothDevice): String = try {
         device.name ?: safeAddress(device)
     } catch (e: SecurityException) {
-        // catch 里绝不能再访问 device.address（同样需要权限，会二次抛异常导致崩溃）
+        // catch 里绝不能再访问 device.address(同样需要权限，会二次抛异常导致崩溃)
         "未知设备"
     }
 

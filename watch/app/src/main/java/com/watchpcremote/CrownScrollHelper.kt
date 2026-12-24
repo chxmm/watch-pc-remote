@@ -8,14 +8,14 @@ import android.widget.ScrollView
 import kotlin.math.abs
 
 /**
- * 表冠/按键「平滑滚动」统一辅助（首页不操控模式、设置首页、设置详情、帮助页共用）。
+ * 表冠/按键「平滑滚动」统一辅助(首页不操控模式、设置首页、设置详情、帮助页共用)。
  *
- * 旧实现是离散步进：每次表冠事件直接 scrollBy 一大步（设置页 72dp/60ms、首页 18dp/16ms），
+ * 旧实现是离散步进：每次表冠事件直接 scrollBy 一大步(设置页 72dp/60ms、首页 18dp/16ms)，
  * 于是一格一格蹦，看起来一顿一顿。
  *
  * 3.2.0 起改为平滑跟随：
  *  - 每次表冠事件只把「目标位置 target」累加一小步；
- *  - 用 Choreographer 按屏幕刷新率逐帧把「当前位置 current」朝 target 逼近（缓动 EASE），
+ *  - 用 Choreographer 按屏幕刷新率逐帧把「当前位置 current」朝 target 逼近(缓动 EASE)，
  *    越接近越慢，转的时候内容连续跟着走，松手后平滑停下；
  *  - 到位即停止动画帧，不空转耗电。
  *
@@ -44,7 +44,7 @@ class CrownScrollHelper(
 
     /**
      * 表冠滚动一次。forward=true 表示向下。
-     * @return 是否真正产生了滚动（被节流/视图为空时返回 false）
+     * @return 是否真正产生了滚动(被节流/视图为空时返回 false)
      */
     fun scroll(view: ScrollView?, forward: Boolean, stepDp: Int, density: Float): Boolean {
         if (view == null) return false
@@ -64,7 +64,7 @@ class CrownScrollHelper(
             }
 
             val step = stepDp * density
-            // 最大可滚动距离 = 子内容总高 - 视口高（computeVerticalScrollRange 是 protected，这里手动算）
+            // 最大可滚动距离 = 子内容总高 - 视口高(computeVerticalScrollRange 是 protected，这里手动算)
             // child.height 已含其自身 padding；再加一点余量，交给系统 scrollTo 自行 clamp 兜底
             val contentHeight = if (view.childCount > 0) view.getChildAt(0).height else 0
             val max = (contentHeight - view.height).coerceAtLeast(0)
@@ -90,7 +90,7 @@ class CrownScrollHelper(
     }
 
     /**
-     * 立即停止正在进行的平滑滚动（快捷键页长按拖动时调用）。
+     * 立即停止正在进行的平滑滚动(快捷键页长按拖动时调用)。
      * 否则表冠/上下键触发的缓动动画会在拖动过程中继续把列表慢慢推走，
      * 导致被拖的格子位置漂移、排序错乱。
      */

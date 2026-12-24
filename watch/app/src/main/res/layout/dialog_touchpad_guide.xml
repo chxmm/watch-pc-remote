@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 7.8.0 触摸板引导弹窗：收窄到圆屏安全宽度，避免文字两端被圆弧裁掉。
-     圆屏内切正方形约 226dp（320dp 直径），扣除 dialog 左右边距后内容区需 ≤ 190dp。 -->
+     圆屏内切正方形约 226dp(320dp 直径)，扣除 dialog 左右边距后内容区需 ≤ 190dp。 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="188dp"
     android:layout_height="wrap_content"
@@ -18,7 +18,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="滑动 = 移动光标；轻点 = 左键；\n长按 = 菜单（右键 / 退出）；\n双击 = 右键（需在设置里开启）。"
+            android:text="滑动 = 移动光标；轻点 = 左键；\n长按 = 菜单(右键 / 退出)；\n双击 = 右键(需在设置里开启)。"
             android:textSize="11sp"
             android:textColor="#E0E0E0"
             android:lineSpacingExtra="1dp" />

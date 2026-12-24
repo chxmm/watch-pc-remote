@@ -15,8 +15,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 /**
- * 应用入口（只做两件事）：
- *  1. 有上次崩溃记录 → 直接把堆栈显示在手表屏幕上（用户截图即可反馈根因）；
+ * 应用入口(只做两件事)：
+ *  1. 有上次崩溃记录 → 直接把堆栈显示在手表屏幕上(用户截图即可反馈根因)；
  *  2. 没有崩溃记录 → 立即拉起 MainActivity。
  *
  * 本页面刻意全部用代码构建界面、不引用任何 XML 布局与 drawable，

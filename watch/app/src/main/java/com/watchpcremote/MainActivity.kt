@@ -36,12 +36,12 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * 主界面，四种模式循环切换（7.2.0 起加入触摸板）：
- *  0 = 不操控（默认，进应用先不动鼠标）
+ * 主界面，四种模式循环切换(7.2.0 起加入触摸板)：
+ *  0 = 不操控(默认，进应用先不动鼠标)
  *  1 = 触摸板模式：点「触摸板」入口 → 确认 → 全屏手指滑动控制光标
- *  2 = 刷视频模式：方向键 / W·S / 滚轮（设置里切换）+ 表冠翻页
+ *  2 = 刷视频模式：方向键 / W·S / 滚轮(设置里切换)+ 表冠翻页
  *  3 = 鼠标模式：抬手左右摆动手腕控制鼠标
- * - 键盘/快捷键、锁屏（二次确认）、设置、蓝牙管理入口
+ * - 键盘/快捷键、锁屏(二次确认)、设置、蓝牙管理入口
  * - 表冠旋转(ACTION_SCROLL)在鼠标模式=滚轮，在刷视频模式=上下翻页；触摸板模式停用
  */
 class MainActivity : Activity() {
@@ -51,14 +51,14 @@ class MainActivity : Activity() {
     private lateinit var settings: Settings
     private val vibrator: Vibrator? by lazy { getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator }
 
-    // 手表常亮：FLAG_KEEP_SCREEN_ON + 熄屏倒计时（无操作到达设定时间后熄屏）
+    // 手表常亮：FLAG_KEEP_SCREEN_ON + 熄屏倒计时(无操作到达设定时间后熄屏)
     private val screenHandler = Handler(Looper.getMainLooper())
     private val screenOffRunnable = Runnable { applyScreenOff() }
 
     private lateinit var statusText: TextView
     private lateinit var modeText: TextView
     private lateinit var mainScroll: ScrollView
-    // 6.0.0 顶部时间浮层（点击穿透）；6.2.0 起常驻显示，不随滑动/表冠隐藏
+    // 6.0.0 顶部时间浮层(点击穿透)；6.2.0 起常驻显示，不随滑动/表冠隐藏
     private var topClock: TextView? = null
     private val clockHandler = Handler(Looper.getMainLooper())
     private val clockTickRunnable = object : Runnable {
@@ -70,10 +70,10 @@ class MainActivity : Activity() {
     // v8.2.0：自动检查更新延后到首帧之后，避免与蓝牙 profile 注册抢手表 CPU/网络拖慢冷启动
     private val autoCheckRunnable = Runnable { maybeAutoCheckUpdate() }
 
-    // 懒初始化：对象构造期间不做任何可能抛异常的事（构造期崩溃没有任何 try-catch 拦得住）
+    // 懒初始化：对象构造期间不做任何可能抛异常的事(构造期崩溃没有任何 try-catch 拦得住)
     private val lockHandler: android.os.Handler by lazy { android.os.Handler(mainLooper) }
     private lateinit var btnMode: Button
-    private lateinit var btnTouchpad: Button   // 7.2.0 触摸板入口（仅触摸板模式可见，位于切模式按钮上方）
+    private lateinit var btnTouchpad: Button   // 7.2.0 触摸板入口(仅触摸板模式可见，位于切模式按钮上方)
     private lateinit var btnPrev: Button
     private lateinit var btnNext: Button
     private lateinit var btnKeyboard: Button
@@ -94,9 +94,9 @@ class MainActivity : Activity() {
         private const val MODE_VIDEO = 2
         private const val MODE_MOUSE = 3
         private const val REQ_TOUCHPAD = 2001
-        // 6.1.0：首页表冠滚动步幅改为读「表冠滑动幅度」设置（settings.crownStepDp），不再写死 56dp
+        // 6.1.0：首页表冠滚动步幅改为读「表冠滑动幅度」设置(settings.crownStepDp)，不再写死 56dp
         // 5.8.0：进程级「本次打开已自动检查」标志——冷启动检查一次后，本次使用期间
-        // 切页面/回前台都不再重复检查；只有下次真正重新打开应用（进程重启）才再查一次。
+        // 切页面/回前台都不再重复检查；只有下次真正重新打开应用(进程重启)才再查一次。
         private var autoCheckDone = false
     }
 
@@ -105,7 +105,7 @@ class MainActivity : Activity() {
     // 表冠节流与震动计数
     private var lastCrownTime = 0L
     private var crownCount = 0
-    // 不操控模式的页面滚动用平滑跟随（震动仍走首页 crownVibration 统一节流）
+    // 不操控模式的页面滚动用平滑跟随(震动仍走首页 crownVibration 统一节流)
     private var idleScroll: CrownScrollHelper? = null
 
     // ===== 5.7.0 首页自动检测更新 =====
@@ -126,7 +126,7 @@ class MainActivity : Activity() {
             block()
             true
         } catch (e: Throwable) {
-            Log.e("WatchStartup", "[$tag] 初始化失败（已降级，不会闪退）", e)
+            Log.e("WatchStartup", "[$tag] 初始化失败(已降级，不会闪退)", e)
             CrashHandler.record("主界面-$tag", e)
             false
         }
@@ -143,7 +143,7 @@ class MainActivity : Activity() {
         // 1) 布局与设置
         val inflateOk = safeStep("布局") { setContentView(R.layout.activity_main) }
         safeStep("设置") { settings = Settings(this) }
-        // 不操控模式表冠平滑滚动（震动交给首页统一节流，故这里关闭辅助类自带震动）
+        // 不操控模式表冠平滑滚动(震动交给首页统一节流，故这里关闭辅助类自带震动)
         safeStep("平滑滚动") {
             if (::settings.isInitialized) idleScroll = CrownScrollHelper(this, settings, enableVibration = false)
         }
@@ -151,7 +151,7 @@ class MainActivity : Activity() {
         // 2) 权限、HID、手势引擎：各自独立，任何一个失败不影响其它
         safeStep("权限") { requestPermissionsIfNeeded() }
         safeStep("HID单例") { hid = HidDeviceManager.get(this) }
-        // 首页也静默注册 HID 服务（只注册 SDP，不连接任何设备）：
+        // 首页也静默注册 HID 服务(只注册 SDP，不连接任何设备)：
         // 这样不进蓝牙管理页、直接在电脑上添加设备时也能发现本手表。
         // init() 幂等，且注册成功不会再自动连接，符合「不要一进软件自动连接」的要求。
         // v8.3.0：HID 注册统一由 App 的前台 Activity 计数在 onStart 时触发，
@@ -159,7 +159,7 @@ class MainActivity : Activity() {
         safeStep("手势引擎") {
             gesture = GestureEngine(this) { dx, dy ->
                 try {
-                    // 9.1.0：传感器单时基直接发报告（四舍五入+残差累加，与 WearMouse 一致），
+                    // 9.1.0：传感器单时基直接发报告(四舍五入+残差累加，与 WearMouse 一致)，
                     // 不再叠加第二个节拍器，避免双时钟拍频导致「一顿一顿」
                     hid.sendGestureMove(dx, dy)
                 } catch (e: Throwable) {
@@ -175,7 +175,7 @@ class MainActivity : Activity() {
         // 避免 App 一打开就自动连上、干扰电脑端输入配对码。
         // hid 单例仍在此创建，保证主页的连接状态监听可用。
 
-        // 3) 控件绑定：XML 布局不可用时，改用纯代码界面兜底（不依赖任何资源）
+        // 3) 控件绑定：XML 布局不可用时，改用纯代码界面兜底(不依赖任何资源)
         val boundOk = if (inflateOk) safeStep("绑定控件") { bindViews() } else false
         if (!boundOk) {
             safeStep("降级界面") {
@@ -199,7 +199,7 @@ class MainActivity : Activity() {
         }
     }
 
-    /** 主动刷新一次连接状态（进页面/回前台时调用） */
+    /** 主动刷新一次连接状态(进页面/回前台时调用) */
     private fun refreshStatus() {
         val connected = hid.connected.value
         statusText.text = if (connected) {
@@ -210,7 +210,7 @@ class MainActivity : Activity() {
         updateControls()
     }
 
-    /** HID 连接状态变化回调（主线程） */
+    /** HID 连接状态变化回调(主线程) */
     private fun onHidStateChanged(connected: Boolean, name: String?) {
         try {
             statusText.text = if (connected) {
@@ -272,8 +272,8 @@ class MainActivity : Activity() {
         modeText = TextView(this).apply {
             id = R.id.mode
             text = "不操控"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(Color.parseColor("#FF6B6B"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             gravity = Gravity.CENTER
             setPadding(0, dp(4), 0, dp(6))
         }
@@ -320,8 +320,8 @@ class MainActivity : Activity() {
     }
 
     private fun setupListeners() {
-        // 7.5.0 模式循环：触摸板开关打开时四模式（不操控→触摸板→刷视频→手势鼠标），
-        // 关闭时跳过触摸板，只循环三模式（不操控→刷视频→手势鼠标）
+        // 7.5.0 模式循环：触摸板开关打开时四模式(不操控→触摸板→刷视频→手势鼠标)，
+        // 关闭时跳过触摸板，只循环三模式(不操控→刷视频→手势鼠标)
         btnMode.setOnClickListener {
             mode = nextMode()
             updateModeUI()
@@ -331,7 +331,7 @@ class MainActivity : Activity() {
         // 7.2.0 触摸板入口：仅触摸板模式可见，点击弹确认框，确认后进入全屏触摸板
         btnTouchpad.setOnClickListener { confirmTouchpad() }
 
-        // 刷视频：上/下一个（具体发方向键 / W·S / 滚轮，由设置里的"刷视频翻页"决定）
+        // 刷视频：上/下一个(具体发方向键 / W·S / 滚轮，由设置里的"刷视频翻页"决定)
         btnPrev.setOnClickListener { scrollPage(-1) }
         btnNext.setOnClickListener { scrollPage(1) }
 
@@ -348,7 +348,7 @@ class MainActivity : Activity() {
             crownVibration() // 左右键点击也给反馈，并受「震动间隔」控制
         }
 
-        // 4.5.0「中键」：鼠标中键（滚轮按下），buttons 位 2
+        // 4.5.0「中键」：鼠标中键(滚轮按下)，buttons 位 2
         btnMiddle.setOnClickListener {
             if (!requireConnected()) return@setOnClickListener
             hid.sendMouse(false, false, true, 0, 0, 0)
@@ -376,7 +376,7 @@ class MainActivity : Activity() {
             startActivity(Intent(this, KeyboardActivity::class.java))
         }
         btnHide.setOnClickListener { confirmLock() }
-        // 长按锁屏按钮也可直接触发（需按住 1.2 秒，防误触）
+        // 长按锁屏按钮也可直接触发(需按住 1.2 秒，防误触)
         btnHide.setOnLongClickListener {
             Toast.makeText(this, "长按锁屏", Toast.LENGTH_SHORT).show()
             doLock()
@@ -401,9 +401,9 @@ class MainActivity : Activity() {
 
     /**
      * 刷视频翻页：按设置选三种方式之一发送指令。
-     * 0=方向键 ↑↓（KeyMap.UP / DOWN）
-     * 1=W / S 键（KeyMap.W / S）
-     * 2=鼠标滚轮（保留旧版行为）
+     * 0=方向键 ↑↓(KeyMap.UP / DOWN)
+     * 1=W / S 键(KeyMap.W / S)
+     * 2=鼠标滚轮(保留旧版行为)
      * direction: -1=上一个，1=下一个；"翻页方向反转"对三种方式统一生效。
      */
     private fun scrollPage(direction: Int) {
@@ -464,25 +464,25 @@ class MainActivity : Activity() {
     }
 
     /**
-     * 关应用 + 睡眠熄屏流程（2.9.0 改进）：
+     * 关应用 + 睡眠熄屏流程(2.9.0 改进)：
      * Alt+F4 关闭当前最上层应用 → Win+D 桌面 → Win+X → U → S 让电脑真正睡眠熄屏。
      *
      * 关键改动：旧版在锁屏(Win+L)之后才发 Consumer Sleep 报告，
      * 但①锁屏界面打不开 Win+X 菜单、②Consumer Sleep 报告很多电脑不认，
      * 结果屏幕停在登录界面亮着。现在改为用微软推荐的 Win+X→U→S 键盘序列真正睡眠，
-     * 且放在锁屏之前执行（睡眠后屏幕直接熄灭，比锁屏更彻底）。
+     * 且放在锁屏之前执行(睡眠后屏幕直接熄灭，比锁屏更彻底)。
      * 每一步之间留短间隔，让电脑依次处理；只关当前一个应用，不影响其它窗口。
      */
     private fun doLockAndSleep() {
         val step = settings.lockDelayMs.toLong().coerceAtLeast(100L)
-        // 1) 关闭当前最上面的应用程序（Alt+F4）
+        // 1) 关闭当前最上面的应用程序(Alt+F4)
         hid.tapKeys(KeyMap.MOD_LALT, KeyMap.F4)
         feedback(30L)
-        // 2) 回到桌面（确保 Win+X 菜单能在桌面环境下打开）
+        // 2) 回到桌面(确保 Win+X 菜单能在桌面环境下打开)
         lockHandler.postDelayed({
             guardedHid { hid.tapKeys(KeyMap.MOD_LGUI, 0x07); feedback(30L) }
         }, step)
-        // 3) 真正睡眠熄屏：Win+X → U → S（末尾附带 Consumer Sleep 报告兜底）
+        // 3) 真正睡眠熄屏：Win+X → U → S(末尾附带 Consumer Sleep 报告兜底)
         lockHandler.postDelayed({
             guardedHid { hid.sleepByKeys(settings.sleepStepMs); feedback(120L) }
         }, step * 2)
@@ -527,7 +527,7 @@ class MainActivity : Activity() {
         btnTouchpad.visibility =
             if (settings.touchpadEnabled && mode == MODE_TOUCHPAD) View.VISIBLE else View.GONE
 
-        // 7.4.0 mode 文案统一压到单行短词，避免旧文案（如「触摸板 · 点上方按钮进入」）
+        // 7.4.0 mode 文案统一压到单行短词，避免旧文案(如「触摸板 · 点上方按钮进入」)
         // 在窄屏换行导致高度变化、把下方所有按钮顶上顶下——这是切模式跳动的真正根因。
         modeText.text = modeName(mode)
         when (mode) {
@@ -593,7 +593,7 @@ class MainActivity : Activity() {
             .setNegativeButton("取消", null)
             .show()
         // 7.6.0：Wear 圆形屏首次 show 时 dialog 宽度/inset 尚未收敛，ScrollView 会按错误
-        // 宽度测量导致文字首次错乱（滑动触发重测后恢复正常）。下一帧强制重排一次彻底消除。
+        // 宽度测量导致文字首次错乱(滑动触发重测后恢复正常)。下一帧强制重排一次彻底消除。
         view.post { view.requestLayout() }
     }
 
@@ -603,17 +603,17 @@ class MainActivity : Activity() {
     }
 
     /**
-     * 大按键模式：只把当前模式的一对主按键（上一个/下一个、左键/右键）放到很大，
-     * 其余按钮（切模式/键盘/锁屏/蓝牙/设置）一律保持原样——不隐藏、也不缩小。
+     * 大按键模式：只把当前模式的一对主按键(上一个/下一个、左键/右键)放到很大，
+     * 其余按钮(切模式/键盘/锁屏/蓝牙/设置)一律保持原样——不隐藏、也不缩小。
      * 主按键可放到接近占满一屏，辅助按钮被自然挤到下方，可上下滑动查看。
      * 关闭时一切尺寸/字体恢复默认。
      */
     private fun applyBigButtonLayout() {
         val big = settings.bigButtons
         val screenH = resources.displayMetrics.heightPixels
-        val normalH = dp(60)   // 翻页按钮（上一个/下一个）
+        val normalH = dp(60)   // 翻页按钮(上一个/下一个)
         val clickH = dp(30)    // 4.5.0 左键/右键缩短一半
-        // 主按键尽量大：两个加起来接近占满一屏（ScrollView 可下滑看到下面的按钮）
+        // 主按键尽量大：两个加起来接近占满一屏(ScrollView 可下滑看到下面的按钮)
         val bigH = (screenH * 0.46).toInt().coerceAtLeast(dp(220))
 
         // 所有控件始终可见，不做隐藏
@@ -624,7 +624,7 @@ class MainActivity : Activity() {
         btnBluetooth.visibility = View.VISIBLE
         btnSettings.visibility = View.VISIBLE
 
-        // 只放大一对主按键（各模式当前生效的那对可见，另一对由 updateModeUI 设为 GONE）
+        // 只放大一对主按键(各模式当前生效的那对可见，另一对由 updateModeUI 设为 GONE)
         // 左键/右键关闭大按键模式时恢复到 30dp，不能被翻页按钮的 60dp 带回去
         listOf(btnPrev, btnNext).forEach { b ->
             val lp = b.layoutParams
@@ -653,7 +653,7 @@ class MainActivity : Activity() {
         val mouseMode = mode == MODE_MOUSE
         gesture.enabled = c && mouseMode
         // 电脑防熄屏心跳：仅"鼠标模式 + 已连接 + 开关打开 + 间隔>0"时运行。
-        // 间隔 0 秒 = 关闭（这是发给电脑的，默认关闭）。
+        // 间隔 0 秒 = 关闭(这是发给电脑的，默认关闭)。
         if (c && mouseMode && settings.keepAwake && settings.keepAwakeIntervalMs > 0) {
             hid.startKeepAwake(settings.keepAwakeIntervalMs)
         } else {
@@ -679,7 +679,7 @@ class MainActivity : Activity() {
                 screenHandler.postDelayed(screenOffRunnable, timeout)
             }
         } catch (e: Throwable) {
-            Log.w("WatchStartup", "[手表常亮] 刷新失败（已忽略）", e)
+            Log.w("WatchStartup", "[手表常亮] 刷新失败(已忽略)", e)
         }
     }
 
@@ -688,7 +688,7 @@ class MainActivity : Activity() {
         try {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } catch (e: Throwable) {
-            Log.w("WatchStartup", "[手表常亮] 熄屏失败（已忽略）", e)
+            Log.w("WatchStartup", "[手表常亮] 熄屏失败(已忽略)", e)
         }
     }
 
@@ -746,7 +746,7 @@ class MainActivity : Activity() {
             }
             super.onGenericMotionEvent(event)
         } catch (e: Throwable) {
-            Log.e("WatchStartup", "[表冠事件] 处理失败（已忽略）", e)
+            Log.e("WatchStartup", "[表冠事件] 处理失败(已忽略)", e)
             false
         }
     }
@@ -763,7 +763,7 @@ class MainActivity : Activity() {
             noteUserInteraction()
             dispatchKeyEventInner(event)
         } catch (e: Throwable) {
-            Log.e("WatchStartup", "[按键事件] 处理失败（已忽略）", e)
+            Log.e("WatchStartup", "[按键事件] 处理失败(已忽略)", e)
             false
         }
     }
@@ -791,7 +791,7 @@ class MainActivity : Activity() {
         var dir = if (forward) 1 else -1
         if (settings.invertCrown) dir = -dir
 
-        // 7.2.0 触摸板模式：表冠停用（避免与手表表冠手势冲突），不滚动、不向电脑发指令
+        // 7.2.0 触摸板模式：表冠停用(避免与手表表冠手势冲突)，不滚动、不向电脑发指令
         if (mode == MODE_TOUCHPAD) return
 
         // 不操控模式：只滚动本页功能项，不向电脑发指令。
@@ -807,7 +807,7 @@ class MainActivity : Activity() {
         if (!requireConnected()) return
 
         if (videoMode) {
-            // 刷视频翻页：统一节流，方向只由 handleCrown 的 dir 决定（含表冠反转）
+            // 刷视频翻页：统一节流，方向只由 handleCrown 的 dir 决定(含表冠反转)
             val now = System.currentTimeMillis()
             if (now - lastCrownTime < settings.scrollIntervalMs) return
             lastCrownTime = now
@@ -840,7 +840,7 @@ class MainActivity : Activity() {
         }
     }
 
-    // 屏幕触摸滑动翻页（刷视频模式）：自己实现，避免 GestureDetector 兼容问题
+    // 屏幕触摸滑动翻页(刷视频模式)：自己实现，避免 GestureDetector 兼容问题
     private var touchStartY = 0f
     private var touchStartTime = 0L
 
@@ -870,14 +870,14 @@ class MainActivity : Activity() {
         safeStep("onResume-留白") { applyRoundPadding() }
         safeStep("onResume-状态") { refreshStatus() }
         safeStep("onResume-手表常亮") { refreshScreenOn() }
-        // v8.2.0：回前台时重新挂上首页连接回调（App 退出到后台注销 HID 后可能已失效）
+        // v8.2.0：回前台时重新挂上首页连接回调(App 退出到后台注销 HID 后可能已失效)
         safeStep("onResume-连接回调") { hid.onConnectionChanged = { c, n -> onHidStateChanged(c, n) } }
         // 5.8.0：回前台兜底，本次进程未检测过则补一次；v8.2.0 延后 1.2s 避开启动关键路径
         safeStep("onResume-自动检测更新") {
             screenHandler.removeCallbacks(autoCheckRunnable)
             screenHandler.postDelayed(autoCheckRunnable, 1200L)
         }
-        // 5.7.0：安装界面被系统覆盖（如三星睡眠模式）返回后，恢复安装弹窗
+        // 5.7.0：安装界面被系统覆盖(如三星睡眠模式)返回后，恢复安装弹窗
         safeStep("onResume-恢复安装界面") { restoreHomeInstall() }
         // 6.0.0：顶部时间显示与刷新
         safeStep("onResume-顶部时间") { startTopClock() }

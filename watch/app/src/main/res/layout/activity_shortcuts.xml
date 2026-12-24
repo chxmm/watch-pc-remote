@@ -14,7 +14,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="快捷键（音量 / 多媒体 / 常用）"
+            android:text="快捷键(音量 / 多媒体 / 常用)"
             android:textSize="13sp"
             android:textColor="#FFFFFF"
             android:textStyle="bold" />

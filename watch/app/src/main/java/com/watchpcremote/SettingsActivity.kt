@@ -41,7 +41,7 @@ class SettingsActivity : Activity() {
     companion object {
         const val EXTRA_CATEGORY = "settings_category"
         private const val EMAIL = "xmm@chxmm.qzz.io"
-        // 每个分类包含的选项行 id；null category（兼容旧入口）时显示全部
+        // 每个分类包含的选项行 id；null category(兼容旧入口)时显示全部
         private val CATEGORY_ROWS: Map<String, List<Int>> = mapOf(
             "display" to listOf(R.id.row_round_mode, R.id.row_big_buttons),
             "gesture" to listOf(
@@ -71,7 +71,7 @@ class SettingsActivity : Activity() {
     private var crownScroll: CrownScrollHelper? = null
     private val vibrator: Vibrator? by lazy { getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator }
 
-    /** 7.9.0：点击设置项更改档位时给一次震动反馈，时长跟随「震动强度」档位（0=关则不震） */
+    /** 7.9.0：点击设置项更改档位时给一次震动反馈，时长跟随「震动强度」档位(0=关则不震) */
     private fun feedback(ms: Long) {
         if (ms <= 0) return
         val v = vibrator ?: return
@@ -112,7 +112,7 @@ class SettingsActivity : Activity() {
             try {
                 val btn = findViewById<View>(row.btnId) ?: return@forEach
                 val parent = btn.parent as? View
-                // 有分类且不属于本分类 → 整行隐藏（父容器是每行的 LinearLayout）
+                // 有分类且不属于本分类 → 整行隐藏(父容器是每行的 LinearLayout)
                 val show = visibleIds == null || visibleIds.contains(row.btnId)
                 btn.visibility = if (show) View.VISIBLE else View.GONE
                 parent?.visibility = if (show) View.VISIBLE else View.GONE
@@ -120,7 +120,7 @@ class SettingsActivity : Activity() {
                 Log.w("SettingsActivity", "过滤行失败 id=${row.btnId}", e)
             }
         }
-        // 6.8.0：锁屏方式的「高级设置」入口只在「锁屏与安全」页出现（无分类的全部设置页也显示）
+        // 6.8.0：锁屏方式的「高级设置」入口只在「锁屏与安全」页出现(无分类的全部设置页也显示)
         try {
             val lockAreaShow = category == null || category == "lock"
             findViewById<View>(R.id.lock_advanced_area)?.visibility =
@@ -162,7 +162,7 @@ class SettingsActivity : Activity() {
 
     private data class Row(val btnId: Int, val label: String, val current: () -> String)
 
-    /** 每行右侧"?"按钮 → 对应的帮助文案 key（见 HelpContent） */
+    /** 每行右侧"?"按钮 → 对应的帮助文案 key(见 HelpContent) */
     private val helpKeys: Map<Int, String> = mapOf(
         R.id.help_round_mode to "round_mode",
         R.id.help_big_buttons to "big_buttons",
@@ -296,7 +296,7 @@ class SettingsActivity : Activity() {
                 }
             }
         }
-        // 8.5.0：长按「回中屏幕尺寸」填写自定义宽×高（用 AlertDialog + 两个数字输入框，与键盘页快捷短语一致）
+        // 8.5.0：长按「回中屏幕尺寸」填写自定义宽×高(用 AlertDialog + 两个数字输入框，与键盘页快捷短语一致)
         findViewById<Button>(R.id.row_recenter_screen)?.setOnLongClickListener {
             showCustomScreenDialog()
             true
@@ -305,7 +305,7 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.btn_reset)?.setOnClickListener {
             try {
                 s.roundMode = false; s.bigButtons = false
-                // axis 默认必须是 2（左右+上下）：Settings 的迁移专门把老值 0 升到 2，
+                // axis 默认必须是 2(左右+上下)：Settings 的迁移专门把老值 0 升到 2，
                 // 因为 0=仅左右会导致手势上下动不了，恢复默认不能把这个老 bug 带回来
                 s.sensitivityIndex = 2; s.deadzoneIndex = 1; s.axisIndex = 2
                 s.mouseRateIndex = 0
@@ -378,12 +378,12 @@ class SettingsActivity : Activity() {
                         .coerceAtLeast(40).toFloat()
                     val dm = resources.displayMetrics
                     val paint = android.text.TextPaint()
-                    // 从大到小挑一个能把说明压进最多两行、又尽量大的字号（sp）
+                    // 从大到小挑一个能把说明压进最多两行、又尽量大的字号(sp)
                     var hintSp = 11
                     for (cand in intArrayOf(11, 10, 9, 8, 7)) {
                         paint.textSize = TypedValue.applyDimension(
                             TypedValue.COMPLEX_UNIT_SP, cand.toFloat(), dm)
-                        val lines = Math.ceil((paint.measureText("（$hint）") / availW).toDouble()).toInt()
+                        val lines = Math.ceil((paint.measureText("($hint)") / availW).toDouble()).toInt()
                         if (lines <= 2) { hintSp = cand; break }
                         hintSp = cand
                     }
@@ -395,7 +395,7 @@ class SettingsActivity : Activity() {
                         0, title.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     sb.append('\n')
                     val hStart = sb.length
-                    sb.append("（$hint）")
+                    sb.append("($hint)")
                     sb.setSpan(
                         AbsoluteSizeSpan(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, hintSp.toFloat(), dm).toInt(), false),
                         hStart, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -411,7 +411,7 @@ class SettingsActivity : Activity() {
             Log.w("SettingsActivity", "高级设置按钮排版初始化失败", e)
         }
 
-        // 6.9.0：锁屏方式下方的「高级设置」按钮 → 直接进入精简页（只显示模式+延迟，无介绍文字）
+        // 6.9.0：锁屏方式下方的「高级设置」按钮 → 直接进入精简页(只显示模式+延迟，无介绍文字)
         try {
             findViewById<View>(R.id.btn_lock_advanced)?.setOnClickListener {
                 try {
@@ -431,7 +431,7 @@ class SettingsActivity : Activity() {
 
         // 底部关于卡片：反馈邮箱 / 开发者 / 头像 / 版本
         try {
-            // 反馈邮箱分两行：第一行"反馈邮箱：（长按复制）"，第二行邮箱地址；长按可复制
+            // 反馈邮箱分两行：第一行"反馈邮箱：(长按复制)"，第二行邮箱地址；长按可复制
             val emailTv = findViewById<TextView>(R.id.about_email)
             emailTv.text = "反馈邮箱:(长按复制)\n$EMAIL"
             emailTv.setOnLongClickListener { copyEmail(); true }
@@ -455,7 +455,7 @@ class SettingsActivity : Activity() {
         }
     }
 
-    /** 8.5.0：长按「回中屏幕尺寸」填写自定义分辨率（宽×高），保存后自动切到自定义档 */
+    /** 8.5.0：长按「回中屏幕尺寸」填写自定义分辨率(宽×高)，保存后自动切到自定义档 */
     private fun showCustomScreenDialog() {
         try {
             fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -464,7 +464,7 @@ class SettingsActivity : Activity() {
                 setPadding(dp(16), dp(8), dp(16), dp(4))
             }
             val tip = TextView(this).apply {
-                text = "自定义回中分辨率（宽×高）\n宽 640~5120，高 480~2880"
+                text = "自定义回中分辨率(宽×高)\n宽 640~5120，高 480~2880"
                 textSize = 12f
                 setTextColor(Color.WHITE)
                 setPadding(0, 0, 0, dp(8))
@@ -493,8 +493,8 @@ class SettingsActivity : Activity() {
                         LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })
                 }
             }
-            val wEt = field("宽度（像素）", s.customRecenterW)
-            val hEt = field("高度（像素）", s.customRecenterH)
+            val wEt = field("宽度(像素)", s.customRecenterW)
+            val hEt = field("高度(像素)", s.customRecenterH)
             val scroll = ScrollView(this).apply { addView(box) }
 
             AlertDialog.Builder(this)
@@ -537,7 +537,7 @@ class SettingsActivity : Activity() {
             }
             super.onGenericMotionEvent(event)
         } catch (e: Throwable) {
-            Log.w("SettingsActivity", "表冠滚动失败（已忽略）", e)
+            Log.w("SettingsActivity", "表冠滚动失败(已忽略)", e)
             false
         }
     }
@@ -561,12 +561,12 @@ class SettingsActivity : Activity() {
             }
             super.dispatchKeyEvent(event)
         } catch (e: Throwable) {
-            Log.w("SettingsActivity", "按键滚动失败（已忽略）", e)
+            Log.w("SettingsActivity", "按键滚动失败(已忽略)", e)
             false
         }
     }
 
-    /** 真正滚动：统一走 CrownScrollHelper（含表冠反转 + 震动），幅度按「表冠滑动幅度」设置 */
+    /** 真正滚动：统一走 CrownScrollHelper(含表冠反转 + 震动)，幅度按「表冠滑动幅度」设置 */
     private fun scrollSettings(forward: Boolean) {
         crownScroll?.scroll(settingsScroll, forward, s.crownStepDp, resources.displayMetrics.density)
     }

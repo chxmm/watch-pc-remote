@@ -1,7 +1,7 @@
 package com.watchpcremote
 
 /**
- * HID 键盘扫描码（Usage ID）。来自 USB HID Usage Tables / Google 官方示例。
+ * HID 键盘扫描码(Usage ID)。来自 USB HID Usage Tables / Google 官方示例。
  * 键名与需求对应：刷短视频用 UP/DOWN，一键锁屏用 Win+L。
  */
 object KeyMap {
@@ -59,11 +59,11 @@ object KeyMap {
     const val DOWN = 0x51
     const val UP = 0x52
 
-    // 刷视频翻页用的 W / S 键（HID Usage ID，与下方 lowerMap 中 w/s 一致）
+    // 刷视频翻页用的 W / S 键(HID Usage ID，与下方 lowerMap 中 w/s 一致)
     const val W = 0x1A
     const val S = 0x16
 
-    // 睡眠快捷键序列 Win+X → U → S 用到的键（与 lowerMap 一致）
+    // 睡眠快捷键序列 Win+X → U → S 用到的键(与 lowerMap 一致)
     const val X = 0x1B
     const val U = 0x18
 

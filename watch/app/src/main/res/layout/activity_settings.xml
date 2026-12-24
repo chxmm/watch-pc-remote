@@ -11,7 +11,7 @@
         android:orientation="vertical"
         android:padding="10dp">
 
-        <!-- 每一行 = 选项按钮（点它切档位） + 右侧问号（点它看说明） -->
+        <!-- 每一行 = 选项按钮(点它切档位) + 右侧问号(点它看说明) -->
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -617,7 +617,7 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- 7.0.0：锁屏方式占满整行（问号已移到下方高级设置行）；保留行容器供分类过滤 -->
+        <!-- 7.0.0：锁屏方式占满整行(问号已移到下方高级设置行)；保留行容器供分类过滤 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -636,7 +636,7 @@
                 android:paddingBottom="6dp"/>
         </LinearLayout>
 
-        <!-- 7.0.0：问号移到高级设置行；说明文字并入按钮内部（两行、自动换行不截断），标题居中放大 -->
+        <!-- 7.0.0：问号移到高级设置行；说明文字并入按钮内部(两行、自动换行不截断)，标题居中放大 -->
         <LinearLayout
             android:id="@+id/lock_advanced_area"
             android:layout_width="match_parent"
@@ -747,7 +747,7 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- 6.1.0：表冠滑动幅度（实体表冠机型一次滑太远，可调小） -->
+        <!-- 6.1.0：表冠滑动幅度(实体表冠机型一次滑太远，可调小) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -846,7 +846,7 @@
                 android:textColor="#888888" />
         </LinearLayout>
 
-        <!-- 4.5.0：「回中」按这个屏幕尺寸估算中心（HID 相对鼠标无绝对坐标） -->
+        <!-- 4.5.0：「回中」按这个屏幕尺寸估算中心(HID 相对鼠标无绝对坐标) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -899,7 +899,7 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- 7.4.0 触摸板：移动比例（手表距离→电脑距离） -->
+        <!-- 7.4.0 触摸板：移动比例(手表距离→电脑距离) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -1035,7 +1035,7 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- 7.4.0 触摸板：恢复引导（不是档位，动作按钮） -->
+        <!-- 7.4.0 触摸板：恢复引导(不是档位，动作按钮) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

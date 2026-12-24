@@ -167,7 +167,7 @@
                 android:layout_marginTop="4dp" />
         </LinearLayout>
 
-        <!-- 触摸板（7.4.0 新增） -->
+        <!-- 触摸板(7.4.0 新增) -->
         <LinearLayout
             android:id="@+id/cat_touchpad"
             android:layout_width="match_parent"
@@ -238,7 +238,7 @@
             <!-- 顶部区：头像左侧放「开发者」小字，头像垂直居中。
                  8.0.0：反馈邮箱已从本卡片移到下方的「反馈」卡片。
                  注意：不使用 autoSizeTextType —— 它与 layout_weight 搭配时会在窄屏
-                 首次测量就把字号压到下限（8sp），导致文字明显变小。改用固定字号 + 单行省略兜底。 -->
+                 首次测量就把字号压到下限(8sp)，导致文字明显变小。改用固定字号 + 单行省略兜底。 -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -283,7 +283,7 @@
                 android:textColor="#8BC34A" />
 
             <!-- 版本行：小开关 + 检查更新 + 版本号，同一行左对齐紧凑排列，禁止换行。
-                 5.8.0：去掉「自动更新」文字、改用小开关（无文字标签）放最左，
+                 5.8.0：去掉「自动更新」文字、改用小开关(无文字标签)放最左，
                  把省下的宽度留给「检查更新」与完整版本号，圆屏上不再被截断。 -->
             <LinearLayout
                 android:layout_width="match_parent"
@@ -328,7 +328,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- 8.9.0 查看历史更新日志：改成一张独立卡片入口（常驻显示），点进去再列最近 10 个版本的日志，不再在首页铺开 -->
+        <!-- 8.9.0 查看历史更新日志：改成一张独立卡片入口(常驻显示)，点进去再列最近 20 个版本的日志，不再在首页铺开 -->
         <LinearLayout
             android:id="@+id/home_logs_card"
             android:layout_width="match_parent"
@@ -357,7 +357,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
-                android:text="最近 10 个版本更新了什么，点开看看"
+                android:text="最近 20 个版本更新了什么，点开看看"
                 android:textSize="9sp"
                 android:textColor="#B0B0B0"
                 android:singleLine="true"
@@ -366,7 +366,7 @@
         </LinearLayout>
 
         <!-- 8.0.0 反馈卡片：邮箱从关于卡片移到这里，QQ 群号在下方；位于赞赏码入口之上。
-             按钮用与卡片同宽的全宽（比赞赏码窄条宽一点，跟正常按钮一样宽）。 -->
+             按钮用与卡片同宽的全宽(比赞赏码窄条宽一点，跟正常按钮一样宽)。 -->
         <LinearLayout
             android:id="@+id/home_feedback_card"
             android:layout_width="match_parent"
@@ -386,7 +386,7 @@
                 android:textColor="#FFFFFF"
                 android:gravity="center" />
 
-            <!-- 邮箱两行：标签（长按复制提示）+ 地址，居中对齐与标题/按钮协调 -->
+            <!-- 邮箱两行：标签(长按复制提示)+ 地址，居中对齐与标题/按钮协调 -->
             <TextView
                 android:id="@+id/home_feedback_email"
                 android:layout_width="match_parent"
@@ -467,7 +467,7 @@
     </LinearLayout>
     </ScrollView>
 
-    <!-- 8.0.0 QQ 群入群二维码放大层：完整显示裁切后的图片（二维码不被圆弧裁切），点任意处关闭 -->
+    <!-- 8.0.0 QQ 群入群二维码放大层：完整显示裁切后的图片(二维码不被圆弧裁切)，点任意处关闭 -->
     <FrameLayout
         android:id="@+id/home_qq_zoom"
         android:layout_width="match_parent"

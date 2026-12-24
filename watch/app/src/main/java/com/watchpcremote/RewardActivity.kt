@@ -15,9 +15,9 @@ import android.widget.TextView
 import android.widget.Toast
 
 /**
- * 赞赏码页（4.4.0 新增）。
+ * 赞赏码页(4.4.0 新增)。
  * 顶部标题「赞赏码」+ 作者说明，下面两个框分别是微信 / 支付宝，框里放各自的码。
- * 点框切换下方大图（四周留白、不铺满屏幕），再点一下放大到只有付款码本身。
+ * 点框切换下方大图(四周留白、不铺满屏幕)，再点一下放大到只有付款码本身。
  * 放大层不显示任何文字，方便别人直接扫码；点任意处或按返回键关闭。
  */
 class RewardActivity : Activity() {
@@ -70,7 +70,7 @@ class RewardActivity : Activity() {
         try {
             image?.setImageResource(res)
             zoomImage?.setImageResource(res)
-            label?.text = if (wechat) "（微信赞赏码）" else "（支付宝赞赏码）"
+            label?.text = if (wechat) "(微信赞赏码)" else "(支付宝赞赏码)"
             boxWechat?.setBackgroundResource(if (wechat) R.drawable.reward_box_on else R.drawable.reward_box)
             boxAlipay?.setBackgroundResource(if (wechat) R.drawable.reward_box else R.drawable.reward_box_on)
         } catch (e: Throwable) {
@@ -116,7 +116,7 @@ class RewardActivity : Activity() {
             }
             super.onGenericMotionEvent(event)
         } catch (e: Throwable) {
-            Log.w("RewardActivity", "表冠滚动失败（已忽略）", e)
+            Log.w("RewardActivity", "表冠滚动失败(已忽略)", e)
             false
         }
     }
@@ -146,7 +146,7 @@ class RewardActivity : Activity() {
             }
             super.dispatchKeyEvent(event)
         } catch (e: Throwable) {
-            Log.w("RewardActivity", "按键滚动失败（已忽略）", e)
+            Log.w("RewardActivity", "按键滚动失败(已忽略)", e)
             false
         }
     }

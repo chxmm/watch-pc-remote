@@ -16,10 +16,10 @@ import android.widget.TextView
 import android.widget.Toast
 
 /**
- * 应用内「查看更新日志」（8.7.0 新增）。
+ * 应用内「查看更新日志」(8.7.0 新增)。
  *
  * 联网优先：打开先用本地数据秒开，后台读网上 changelog.json，
- * 读到就从当前版本截取显示（来源标「在线」），读不到保留本地（来源标「本地」）。
+ * 读到就从当前版本截取显示(来源标「在线」)，读不到保留本地(来源标「本地」)。
  * 不跳浏览器、不需要手选版本，最上面是当前版本，越往下越新。
  */
 class ChangeLogActivity : Activity() {
@@ -37,7 +37,7 @@ class ChangeLogActivity : Activity() {
             crownScroll = CrownScrollHelper(this, settings)
             logScroll = findViewById(R.id.change_log_scroll)
 
-            // 先用本地数据秒开（最近 MAX_LOCAL_LOGS 个版本，8.9.0 起展示全部最近历史日志）
+            // 先用本地数据秒开(最近 MAX_LOCAL_LOGS 个版本，8.9.0 起展示全部最近历史日志)
             val curCode = ChangeLogData.logStartCode(this)
             val curName = ChangeLogData.logStartName(this)
             render(curName, curCode, ChangeLogData.ALL, fromRemote = false)
@@ -57,7 +57,7 @@ class ChangeLogActivity : Activity() {
         }
     }
 
-    /** 渲染：最近 10 个版本，最新在最上，逐版往下，标出「当前」与「最新」 */
+    /** 渲染：最近 MAX_LOCAL_LOGS 个版本，最新在最上，逐版往下，标出「当前」与「最新」 */
     private fun render(curName: String, curCode: Int, logs: List<ChangeLogData.VersionLog>, fromRemote: Boolean) {
         val list = findViewById<LinearLayout>(R.id.change_log_list) ?: return
         list.removeAllViews()
@@ -68,7 +68,7 @@ class ChangeLogActivity : Activity() {
             "最近 ${ordered.size} 个版本 · ${source}获取 · 最新在上"
 
         val latestCode = ordered.firstOrNull()?.versionCode ?: curCode
-        // 当前版本不在展示列表里（如模拟旧版本测试视图）时，把当前版本卡片补在最上面
+        // 当前版本不在展示列表里(如模拟旧版本测试视图)时，把当前版本卡片补在最上面
         val hasCur = ordered.any { it.versionCode == curCode }
         if (!hasCur) {
             val curLog = ChangeLogData.ALL.firstOrNull { it.versionCode == curCode }
@@ -97,7 +97,7 @@ class ChangeLogActivity : Activity() {
         }
     }
 
-    /** 一个版本卡片：标题（版本 + Build + 标记）+ 分条内容 */
+    /** 一个版本卡片：标题(版本 + Build + 标记)+ 分条内容 */
     private fun versionCard(
         versionName: String,
         build: Int?,
@@ -116,7 +116,7 @@ class ChangeLogActivity : Activity() {
             if (isLatest) append(" · 最新")
         }
         val title = TextView(this).apply {
-            text = "v$versionName" + (build?.let { "（Build $it）" } ?: "") + marks
+            text = "v$versionName" + (build?.let { "(Build $it)" } ?: "") + marks
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor(if (isCurrent) "#64B5F6" else "#FFFFFF"))
@@ -157,7 +157,7 @@ class ChangeLogActivity : Activity() {
             }
             super.onGenericMotionEvent(event)
         } catch (e: Throwable) {
-            Log.w("ChangeLogActivity", "表冠滚动失败（已忽略）", e)
+            Log.w("ChangeLogActivity", "表冠滚动失败(已忽略)", e)
             false
         }
     }
@@ -174,7 +174,7 @@ class ChangeLogActivity : Activity() {
             }
             super.dispatchKeyEvent(event)
         } catch (e: Throwable) {
-            Log.w("ChangeLogActivity", "按键滚动失败（已忽略）", e)
+            Log.w("ChangeLogActivity", "按键滚动失败(已忽略)", e)
             false
         }
     }
