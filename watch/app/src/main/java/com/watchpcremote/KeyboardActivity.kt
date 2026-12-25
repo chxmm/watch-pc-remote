@@ -176,10 +176,21 @@ class KeyboardActivity : Activity() {
     }
 
     /**
-     * 9.5.0 整行等高：先让按钮恢复 wrap_content 按各自内容测量，取该行实测最大高度，
-     * 再把该行三个按钮高度统一设为该值。这样：
-     *  - 全是短短语的行 → 按钮矮而紧凑(回到 9.2.0 之前的样子，不再固定 60dp 显空)；
-     *  - 有长短语换行的行 → 整行三个按钮一起等高拉长，顶边/水平中线/底边严格对齐，不浮动、不错行。
+     * 9.5.1 测试版：整行等高，根治「换行后按钮上下浮动 / 对不齐」。
+     *
+     * 网上对 LinearLayout 同行多行按钮错位的通用解法有两点：
+     *  1) 水平 LinearLayout 默认 baselineAligned=true，会把同行按钮「第一行文字基线」强行对齐，
+     *     只要有一格文字换行，整行其他格就会被基线一起拉偏（下坠 / 上下浮动）→ XML 已设 baselineAligned=false；
+     *  2) 旧版用 row.post 读 measuredHeight 属于异步时序，常读到上一帧的旧高度，导致「修了没效果」。
+     *
+     * 现在改为：首帧布局后(row.post)按该行真实宽度主动同步 measure 每个按钮，
+     * 取该行最大高度后用 minHeight 锁定三个按钮（layout_height 仍为 wrap_content）：
+     *  - 短短语行 → 保持 44dp 紧凑高度；
+     *  - 有长短语换行的行 → 整行一起等高拉长，任何重新测量都不会把按钮压矮，顶/底边严格齐平。
+     *
+     * 9.5.1 修复崩溃：上一版用 OnPreDrawListener 且缓存了 ViewTreeObserver 引用，
+     * 在回调里 removeOnPreDrawListener 时 observer 已 not alive，抛 IllegalStateException。
+     * 这里不再碰 ViewTreeObserver，改用 row.post 等布局完成后同步测量，绝不崩。
      */
     private fun alignPhraseRows() {
         val rows = listOf(
@@ -188,24 +199,33 @@ class KeyboardActivity : Activity() {
         )
         rows.forEach { (rowId, ids) ->
             val row = findViewById<LinearLayout>(rowId) ?: return@forEach
+            row.isBaselineAligned = false
             val btns = ids.mapNotNull { findViewById<Button>(it) }
             if (btns.isEmpty()) return@forEach
-            // 先恢复 wrap_content，避免上一次设定的固定高度影响本次测量
-            btns.forEach { b ->
-                b.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+            row.post { alignRowNow(row, btns) }
+        }
+    }
+
+    /** 按行内真实宽度同步测量，再用 minHeight 统一整行高度（不依赖 post 的异步时序） */
+    private fun alignRowNow(row: LinearLayout, btns: List<Button>) {
+        val baseMin = dp(44)
+        val margins = btns.sumOf { b ->
+            val lp = b.layoutParams as? LinearLayout.LayoutParams
+            (lp?.leftMargin ?: 0) + (lp?.rightMargin ?: 0)
+        }
+        val btnWidth = ((row.width - margins) / btns.size - 1).coerceAtLeast(dp(40))
+        val widthSpec = View.MeasureSpec.makeMeasureSpec(btnWidth, View.MeasureSpec.EXACTLY)
+        val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        // 先回到基准 minHeight，按真实宽度同步测量各自所需高度
+        btns.forEach { b ->
+            b.minHeight = baseMin
+            b.measure(widthSpec, heightSpec)
+        }
+        val maxH = (btns.maxOfOrNull { it.measuredHeight } ?: return).coerceAtLeast(baseMin)
+        btns.forEach { b ->
+            if (b.minHeight != maxH) {
+                b.minHeight = maxH
                 b.requestLayout()
-            }
-            // 等这一帧重新测量完成后再取最大高度并统一赋值
-            row.post {
-                val maxH = btns.maxOfOrNull { it.measuredHeight } ?: return@post
-                if (maxH <= 0) return@post
-                btns.forEach { b ->
-                    val lp = b.layoutParams
-                    if (lp.height != maxH) {
-                        lp.height = maxH
-                        b.layoutParams = lp
-                    }
-                }
             }
         }
     }

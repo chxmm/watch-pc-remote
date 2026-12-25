@@ -68,16 +68,19 @@
              按钮回到自适应高度(回到 9.2.0 之前较矮的样子，不再固定 60dp 显得空/拉长)，
              但由代码按「整行最高的一格」统一设置该行三个按钮高度：
              短文本行矮而紧凑，长文本换行时整行一起等高拉长，顶边/水平中线/底边严格对齐、不浮动不错行 -->
+        <!-- 9.5.1 测试：baselineAligned=false 禁用基线对齐，
+             避免某格文字换行时把同行其他按钮一起向下拉偏(下坠/错位) -->
         <LinearLayout
             android:id="@+id/phrase_row1"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
+            android:baselineAligned="false"
             android:orientation="horizontal">
 
-            <Button android:id="@+id/phrase1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="44dp" android:minWidth="0dp" android:gravity="center" android:maxLines="4" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
-            <Button android:id="@+id/phrase2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="44dp" android:minWidth="0dp" android:gravity="center" android:maxLines="4" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
-            <Button android:id="@+id/phrase3" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="44dp" android:minWidth="0dp" android:gravity="center" android:maxLines="4" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
+            <Button android:id="@+id/phrase1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="44dp" android:minWidth="0dp" android:gravity="center" android:maxLines="4" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
+            <Button android:id="@+id/phrase2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="44dp" android:minWidth="0dp" android:gravity="center" android:maxLines="4" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
+            <Button android:id="@+id/phrase3" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="44dp" android:minWidth="0dp" android:gravity="center" android:maxLines="4" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
         </LinearLayout>
 
         <LinearLayout
@@ -85,11 +88,12 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
+            android:baselineAligned="false"
             android:orientation="horizontal">
 
-            <Button android:id="@+id/phrase4" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="44dp" android:minWidth="0dp" android:gravity="center" android:maxLines="4" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
-            <Button android:id="@+id/phrase5" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="44dp" android:minWidth="0dp" android:gravity="center" android:maxLines="4" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
-            <Button android:id="@+id/phrase6" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="44dp" android:minWidth="0dp" android:gravity="center" android:maxLines="4" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
+            <Button android:id="@+id/phrase4" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="44dp" android:minWidth="0dp" android:gravity="center" android:maxLines="4" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
+            <Button android:id="@+id/phrase5" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="44dp" android:minWidth="0dp" android:gravity="center" android:maxLines="4" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
+            <Button android:id="@+id/phrase6" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="44dp" android:minWidth="0dp" android:gravity="center" android:maxLines="4" android:ellipsize="end" android:paddingStart="2dp" android:paddingEnd="2dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:textSize="11sp" android:textColor="#FFFFFF" />
         </LinearLayout>
 
         <Button

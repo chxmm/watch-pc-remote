@@ -1,6 +1,9 @@
 package com.watchpcremote
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -13,6 +16,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 
 /**
  * 应用入口(只做两件事)：
@@ -110,6 +114,23 @@ class LauncherActivity : Activity() {
             }
         }
 
+        // 9.5.1：清除日志上方增加「复制日志」，一键把完整崩溃堆栈复制到剪贴板，方便反馈
+        val copy = Button(this).apply {
+            this.text = "复制日志"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            background = roundBg("#3A7D5C")
+            setOnClickListener {
+                try {
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("崩溃日志", text))
+                    Toast.makeText(this@LauncherActivity, "日志已复制", Toast.LENGTH_SHORT).show()
+                } catch (t: Throwable) {
+                    Toast.makeText(this@LauncherActivity, "复制失败，请长按日志手动选中", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
         val clear = Button(this).apply {
             this.text = "清除日志"
             setTextColor(Color.WHITE)
@@ -127,6 +148,7 @@ class LauncherActivity : Activity() {
         root.addView(title, matchWrap())
         root.addView(body, matchWrap())
         root.addView(retry, matchFixed(dp(44)))
+        root.addView(copy, matchFixed(dp(44)))
         root.addView(clear, matchFixed(dp(44)))
         scroll.addView(root)
         setContentView(scroll)

@@ -6,6 +6,7 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -32,6 +33,8 @@ class RewardActivity : Activity() {
     private var boxWechat: LinearLayout? = null
     private var boxAlipay: LinearLayout? = null
     private var currentWechat = true
+    /** 放大前的窗口亮度，用于关闭放大后恢复，避免退出后一直最亮耗电 */
+    private var savedBrightness: Float? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,9 +81,15 @@ class RewardActivity : Activity() {
         }
     }
 
+    /** 点一下放大：把屏幕亮度拉到最高并保持常亮，方便别人用手机扫码；关闭后恢复原亮度 */
     private fun showZoom() {
         try {
             zoom?.visibility = View.VISIBLE
+            val attrs = window.attributes
+            if (savedBrightness == null) savedBrightness = attrs.screenBrightness
+            attrs.screenBrightness = 1f
+            window.attributes = attrs
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } catch (e: Throwable) {
             Log.w("RewardActivity", "放大失败", e)
         }
@@ -89,9 +98,30 @@ class RewardActivity : Activity() {
     private fun hideZoom() {
         try {
             zoom?.visibility = View.GONE
+            restoreBrightness()
         } catch (e: Throwable) {
             Log.w("RewardActivity", "关闭放大失败", e)
         }
+    }
+
+    /** 恢复放大前的窗口亮度，并清掉常亮标志 */
+    private fun restoreBrightness() {
+        try {
+            savedBrightness?.let {
+                val attrs = window.attributes
+                attrs.screenBrightness = it
+                window.attributes = attrs
+                savedBrightness = null
+            }
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } catch (e: Throwable) {
+            Log.w("RewardActivity", "恢复屏幕亮度失败", e)
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        restoreBrightness()
     }
 
     /** 圆屏模式：内容上下左右留出间距 */
