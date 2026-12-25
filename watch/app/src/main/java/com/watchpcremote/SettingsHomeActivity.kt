@@ -123,6 +123,7 @@ class SettingsHomeActivity : Activity() {
             bindFeedback()
             bindCheckUpdate()
             bindLogsCard()
+            bindBackupCard()
             applyRoundPadding()
         } catch (e: Throwable) {
             Log.e("SettingsHomeActivity", "设置首页加载失败", e)
@@ -214,6 +215,21 @@ class SettingsHomeActivity : Activity() {
             }
         } catch (e: Throwable) {
             Log.w("SettingsHomeActivity", "绑定更新日志卡片失败", e)
+        }
+    }
+
+    /** 9.4.1：备份与恢复卡片(常驻)——点进去导入/导出全部设置 */
+    private fun bindBackupCard() {
+        try {
+            findViewById<View>(R.id.home_backup_card)?.setOnClickListener {
+                try {
+                    startActivity(Intent(this, BackupActivity::class.java))
+                } catch (e: Throwable) {
+                    Log.e("SettingsHomeActivity", "打开备份页失败", e)
+                }
+            }
+        } catch (e: Throwable) {
+            Log.w("SettingsHomeActivity", "绑定备份卡片失败", e)
         }
     }
 

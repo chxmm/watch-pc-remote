@@ -12,6 +12,7 @@ import android.util.Log
 import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.Button
@@ -89,7 +90,26 @@ class KeyboardActivity : Activity() {
             startActivity(Intent(this, ShortcutsActivity::class.java))
         }
 
+        applyRoundPadding()
         refreshPhrases()
+    }
+
+    /**
+     * 9.5.0 圆屏模式留白：
+     *  - 顶部加大留白，避免输入框第一行(如长 IP)被圆屏顶弧裁掉；
+     *  - 左右加大留白，让输入框连自带的下划线一起缩进圆屏安全区：
+     *    下划线宽度天然等于输入框宽度，输入框多长横线就多长、左右对齐，不再伸到圆屏左边外；
+     *  - 关闭圆屏模式时恢复原来的 10dp，完全保持现状。
+     */
+    private fun applyRoundPadding() {
+        try {
+            val root = findViewById<View>(R.id.keyboard_root) ?: return
+            val padH = dp(if (Settings(this).roundMode) 28 else 10)
+            val padV = dp(if (Settings(this).roundMode) 40 else 10)
+            root.setPadding(padH, padV, padH, padV)
+        } catch (e: Throwable) {
+            Log.w("KeyboardActivity", "应用圆屏留白失败", e)
+        }
     }
 
     private fun loadPhrases(): MutableList<String> =
@@ -147,6 +167,43 @@ class KeyboardActivity : Activity() {
                         }
                     } else {
                         editText.append(phrase)
+                    }
+                }
+            }
+        }
+        // 9.5.0：按每行最高的一格统一该行三个按钮高度，保证短文本矮、长文本整行一起拉长且严格对齐
+        alignPhraseRows()
+    }
+
+    /**
+     * 9.5.0 整行等高：先让按钮恢复 wrap_content 按各自内容测量，取该行实测最大高度，
+     * 再把该行三个按钮高度统一设为该值。这样：
+     *  - 全是短短语的行 → 按钮矮而紧凑(回到 9.2.0 之前的样子，不再固定 60dp 显空)；
+     *  - 有长短语换行的行 → 整行三个按钮一起等高拉长，顶边/水平中线/底边严格对齐，不浮动、不错行。
+     */
+    private fun alignPhraseRows() {
+        val rows = listOf(
+            R.id.phrase_row1 to listOf(R.id.phrase1, R.id.phrase2, R.id.phrase3),
+            R.id.phrase_row2 to listOf(R.id.phrase4, R.id.phrase5, R.id.phrase6)
+        )
+        rows.forEach { (rowId, ids) ->
+            val row = findViewById<LinearLayout>(rowId) ?: return@forEach
+            val btns = ids.mapNotNull { findViewById<Button>(it) }
+            if (btns.isEmpty()) return@forEach
+            // 先恢复 wrap_content，避免上一次设定的固定高度影响本次测量
+            btns.forEach { b ->
+                b.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                b.requestLayout()
+            }
+            // 等这一帧重新测量完成后再取最大高度并统一赋值
+            row.post {
+                val maxH = btns.maxOfOrNull { it.measuredHeight } ?: return@post
+                if (maxH <= 0) return@post
+                btns.forEach { b ->
+                    val lp = b.layoutParams
+                    if (lp.height != maxH) {
+                        lp.height = maxH
+                        b.layoutParams = lp
                     }
                 }
             }
@@ -333,7 +390,12 @@ class KeyboardActivity : Activity() {
     }
 
     companion object {
-        /** 9.2.0：滚动彻底停下后再等这么久才接受短语点击，滤掉滑动/惯性尾巴的误触 */
-        private const val SCROLL_SETTLE_MS = 300L
+        /**
+         * 9.5.0：从 300ms 缩短到 100ms。
+         * 静止点按本身不会刷新 lastScrollTimeMs，本来就是点一下立刻发送；
+         * 这 100ms 只用于滤掉「正在拖动/惯性滚动最后一帧」的误触，几乎无感，
+         * 兼顾「点一下就发」与「上下滑不误发」。
+         */
+        private const val SCROLL_SETTLE_MS = 100L
     }
 }

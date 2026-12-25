@@ -18,6 +18,9 @@
 
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- 9.4.1 备份：Android 9 及更早写公共下载目录需要存储权限；Android 10+ 走 MediaStore 免权限 -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <!-- 5.4.0 检查更新：联网读取版本信息并下载 APK -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -78,5 +81,7 @@
         <activity android:name=".GuideActivity" android:exported="false" />
         <!-- 8.7.0 应用内查看更新日志 -->
         <activity android:name=".ChangeLogActivity" android:exported="false" />
+        <!-- 9.4.1 备份与恢复 -->
+        <activity android:name=".BackupActivity" android:exported="false" />
     </application>
 </manifest>

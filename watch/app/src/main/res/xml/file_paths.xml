@@ -2,4 +2,7 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- 检查更新下载的 APK 放在 cacheDir 下，通过 FileProvider 供系统安装器读取 -->
     <cache-path name="update_apk" path="." />
+    <!-- 9.4.1 备份文件分享：App 专属外部目录 / 内部目录 -->
+    <external-files-path name="backup_ext" path="." />
+    <files-path name="backup_internal" path="." />
 </paths>

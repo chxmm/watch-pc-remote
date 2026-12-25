@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 9.4.1 备份与恢复页：导出/导入全部设置、快捷短语、快捷键、蓝牙设备 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ScrollView
+        android:id="@+id/backup_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:id="@+id/backup_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="10dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="备份与恢复"
+                android:textSize="17sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF"
+                android:layout_marginBottom="4dp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="备份全部设置/短语/快捷键，换表或清数据后可恢复"
+                android:textSize="9sp"
+                android:textColor="#9AA7BD"
+                android:layout_marginBottom="12dp" />
+
+            <!-- 导出：文件 -->
+            <LinearLayout
+                android:id="@+id/backup_export_file"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/card_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:padding="12dp"
+                android:layout_marginBottom="8dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="导出到文件"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:textColor="#64B5F6"
+                    android:singleLine="true"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="存到 下载/腕上PC/备份/，可分享"
+                    android:textSize="9sp"
+                    android:textColor="#B0B0B0"
+                    android:singleLine="true"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+            </LinearLayout>
+
+            <!-- 导出：文本 -->
+            <LinearLayout
+                android:id="@+id/backup_export_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/card_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:padding="12dp"
+                android:layout_marginBottom="8dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="导出为文本"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:textColor="#64B5F6"
+                    android:singleLine="true"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="复制备份文本，粘贴到备忘录保存"
+                    android:textSize="9sp"
+                    android:textColor="#B0B0B0"
+                    android:singleLine="true"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+            </LinearLayout>
+
+            <!-- 导入：文件 -->
+            <LinearLayout
+                android:id="@+id/backup_import_file"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/card_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:padding="12dp"
+                android:layout_marginBottom="8dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="从文件导入"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:textColor="#81C784"
+                    android:singleLine="true"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="读 下载/腕上PC/备份/ 或自选文件"
+                    android:textSize="9sp"
+                    android:textColor="#B0B0B0"
+                    android:singleLine="true"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+            </LinearLayout>
+
+            <!-- 导入：文本 -->
+            <LinearLayout
+                android:id="@+id/backup_import_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/card_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:padding="12dp"
+                android:layout_marginBottom="12dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="从文本导入"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:textColor="#81C784"
+                    android:singleLine="true"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="粘贴备份文本恢复全部设置"
+                    android:textSize="9sp"
+                    android:textColor="#B0B0B0"
+                    android:singleLine="true"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/backup_back"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/btn_round"
+                android:text="返回"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp" />
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>

@@ -365,6 +365,43 @@
                 android:ellipsize="end" />
         </LinearLayout>
 
+        <!-- 9.4.1 备份与恢复入口：位于「查看历史更新日志」与「反馈」之间，点进去可导入/导出全部设置 -->
+        <LinearLayout
+            android:id="@+id/home_backup_card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical"
+            android:background="@drawable/card_bg"
+            android:clickable="true"
+            android:focusable="true"
+            android:padding="12dp">
+
+            <TextView
+                android:id="@+id/home_backup_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="备份"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="#64B5F6"
+                android:singleLine="true"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/home_backup_sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:text="导出/导入全部设置，换表或清数据用"
+                android:textSize="9sp"
+                android:textColor="#B0B0B0"
+                android:singleLine="true"
+                android:maxLines="1"
+                android:ellipsize="end" />
+        </LinearLayout>
+
         <!-- 8.0.0 反馈卡片：邮箱从关于卡片移到这里，QQ 群号在下方；位于赞赏码入口之上。
              按钮用与卡片同宽的全宽(比赞赏码窄条宽一点，跟正常按钮一样宽)。 -->
         <LinearLayout
