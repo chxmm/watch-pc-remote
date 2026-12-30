@@ -44,11 +44,12 @@ import java.util.Locale
  *   - watchpc_pinned_devices  置顶的蓝牙设备
  *
  * 导出两种通道：
- *   ① 文件：优先经 MediaStore.Downloads 写到 下载/腕上PC/备份/（Android 10+ 免权限），
- *      失败退回 getExternalFilesDir(DIRECTORY_DOWNLOADS)/腕上PC/备份/，并可一键分享出去；
+ *   ① 文件：优先经 MediaStore.Downloads 写到 下载/腕控PC/备份/（Android 10+ 免权限），
+ *      失败退回 getExternalFilesDir(DIRECTORY_DOWNLOADS)/腕控PC/备份/，并可一键分享出去；
  *   ② 文本：生成 JSON 复制到剪贴板 + 弹窗显示全文(可长按全选复制)。
  * 导入两种通道：
- *   ① 文件：列出 下载/腕上PC/备份/ 与本 App 目录里的备份文件供选，另提供系统文件选择器(SAF)；
+ *   ① 文件：列出 下载/腕控PC/备份/ 与本 App 目录里的备份文件供选（同时兼容旧目录 下载/腕上PC/备份/），
+ *      另提供系统文件选择器(SAF)；
  *   ② 文本：粘贴备份 JSON 恢复。
  *
  * 全程 try-catch 兜底：Wear OS 上公共目录/文件选择器常受限，任何一条路失败都能用文本方式完成。
@@ -62,7 +63,9 @@ class BackupActivity : Activity() {
     companion object {
         private const val TAG = "BackupActivity"
         private const val FORMAT = "watchpc_backup_v1"
-        private const val BACKUP_DIR_NAME = "腕上PC/备份"
+        /** 9.9.0：备份目录改用 APP 名字「腕控PC」，旧目录保留只读兼容 */
+        private const val BACKUP_DIR_NAME = "腕控PC/备份"
+        private const val LEGACY_BACKUP_DIR_NAME = "腕上PC/备份"
         private const val REQ_STORAGE = 2001
         private const val REQ_OPEN_FILE = 2002
         private const val REQ_IMPORT_STORAGE = 2003
@@ -235,7 +238,8 @@ class BackupActivity : Activity() {
             Toast.makeText(this, "生成备份失败", Toast.LENGTH_LONG).show()
             return
         }
-        val name = "腕上鼠标备份_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".json"
+        // 9.9.0：新备份文件名「时间戳在前 + 下划线 + 腕控PC备份」，按时间排序更容易找；旧备份仍可正常导入
+        val name = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + "_腕控PC备份.json"
         // Android 10+ 用 MediaStore 写公共下载目录，无需存储权限
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val uri = writeToDownloadsViaMediaStore(name, json)
@@ -459,7 +463,7 @@ class BackupActivity : Activity() {
         return uris.firstOrNull()
     }
 
-    /** 递归列 SAF 目录树里的 .json 备份，最多 3 层，优先「腕上PC/备份」子目录 */
+    /** 递归列 SAF 目录树里的 .json 备份，最多 3 层，优先「腕控PC/备份」子目录 */
     private fun collectBackupsFromTree(treeUri: Uri): List<BackupItem> {
         val result = mutableListOf<BackupItem>()
         val treeRoot = try { DocumentsContract.getTreeDocumentId(treeUri) } catch (e: Throwable) { return result }
@@ -521,6 +525,14 @@ class BackupActivity : Activity() {
         return result
     }
 
+    /** 列出目录内候选备份文件（跳过隐藏探针），供导入扫描合并排序 */
+    private fun listBackupFiles(dir: File): List<File> =
+        try {
+            dir.listFiles()?.filter { it.isFile && !it.name.startsWith(".") } ?: emptyList()
+        } catch (e: Throwable) {
+            emptyList()
+        }
+
     private fun importFromFile() {
         val candidates = mutableListOf<BackupItem>()
         // 9.6.15：隐藏探针「有则删除 → 重新写入 → 再列目录」闭环实测，并把路径与列到的文件带回来
@@ -543,30 +555,27 @@ class BackupActivity : Activity() {
                 }
             }
         }
-        // 2) 探针实测通过时直接列 下载/腕上PC/备份/，不限扩展名，覆盖文件管理器里能看到的所有来源备份
+        // 2) 探针实测通过时直接列 下载/腕控PC/备份/ 与旧目录 下载/腕上PC/备份/，
+        //    不限扩展名，覆盖文件管理器里能看到的所有来源备份（9.9.0 起旧目录只读兼容）
+        val diskFiles = mutableListOf<File>()
         if (probe.ok) {
             @Suppress("DEPRECATION")
-            val dir = File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                BACKUP_DIR_NAME
-            )
-            dir.listFiles()?.filter { it.isFile && !it.name.startsWith(".") }
-                ?.sortedByDescending { it.lastModified() }?.forEach { f ->
-                    val text = try { f.readText() } catch (e: Throwable) { "" }
-                    if (isBackupJson(text) && candidates.none { c -> c.content == text }) {
-                        candidates.add(BackupItem(f.name, text) { f.delete() })
-                    }
-                }
-        }
-        // 3) App 专属目录（始终可读）
-        val appDir = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir, BACKUP_DIR_NAME)
-        appDir.listFiles()?.filter { it.isFile && !it.name.startsWith(".") }
-            ?.sortedByDescending { it.lastModified() }?.forEach { f ->
-                val text = try { f.readText() } catch (e: Throwable) { "" }
-                if (isBackupJson(text) && candidates.none { c -> c.content == text }) {
-                    candidates.add(BackupItem(f.name, text) { f.delete() })
-                }
+            val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            listOf(BACKUP_DIR_NAME, LEGACY_BACKUP_DIR_NAME).forEach { sub ->
+                diskFiles += listBackupFiles(File(downloads, sub))
             }
+        }
+        // 3) App 专属目录（始终可读，同时兼容旧子目录）
+        val appRoot = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir
+        listOf(BACKUP_DIR_NAME, LEGACY_BACKUP_DIR_NAME).forEach { sub ->
+            diskFiles += listBackupFiles(File(appRoot, sub))
+        }
+        diskFiles.sortedByDescending { it.lastModified() }.forEach { f ->
+            val text = try { f.readText() } catch (e: Throwable) { "" }
+            if (isBackupJson(text) && candidates.none { c -> c.content == text }) {
+                candidates.add(BackupItem(f.name, text) { f.delete() })
+            }
+        }
 
         val hasAccess = probe.ok || treeUri != null
         showBackupListDialog(candidates, hasAccess, probe, treeUri)
