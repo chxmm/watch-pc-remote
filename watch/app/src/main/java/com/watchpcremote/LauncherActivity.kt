@@ -8,6 +8,8 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -28,6 +30,10 @@ import android.widget.Toast
  */
 class LauncherActivity : Activity() {
 
+    private val startupHandler = Handler(Looper.getMainLooper())
+    private var recoveryShown = false
+    private var showCrashPageMode = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         var superError: Throwable? = null
         try {
@@ -45,6 +51,7 @@ class LauncherActivity : Activity() {
         }
 
         if (superError != null) {
+            showCrashPageMode = true
             try {
                 showCrashPage(crash ?: android.util.Log.getStackTraceString(superError))
             } catch (t: Throwable) {
@@ -54,20 +61,75 @@ class LauncherActivity : Activity() {
         }
 
         if (crash.isNullOrBlank()) {
+            // 9.6.17：立即绘制黑底视图顶掉系统 splash，并设 1.2 秒兜底恢复入口
+            try {
+                setContentView(View(this).apply { setBackgroundColor(Color.BLACK) })
+            } catch (ignored: Throwable) {
+            }
             goMain()
+            scheduleRecoveryCheck()
         } else {
+            showCrashPageMode = true
             showCrashPage(crash)
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // 9.6.17：从系统权限弹窗/设置页返回时，若主页仍未进入，补一次自愈检查
+        if (!showCrashPageMode && !MainActivity.entered && !recoveryShown && !isFinishing) {
+            scheduleRecoveryCheck()
+        }
+    }
+
+    private fun scheduleRecoveryCheck() {
+        startupHandler.removeCallbacks(recoveryCheck)
+        startupHandler.postDelayed(recoveryCheck, 1_200L)
+    }
+
+    private val recoveryCheck = Runnable {
+        if (!isFinishing && !isDestroyed && !MainActivity.entered) showRecoveryPage()
+    }
+
     private fun goMain() {
         try {
+            // 9.6.11：不再加 FLAG_ACTIVITY_CLEAR_TASK，避免与 Wear OS 任务移除事务冲突
             startActivity(Intent(this, MainActivity::class.java))
             finish()
         } catch (t: Throwable) {
             CrashHandler.record("启动主界面", t)
             showCrashPage("启动主界面失败：\n" + android.util.Log.getStackTraceString(t))
         }
+    }
+
+    /** 启动事务卡住时的可点击恢复页，避免用户只能一直停在图标画面 */
+    private fun showRecoveryPage() {
+        if (recoveryShown || isFinishing || isDestroyed || MainActivity.entered) return
+        recoveryShown = true
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.BLACK)
+        }
+        val hint = TextView(this).apply {
+            text = "启动较慢，点下方重新进入"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(14))
+        }
+        val retry = Button(this).apply {
+            text = "重新进入"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            background = roundBg("#2F6FED")
+            setOnClickListener { goMain() }
+        }
+        box.addView(hint, matchWrap())
+        box.addView(retry, matchFixed(dp(46)))
+        try { setContentView(box) } catch (ignored: Throwable) {}
     }
 
     /** 纯代码构建的崩溃展示页：黑底、小字、可滚动、可选中复制 */

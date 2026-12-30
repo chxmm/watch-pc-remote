@@ -681,6 +681,138 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
+        <!-- 9.7.0：锁屏与安全 → 高级设置下面一项：熄屏后自动锁电脑(默认关，需 App 后台运行) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:baselineAligned="false">
+
+            <Button
+                android:id="@+id/row_screen_off_auto_lock"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="52dp"
+                android:textSize="11sp"
+                android:maxLines="2"
+                android:singleLine="false"
+                android:gravity="center"
+                android:lineSpacingExtra="1dp"
+                android:background="@drawable/btn_round"
+                android:textColor="#FFFFFF"
+                android:paddingTop="5dp"
+                android:paddingBottom="5dp"/>
+
+            <TextView
+                android:id="@+id/help_screen_off_auto_lock"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/help_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="?"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:baselineAligned="false">
+
+            <Button
+                android:id="@+id/row_screen_off_lock_delay"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="52dp"
+                android:textSize="11sp"
+                android:maxLines="2"
+                android:singleLine="false"
+                android:gravity="center"
+                android:lineSpacingExtra="1dp"
+                android:background="@drawable/btn_round"
+                android:textColor="#FFFFFF"
+                android:paddingTop="5dp"
+                android:paddingBottom="5dp"/>
+
+            <TextView
+                android:id="@+id/help_screen_off_lock_delay"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/help_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="?"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- 9.6.2：熄屏锁屏方式，点进去单选「锁屏 Win+L」或「跟随锁屏按钮」 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:baselineAligned="false">
+
+            <Button
+                android:id="@+id/row_screen_off_lock_mode"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="52dp"
+                android:textSize="11sp"
+                android:maxLines="2"
+                android:singleLine="false"
+                android:gravity="center"
+                android:lineSpacingExtra="1dp"
+                android:background="@drawable/btn_round"
+                android:textColor="#FFFFFF"
+                android:paddingTop="5dp"
+                android:paddingBottom="5dp"/>
+
+            <TextView
+                android:id="@+id/help_screen_off_lock_mode"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/help_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="?"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- 9.6.24：锁屏与安全最底部，熄屏守护测试(只走倒计时不发送任何锁屏键) -->
+        <Button
+            android:id="@+id/row_screen_off_guard_test"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="熄屏守护测试(20秒)"
+            android:textSize="11sp"
+            android:background="@drawable/btn_round"
+            android:textColor="#FFFFFF"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

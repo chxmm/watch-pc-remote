@@ -48,6 +48,7 @@ class BluetoothActivity : Activity() {
     private lateinit var hid: HidDeviceManager
     private lateinit var settings: Settings
     private lateinit var statusText: TextView
+    private lateinit var deviceNameText: TextView
     private lateinit var listUnpaired: LinearLayout
     private lateinit var listPaired: LinearLayout
     private lateinit var titleUnpaired: TextView
@@ -171,10 +172,13 @@ class BluetoothActivity : Activity() {
         setContentView(R.layout.activity_bluetooth)
         settings = Settings(this)
         hid = HidDeviceManager.get(this)
+        // 9.6.18：进蓝牙页先确保 HID SDP 注册在，避免电脑配对时扫不到 HID 鼠标/键盘
+        hid.ensureRegistered()
         // v8.3.0：注册统一由 App 的前台计数管理
         hid.addConnectionListener(connectionListener)
 
         statusText = findViewById(R.id.bt_status)
+        deviceNameText = findViewById(R.id.bt_device_name)
         listUnpaired = findViewById(R.id.list_unpaired)
         listPaired = findViewById(R.id.list_paired)
         titleUnpaired = findViewById(R.id.title_unpaired)
@@ -220,12 +224,17 @@ class BluetoothActivity : Activity() {
             ActivityCompat.requestPermissions(this, missing.toTypedArray(), 300)
             return
         }
+        hid.ensureRegistered()
         loadPaired()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 300) loadPaired()
+        if (requestCode == 300) {
+            // 9.6.18：蓝牙权限刚授予时立即补注册 HID（此前一次失败会永久不再注册）
+            hid.ensureRegistered()
+            loadPaired()
+        }
     }
 
     /** 圆屏模式：上下/左右留白，避免被圆形屏幕边缘裁切 */
@@ -284,22 +293,51 @@ class BluetoothActivity : Activity() {
 
     // ---------------- 已配对设备(下半区) ----------------
 
+    /** 9.6.20：仅检测到小米/红米手表时才追加「(小米手表名称为未知设备)」说明 */
+    private fun isXiaomiWatch(): Boolean {
+        return try {
+            val info = listOf(Build.MANUFACTURER, Build.BRAND, Build.MODEL, Build.PRODUCT, Build.HARDWARE)
+                .filterNotNull().joinToString(" ").lowercase()
+            info.contains("xiaomi") || info.contains("redmi") ||
+                info.contains("小米") || info.contains("红米")
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
+    /** 9.6.21：顶部状态居中；HID 未注册标红并提示重进本界面 */
+    private fun setStatus(text: String, red: Boolean = false) {
+        statusText.text = text
+        statusText.setTextColor(if (red) Color.parseColor("#FF5252") else Color.parseColor("#FFFFFF"))
+    }
+
     private fun loadPaired() {
         applyRoundPadding()
         val ad = adapter
         if (ad == null) {
-            statusText.text = "本机不支持蓝牙"
+            setStatus("本机不支持蓝牙")
+            deviceNameText.visibility = View.GONE
             return
         }
         if (!ad.isEnabled) {
-            statusText.text = "蓝牙未开启"
+            setStatus("蓝牙未开启")
+            deviceNameText.visibility = View.GONE
             btnScan.text = "开启蓝牙"
             listPaired.removeAllViews()
             return
         }
         btnScan.text = if (scanning) "停止扫描" else "扫描附近设备"
 
-        statusText.text = "本机名称：" + (try { ad.name } catch (e: SecurityException) { "未知" })
+        // 9.6.21：顶部只显示 HID 注册状态（居中）；未注册标红并提示重进本界面
+        val registered = hid.registered.value
+        setStatus(
+            if (registered) "HID已注册" else "HID未注册 (请重进本界面)",
+            red = !registered
+        )
+        val localName = try { ad.name } catch (e: SecurityException) { "未知" } ?: "未知"
+        deviceNameText.text = "本机名称：$localName" +
+            if (isXiaomiWatch()) " (小米手表名称为未知设备)" else ""
+        deviceNameText.visibility = View.VISIBLE
 
         val bonded: Set<BluetoothDevice> = try {
             ad.bondedDevices ?: emptySet()
@@ -476,6 +514,7 @@ class BluetoothActivity : Activity() {
             return
         }
         registerReceiverIfNeeded()
+        hid.ensureRegistered()
         // 每次重新扫描先清空旧结果，避免上一轮的弱信号设备残留
         scanned.clear()
         renderHandler.removeCallbacksAndMessages(null)
@@ -486,7 +525,7 @@ class BluetoothActivity : Activity() {
             val ok = ad.startDiscovery()
             scanning = ok
             btnScan.text = if (ok) "停止扫描" else "扫描附近设备"
-            statusText.text = if (ok) "正在扫描附近设备…(发现后按信号强弱排序)" else "扫描启动失败，请检查蓝牙与权限"
+            setStatus(if (ok) "正在扫描附近设备…(发现后按信号强弱排序)" else "扫描启动失败，请检查蓝牙与权限")
             if (ok) listUnpaired.addView(hint("搜索中…"))
         } catch (e: SecurityException) {
             toast("缺少扫描权限")
@@ -497,11 +536,11 @@ class BluetoothActivity : Activity() {
         try { adapter?.cancelDiscovery() } catch (e: SecurityException) { }
         scanning = false
         btnScan.text = "扫描附近设备"
-        statusText.text = if (scanned.isEmpty()) {
+        setStatus(if (scanned.isEmpty()) {
             "已停止扫描，未发现设备"
         } else {
             "已停止扫描，发现 ${scanned.size} 个设备(已按信号排序)"
-        }
+        })
         // 停止时再刷一次，确保最终顺序一定是按信号从强到弱
         renderScanned()
     }
@@ -520,15 +559,17 @@ class BluetoothActivity : Activity() {
                         scanning = false
                         btnScan.text = "扫描附近设备"
                         renderScanned()
-                        statusText.text = if (scanned.isEmpty()) {
+                        setStatus(if (scanned.isEmpty()) {
                             "未发现附近设备"
                         } else {
                             "扫描结束，发现 ${scanned.size} 个设备(已按信号排序)"
-                        }
+                        })
                     }
                     BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
                         val device = getDeviceExtra(intent)
                         val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
+                        // 9.6.18：配对期间确保 HID SDP 记录存在，电脑端才能识别为鼠标/键盘
+                        hid.ensureRegistered()
                         when (state) {
                             BluetoothDevice.BOND_BONDED -> {
                                 // 配对成功：清除超时计时，同步扫描区状态后刷新列表
@@ -668,6 +709,7 @@ class BluetoothActivity : Activity() {
                             }
                         } else {
                             try {
+                                hid.ensureRegistered()
                                 val ok = item.device.createBond()
                                 if (ok) {
                                     // 启动 30 秒超时：部分系统配对对话框不弹会卡在 BONDING

@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.annotation.RequiresApi
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.text.InputType
 import android.util.Log
@@ -64,6 +65,10 @@ class BackupActivity : Activity() {
         private const val BACKUP_DIR_NAME = "腕上PC/备份"
         private const val REQ_STORAGE = 2001
         private const val REQ_OPEN_FILE = 2002
+        private const val REQ_IMPORT_STORAGE = 2003
+        // 9.6.16：若 Wear OS 系统仍不提供文件权限入口，可用第三方权限工具或 ADB 授权
+        private const val ADB_OPS_CMD = "adb shell appops set com.watchpcremote MANAGE_EXTERNAL_STORAGE allow"
+        private const val ADB_GRANT_CMD = "adb shell pm grant com.watchpcremote android.permission.READ_EXTERNAL_STORAGE"
         private val PREFS = arrayOf(
             "watchpc", "shortcuts", "watchpc_hidden_devices", "watchpc_pinned_devices"
         )
@@ -77,6 +82,8 @@ class BackupActivity : Activity() {
 
     /** 当前显示的备份列表对话框（点删除时先关掉，避免与确认框叠加） */
     private var listDlg: AlertDialog? = null
+    /** 9.6.12：导入弹窗是否打开，授权返回后据此自动重扫 */
+    private var importDialogOpen = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -98,6 +105,12 @@ class BackupActivity : Activity() {
             Toast.makeText(this, "备份页出错：" + (e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
             finish()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 9.6.12：从系统「所有文件访问权限」设置页返回后自动重扫，立即显示扫到的备份
+        if (importDialogOpen) importFromFile()
     }
 
     // ---------------- 序列化 ----------------
@@ -384,13 +397,144 @@ class BackupActivity : Activity() {
     /** 一个可导入/可删除的备份条目 */
     private data class BackupItem(val display: String, val content: String, val delete: () -> Boolean)
 
+    /** 9.6.15：权限实测结果，带目录路径与实际列到的文件，便于在界面上直观确认 */
+    private data class AccessProbe(
+        val ok: Boolean,
+        val dirPath: String,
+        val visibleNames: List<String>,
+        val probeRecreated: Boolean
+    )
+
+    /**
+     * 9.6.12/9.6.15：用点开头的隐藏探针 `.watchpc_probe` 真正测读写权限：
+     * 检测到就先删掉，再重新写入，再列目录确认，而不是只看文件是否存在或 SDK 版本猜权限。
+     * 同时把实际扫描的路径和列到的文件名一并带回来展示，方便用户核对。
+     */
+    private fun probeDownloadAccess(): AccessProbe {
+        val dir = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            BACKUP_DIR_NAME
+        )
+        val path = try { dir.absolutePath } catch (e: Throwable) { "下载/$BACKUP_DIR_NAME" }
+        return try {
+            var recreated = false
+            var deleted = false
+            if (!dir.exists()) dir.mkdirs()
+            val probe = File(dir, ".watchpc_probe")
+            if (probe.exists()) {
+                deleted = try { probe.delete() } catch (e: Throwable) { false }
+            }
+            // 删掉后重新创建：能重建才证明当前确实有写入权
+            try {
+                probe.writeText("ok")
+                recreated = probe.exists()
+            } catch (e: Throwable) {
+                Log.w(TAG, "重建权限探针失败(无写入权限)", e)
+            }
+            val names = dir.list() ?: return AccessProbe(false, path, emptyList(), recreated)
+            val visible = names.filter { !it.startsWith(".") }.sorted()
+            val canListProbe = names.contains(".watchpc_probe")
+            val ok = (recreated || deleted) && (canListProbe || visible.isNotEmpty())
+            AccessProbe(ok, path, visible, recreated)
+        } catch (e: Throwable) {
+            Log.w(TAG, "文件权限探测失败", e)
+            AccessProbe(false, path, emptyList(), false)
+        }
+    }
+
+    /** 9.6.14：从已授权的 SAF 目录 URI 读取备份（无需「所有文件访问」，Wear OS 上唯一可靠的目录授权） */
+    private fun persistedTreeUri(): Uri? {
+        val saved = settings.backupTreeUri
+        val uris = try {
+            contentResolver.persistedUriPermissions
+                .filter { it.isReadPermission }
+                .map { it.uri }
+        } catch (e: Throwable) {
+            emptyList()
+        }
+        if (saved.isNotBlank()) {
+            val match = uris.firstOrNull { it.toString() == saved }
+            if (match != null) return match
+        }
+        return uris.firstOrNull()
+    }
+
+    /** 递归列 SAF 目录树里的 .json 备份，最多 3 层，优先「腕上PC/备份」子目录 */
+    private fun collectBackupsFromTree(treeUri: Uri): List<BackupItem> {
+        val result = mutableListOf<BackupItem>()
+        val treeRoot = try { DocumentsContract.getTreeDocumentId(treeUri) } catch (e: Throwable) { return result }
+        fun walk(parentDocId: String, depth: Int, preferBackupDir: Boolean) {
+            if (depth > 3 || result.size >= 30) return
+            val childrenUri = try {
+                DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+            } catch (e: Throwable) { return }
+            val cols = arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE
+            )
+            var c: Cursor? = null
+            val dirs = mutableListOf<Pair<String, String>>()
+            try {
+                c = contentResolver.query(childrenUri, cols, null, null, null)
+                if (c != null) {
+                    val idIdx = c.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                    val nameIdx = c.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                    val mimeIdx = c.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                    while (c.moveToNext()) {
+                        val docId = if (idIdx >= 0) c.getString(idIdx) else continue
+                        val name = if (nameIdx >= 0) c.getString(nameIdx) ?: "" else ""
+                        val mime = if (mimeIdx >= 0) c.getString(mimeIdx) ?: "" else ""
+                        if (name.startsWith(".")) continue
+                        if (mime == DocumentsContract.Document.MIME_TYPE_DIR || mime.endsWith("/directory")) {
+                            dirs.add(docId to name)
+                        } else {
+                            val docUri = try {
+                                DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+                            } catch (e: Throwable) { continue }
+                            val text = readUriText(docUri).orEmpty()
+                            if (isBackupJson(text)) {
+                                result.add(BackupItem(name, text) {
+                                    try { DocumentsContract.deleteDocument(contentResolver, docUri) } catch (e: Throwable) {
+                                        Log.w(TAG, "删除 SAF 备份失败", e); false
+                                    }
+                                })
+                            }
+                        }
+                    }
+                }
+            } catch (e: Throwable) {
+                Log.w(TAG, "读取 SAF 备份目录失败", e)
+            } finally {
+                try { c?.close() } catch (e: Throwable) {}
+            }
+            if (preferBackupDir) {
+                val backupDir = dirs.firstOrNull { it.second == "备份" || it.second.contains("备份") }
+                if (backupDir != null) {
+                    walk(backupDir.first, depth + 1, false)
+                    return
+                }
+            }
+            dirs.forEach { (id, _) -> walk(id, depth + 1, false) }
+        }
+        walk(treeRoot, 0, true)
+        return result
+    }
+
     private fun importFromFile() {
         val candidates = mutableListOf<BackupItem>()
-        // 1) MediaStore 下载目录
+        // 9.6.15：隐藏探针「有则删除 → 重新写入 → 再列目录」闭环实测，并把路径与列到的文件带回来
+        val probe = probeDownloadAccess()
+        val treeUri = persistedTreeUri()
+        val treeBackups = if (treeUri != null) collectBackupsFromTree(treeUri) else emptyList()
+        treeBackups.forEach { item ->
+            if (candidates.none { c -> c.content == item.content }) candidates.add(item)
+        }
+        // 1) MediaStore 下载目录全量扫描（无需系统文件权限也能读到本 App 自己登记的备份）
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             readBackupNamesFromMediaStore().forEach { (display, uri) ->
-                val text = readUriText(uri)
-                if (!text.isNullOrBlank()) {
+                val text = readUriText(uri).orEmpty()
+                if (isBackupJson(text) && candidates.none { c -> c.content == text }) {
                     candidates.add(BackupItem(display, text) {
                         try { contentResolver.delete(uri, null, null) > 0 } catch (e: Throwable) {
                             Log.w(TAG, "删除 MediaStore 备份失败", e); false
@@ -398,31 +542,172 @@ class BackupActivity : Activity() {
                     })
                 }
             }
-        } else if (checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) {
+        }
+        // 2) 探针实测通过时直接列 下载/腕上PC/备份/，不限扩展名，覆盖文件管理器里能看到的所有来源备份
+        if (probe.ok) {
             @Suppress("DEPRECATION")
-            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), BACKUP_DIR_NAME)
-            dir.listFiles()?.filter { it.name.endsWith(".json") }?.sortedByDescending { it.lastModified() }?.forEach { f ->
-                val text = try { f.readText() } catch (e: Throwable) { "" }
-                candidates.add(BackupItem(f.name, text) { f.delete() })
-            }
+            val dir = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                BACKUP_DIR_NAME
+            )
+            dir.listFiles()?.filter { it.isFile && !it.name.startsWith(".") }
+                ?.sortedByDescending { it.lastModified() }?.forEach { f ->
+                    val text = try { f.readText() } catch (e: Throwable) { "" }
+                    if (isBackupJson(text) && candidates.none { c -> c.content == text }) {
+                        candidates.add(BackupItem(f.name, text) { f.delete() })
+                    }
+                }
         }
-        // 2) App 专属目录
+        // 3) App 专属目录（始终可读）
         val appDir = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir, BACKUP_DIR_NAME)
-        appDir.listFiles()?.filter { it.name.endsWith(".json") }?.sortedByDescending { it.lastModified() }?.forEach { f ->
-            val text = try { f.readText() } catch (e: Throwable) { "" }
-            if (text.isNotBlank() && candidates.none { c -> c.content == text }) {
-                candidates.add(BackupItem(f.name, text) { f.delete() })
+        appDir.listFiles()?.filter { it.isFile && !it.name.startsWith(".") }
+            ?.sortedByDescending { it.lastModified() }?.forEach { f ->
+                val text = try { f.readText() } catch (e: Throwable) { "" }
+                if (isBackupJson(text) && candidates.none { c -> c.content == text }) {
+                    candidates.add(BackupItem(f.name, text) { f.delete() })
+                }
             }
-        }
 
-        showBackupListDialog(candidates)
+        val hasAccess = probe.ok || treeUri != null
+        showBackupListDialog(candidates, hasAccess, probe, treeUri)
+    }
+
+    /** 9.6.16：应用内直接申请 READ/WRITE_EXTERNAL_STORAGE，让系统弹出「访问您设备上的文件」授权框 */
+    private fun requestStorageRuntimePermission() {
+        try {
+            // Android 11+ 对 targetSdk>=30 的应用会自动拒绝 WRITE_EXTERNAL_STORAGE，
+            // 与 READ 同批申请会拖累 grantResults 判定；导入只需 READ，写入由导出流程单独申请
+            (application as? App)?.setPermissionRequesting(true)
+            requestPermissions(
+                arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE),
+                REQ_IMPORT_STORAGE
+            )
+        } catch (e: Throwable) {
+            Log.w(TAG, "运行时申请文件权限失败", e)
+            showPermissionHelpDialog()
+        }
+    }
+
+    /** 9.6.16：系统不提供入口时的兜底说明——第三方权限工具或 ADB 命令，附一键复制 */
+    private fun showPermissionHelpDialog() {
+        val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+        }
+        val intro = TextView(this).apply {
+            text = "本表系统设置可能不显示本应用的文件权限入口。" +
+                "若授权弹窗无效，请用第三方权限工具（如 AppOps）把「所有文件访问」改为允许，" +
+                "或在连接电脑后执行下面的 ADB 命令："
+            textSize = 10f
+            setTextColor(0xFFE6E6E6.toInt())
+            setPadding(dp(4), dp(2), dp(4), dp(6))
+        }
+        box.addView(intro)
+        val cmd = TextView(this).apply {
+            text = ADB_OPS_CMD + "\n" + ADB_GRANT_CMD
+            textSize = 9f
+            setTextColor(Color.parseColor("#81C784"))
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            setBackgroundResource(R.drawable.card_bg)
+            setOnClickListener { copyAdbCommands() }
+        }
+        box.addView(cmd, android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(6) })
+        val copyTv = TextView(this).apply {
+            text = "复制 ADB 命令…"
+            textSize = 12f
+            setTextColor(Color.parseColor("#64B5F6"))
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setOnClickListener { copyAdbCommands() }
+        }
+        box.addView(copyTv)
+        try { listDlg?.dismiss() } catch (e: Throwable) {}
+        importDialogOpen = true
+        listDlg = AlertDialog.Builder(this)
+            .setTitle("文件权限获取方式")
+            .setView(ScrollView(this).apply { addView(box) })
+            .setNegativeButton("关闭") { _, _ -> importDialogOpen = false }
+            .setOnCancelListener { listDlg = null; importDialogOpen = false }
+            .show()
+    }
+
+    private fun copyAdbCommands() {
+        try {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("ADB 文件权限命令", ADB_OPS_CMD + "\n" + ADB_GRANT_CMD))
+            Toast.makeText(this, "已复制 ADB 命令，可在甲壳虫ADB助手执行", Toast.LENGTH_LONG).show()
+        } catch (e: Throwable) {
+            Toast.makeText(this, "复制失败，请手动记下命令", Toast.LENGTH_LONG).show()
+        }
     }
 
     /** 自定义备份列表：每项左边文件名(点=导入)，右边红色「删除」(点=确认后删除) */
-    private fun showBackupListDialog(candidates: List<BackupItem>) {
+    private fun showBackupListDialog(
+        candidates: List<BackupItem>,
+        hasAccess: Boolean,
+        probe: AccessProbe,
+        treeUri: Uri?
+    ) {
         val box = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(dp(8), dp(6), dp(8), dp(6))
+        }
+        // 9.6.15：把探针闭环实测结果、真实扫描路径、目录内可见文件全部显示出来，
+        // 让用户一眼确认「到底有没有权限、扫的是哪个目录、有没有扫到文件」
+        val shortPath = probe.dirPath.substringAfter("/storage/emulated/0/", probe.dirPath)
+        val status = buildString {
+            append(if (!hasAccess) "没有文件权限，点击去授权（系统弹窗）\n"
+                   else if (candidates.isEmpty()) "权限实测通过，但未找到备份\n"
+                   else "已找到 ${candidates.size} 份备份\n")
+            append("探针：").append(if (probe.probeRecreated) "删后重建成功" else "重建失败")
+            append(" · 扫描：").append(shortPath)
+            // 9.6.26：不再列出「目录文件：xxx」，下方备份列表已有，避免重复
+        }
+        val hint = TextView(this).apply {
+            text = status
+            textSize = 10f
+            setTextColor(Color.parseColor("#FFCC80"))
+            setPadding(dp(10), dp(6), dp(10), dp(8))
+            if (!hasAccess || candidates.isEmpty()) {
+                setOnClickListener {
+                    try {
+                        listDlg?.dismiss()
+                        listDlg = null
+                        importDialogOpen = false
+                        // 9.6.16：先尝试系统运行时授权弹窗；已授予但未找到备份时打开系统文件选择器
+                        if (!hasAccess) requestStorageRuntimePermission()
+                        else openSystemFilePicker()
+                    } catch (e: Throwable) {
+                        Toast.makeText(this@BackupActivity, "请点「从系统选择文件…」", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+        box.addView(hint, android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(4) })
+
+        // 9.6.16：Wear OS 系统设置可能隐藏本应用文件权限入口，明示第三方/ADB 授权途径
+        if (!hasAccess) {
+            val adbTv = TextView(this).apply {
+                text = "系统无文件权限入口？点此看第三方 / ADB 授权…"
+                textSize = 11f
+                setTextColor(Color.parseColor("#FFAB91"))
+                setPadding(dp(10), dp(4), dp(10), dp(8))
+                setOnClickListener {
+                    try { listDlg?.dismiss() } catch (e: Throwable) {}
+                    listDlg = null
+                    importDialogOpen = false
+                    showPermissionHelpDialog()
+                }
+            }
+            box.addView(adbTv, android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(4) })
         }
         candidates.forEach { item ->
             val row = android.widget.LinearLayout(this).apply {
@@ -469,11 +754,12 @@ class BackupActivity : Activity() {
         ).apply { topMargin = dp(2) })
 
         try { listDlg?.dismiss() } catch (e: Throwable) {}
+        importDialogOpen = true
         listDlg = AlertDialog.Builder(this)
             .setTitle("选择要导入的备份")
             .setView(ScrollView(this).apply { addView(box) })
-            .setNegativeButton("关闭", null)
-            .setOnCancelListener { listDlg = null }
+            .setNegativeButton("关闭") { _, _ -> importDialogOpen = false }
+            .setOnCancelListener { listDlg = null; importDialogOpen = false }
             .show()
     }
 
@@ -481,6 +767,7 @@ class BackupActivity : Activity() {
     private fun confirmDeleteBackup(item: BackupItem) {
         try { listDlg?.dismiss() } catch (e: Throwable) {}
         listDlg = null
+        importDialogOpen = false
         AlertDialog.Builder(this)
             .setTitle("删除备份")
             .setMessage("确定删除这个备份文件？\n${item.display}\n\n删除后无法恢复。")
@@ -498,26 +785,22 @@ class BackupActivity : Activity() {
     private fun readBackupNamesFromMediaStore(): List<Pair<String, Uri>> {
         val result = mutableListOf<Pair<String, Uri>>()
         val proj = arrayOf(MediaStore.Downloads._ID, MediaStore.Downloads.DISPLAY_NAME, MediaStore.Downloads.DATE_MODIFIED)
-        val sel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            "${MediaStore.Downloads.RELATIVE_PATH} LIKE ?"
-        } else null
-        val args = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            arrayOf("%${BACKUP_DIR_NAME}%")
-        } else null
         var c: Cursor? = null
         try {
+            // 9.6.15：不再限定 RELATIVE_PATH 与 .json 后缀，全量扫下载目录条目，
+            // 避免系统把路径规范化或文件后缀不同导致漏扫；内容由调用方校验
             @Suppress("DEPRECATION")
             c = contentResolver.query(
-                MediaStore.Downloads.EXTERNAL_CONTENT_URI, proj, sel, args,
-                "${MediaStore.Downloads.DATE_MODIFIED} DESC"
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI, proj, null, null,
+                "${MediaStore.Downloads.DATE_MODIFIED} DESC LIMIT 100"
             )
             if (c != null) {
                 val idIdx = c.getColumnIndex(MediaStore.Downloads._ID)
                 val nameIdx = c.getColumnIndex(MediaStore.Downloads.DISPLAY_NAME)
                 while (c.moveToNext()) {
-                    val display = if (nameIdx >= 0) c.getString(nameIdx) else "备份"
+                    val display = if (nameIdx >= 0) (c.getString(nameIdx) ?: "备份") else "备份"
+                    if (display.startsWith(".")) continue
                     val id = c.getLong(idIdx)
-                    if (!display.endsWith(".json")) continue
                     val uri = Uri.withAppendedPath(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id.toString())
                     result.add(display to uri)
                 }
@@ -529,6 +812,10 @@ class BackupActivity : Activity() {
         }
         return result
     }
+
+    /** 只把真正是本应用的备份 JSON 收进列表，避免把下载目录里无关文件当成备份 */
+    private fun isBackupJson(text: String): Boolean =
+        text.isNotBlank() && text.contains(FORMAT) && text.contains("\"prefs\"")
 
     private fun readUriText(uri: Uri): String? {
         return try {
@@ -594,9 +881,36 @@ class BackupActivity : Activity() {
                 Toast.makeText(this, "未选择文件", Toast.LENGTH_SHORT).show()
                 return
             }
-            val text = readUriText(uri)
+            val text = readUriText(uri).orEmpty()
             if (text.isNullOrBlank()) Toast.makeText(this, "读取文件失败，请用「从文本导入」", Toast.LENGTH_LONG).show()
             else restoreDone(restoreFromJson(text))
+        }
+    }
+
+    /** 9.6.11：运行时存储权限申请结果（导出权限与导入权限统一在此处理） */
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        val granted = grantResults.isNotEmpty() &&
+            grantResults.all { it == PackageManager.PERMISSION_GRANTED }
+        when (requestCode) {
+            REQ_IMPORT_STORAGE -> {
+                (application as? App)?.setPermissionRequesting(false)
+                if (granted) {
+                    Toast.makeText(this, "已获得文件权限，正在重新扫描…", Toast.LENGTH_SHORT).show()
+                    importFromFile()
+                } else {
+                    // 9.6.16：系统拒绝或不弹授权框时，明示第三方/ADB 授权途径
+                    showPermissionHelpDialog()
+                }
+            }
+            REQ_STORAGE -> {
+                if (granted) exportToFile()
+                else Toast.makeText(this, "未授予存储权限，可改用「导出为文本」", Toast.LENGTH_LONG).show()
+            }
         }
     }
 

@@ -5,7 +5,11 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothHidDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
@@ -24,6 +28,7 @@ class HidDeviceManager(private val context: Context) {
         private const val TAG = "HidDeviceManager"
         /** 连续发报告时的间隔，避免一次堆积堵住蓝牙 HID 通道 */
         private const val REPORT_GAP_MS = 12L
+        private const val RECENTER_GAP_MS = 14L
         /** 长时间无位移后停止空心跳报告，省电；再有任何位移立即恢复 */
         private const val IDLE_STOP_MS = 600L
 
@@ -117,6 +122,7 @@ class HidDeviceManager(private val context: Context) {
                 _registered.value = false
                 _connected.value = false
                 _deviceName.value = ""
+                notifyConnection(false, null)
                 // v8.2.0：蓝牙服务断开后必须能重新拿代理，否则 initialized 永远为 true，
                 // 同进程内蓝牙栈重启后 HID 再也注册不上，只能靠杀进程重来。
                 initialized = false
@@ -128,16 +134,21 @@ class HidDeviceManager(private val context: Context) {
         override fun onAppStatusChanged(pluggedDevice: BluetoothDevice?, registered: Boolean) {
             super.onAppStatusChanged(pluggedDevice, registered)
             Log.d(TAG, "onAppStatusChanged registered=$registered")
+            if (registered) {
+                registerWatchdog.removeCallbacks(registerWatchdogRunnable)
+                reRegisterHandler.removeCallbacks(reRegisterRunnable)
+                reRegisterCount = 0
+            } else {
+                // 9.6.19：系统偶发撤销 HID 注册时自愈重注册，不把 SDP 记录彻底丢掉
+                reRegisterCount = 0
+                reRegisterHandler.removeCallbacks(reRegisterRunnable)
+                if (active) reRegisterHandler.postDelayed(reRegisterRunnable, 2_000L)
+            }
             _registered.value = registered
             // 注册成功不再自动把系统 pluggedDevice 当作"已连接"。
             // 连接必须由用户在设备管理页手动点击触发，避免 App 一打开就自动连上、
             // 干扰电脑端配对码输入。真正连接建立仍由 onConnectionStateChanged 处理。
-            if (!registered) {
-                _connected.value = false
-                connectedDevice = null
-                clearQueuedMove()
-                notifyConnection(false, null)
-            }
+            if (!registered) markDisconnected()
         }
 
         override fun onConnectionStateChanged(device: BluetoothDevice?, state: Int) {
@@ -145,12 +156,7 @@ class HidDeviceManager(private val context: Context) {
             Log.d(TAG, "onConnectionStateChanged state=$state")
             when (state) {
                 BluetoothProfile.STATE_CONNECTED -> device?.let { setConnectedDevice(it) }
-                BluetoothProfile.STATE_DISCONNECTED -> {
-                    _connected.value = false
-                    connectedDevice = null
-                    clearQueuedMove()
-                    notifyConnection(false, null)
-                }
+                BluetoothProfile.STATE_DISCONNECTED -> markDisconnected()
             }
         }
 
@@ -181,17 +187,178 @@ class HidDeviceManager(private val context: Context) {
     @Volatile
     private var active = false
 
+    /**
+     * 9.6.9：系统蓝牙设置里手动断连 / 关闭蓝牙时，HID profile 的 onConnectionStateChanged
+     * 在部分 Wear OS 设备上不会回调，导致 StateFlow 停留在「已连接」，
+     * 熄屏守护前台服务与 HID 注册一直残留。这里用 ACL 断开广播兜底同步状态。
+     */
+    private var aclReceiverRegistered = false
+    private val aclReceiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context?, intent: Intent?) {
+            when (intent?.action) {
+                BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
+                    val dev: BluetoothDevice? = if (Build.VERSION.SDK_INT >= 33) {
+                        intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                    }
+                    val cur = connectedDevice
+                    if (cur != null && dev != null && safeAddr(dev) == safeAddr(cur)) {
+                        Log.d(TAG, "收到系统 ACL 断开广播，同步为未连接")
+                        markDisconnected()
+                    }
+                }
+                BluetoothAdapter.ACTION_STATE_CHANGED -> {
+                    val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.STATE_OFF)
+                    if (state == BluetoothAdapter.STATE_OFF || state == BluetoothAdapter.STATE_TURNING_OFF) {
+                        Log.d(TAG, "蓝牙已关闭，同步为未连接")
+                        markDisconnected()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun safeAddr(device: BluetoothDevice): String? = try {
+        device.address
+    } catch (e: SecurityException) {
+        null
+    }
+
+    /** 9.6.10：明确断连(ACL 广播 / HID 回调 / 蓝牙关闭)，守护服务可立即结束，无需 15 秒宽限 */
+    @Volatile
+    private var confirmedDisconnect = false
+
+    fun hasConfirmedDisconnect(): Boolean = confirmedDisconnect
+
+    /** 统一标记断连：清空连接态、停心跳/位移、通知所有监听(含熄屏守护服务同步) */
+    private fun markDisconnected() {
+        confirmedDisconnect = true
+        if (!_connected.value && connectedDevice == null) return
+        _connected.value = false
+        connectedDevice = null
+        clearQueuedMove()
+        stopKeepAwake()
+        notifyConnection(false, null)
+    }
+
+    /** 向蓝牙栈核实 HID 连接是否真实存在；权限受限或查询异常时保守返回 true，避免误杀守护 */
+    fun isActuallyConnected(): Boolean {
+        val h = hidDevice ?: return false
+        val d = connectedDevice ?: return false
+        return try {
+            @Suppress("MissingPermission")
+            adapter?.isEnabled == true && h.getConnectionState(d) == BluetoothProfile.STATE_CONNECTED
+        } catch (e: SecurityException) {
+            true
+        } catch (e: Throwable) {
+            true
+        }
+    }
+
+    /** 9.6.9：守护轮询调用；若 StateFlow 仍显示已连但蓝牙栈已断开，立即同步为未连接 */
+    fun verifyConnection(): Boolean {
+        if (!_connected.value) return false
+        return if (isActuallyConnected()) true else {
+            Log.d(TAG, "轮询发现 HID 通道已断开，同步为未连接")
+            markDisconnected()
+            false
+        }
+    }
+
+    /**
+     * 9.6.11：划掉后台/进程被强杀后，蓝牙栈可能残留旧的 HID 回调 binder，
+     * 导致新进程 registerApp 一直等不到 onAppStatusChanged(true)。
+     * 4 秒无响应则关掉代理重来一次，避免卡死。
+     */
+    private val registerWatchdog = Handler(Looper.getMainLooper())
+    private var registerRetry = 0
+    /** 9.6.18：registerApp 因权限尚未授予等原因失败后自动重试，避免一次失败永久挂不上 HID */
+    private val registerRetryHandler = Handler(Looper.getMainLooper())
+    private var registerFailCount = 0
+    private var lastEnsureMs = 0L
+    /** 9.6.19：系统撤销 HID 注册后的自愈重注册 */
+    private val reRegisterHandler = Handler(Looper.getMainLooper())
+    private var reRegisterCount = 0
+    private val retryRegisterRunnable = Runnable {
+        if (active && !_registered.value && hidDevice != null) registerApp()
+    }
+    private val reRegisterRunnable = Runnable {
+        if (active && !_registered.value && reRegisterCount < 3) ensureRegistered()
+    }
+    /**
+     * 9.6.19：放宽到 15 秒，且【绝不 closeProfileProxy 重建代理】。
+     * v9.6.11 的 4 秒看门狗会在启动后 4~12 秒内两次强制关闭 HID 代理，
+     * 把系统蓝牙栈里已写入的 HID SDP 记录清掉，电脑端恰好在这段时间配对时
+     * 就只认普通蓝牙设备、识别不出 HID 键盘与鼠标(v9.6.0 从不做此操作，配对一直正常)。
+     */
+    private val registerWatchdogRunnable: Runnable = Runnable {
+        if (active && !_registered.value && registerRetry < 2) {
+            Log.w(TAG, "HID 注册超时，重发 registerApp(${registerRetry + 1})，不关闭代理")
+            registerRetry++
+            if (hidDevice == null) {
+                initialized = false
+                init()
+            } else {
+                registerApp()
+            }
+            scheduleRegisterWatchdog(15_000L)
+        }
+    }
+
+    private fun scheduleRegisterWatchdog(delayMs: Long) {
+        registerWatchdog.removeCallbacks(registerWatchdogRunnable)
+        registerWatchdog.postDelayed(registerWatchdogRunnable, delayMs)
+    }
+
     /** 初始化：拿到 HID profile 代理(幂等，重复调用无副作用) */
     fun init() {
         if (initialized) return
         initialized = true
         active = true
         try {
+            val filter = IntentFilter().apply {
+                addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+                addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.applicationContext.registerReceiver(aclReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                context.applicationContext.registerReceiver(aclReceiver, filter)
+            }
+            aclReceiverRegistered = true
+        } catch (e: Throwable) {
+            Log.w(TAG, "注册 ACL 断连监听失败(已忽略)", e)
+        }
+        try {
             adapter?.getProfileProxy(context, profileListener, BluetoothProfile.HID_DEVICE)
         } catch (e: Throwable) {
             // 部分设备在没有蓝牙权限/蓝牙被禁用时会抛异常，绝不能让它冲垮启动页
             Log.e(TAG, "getProfileProxy 失败(已忽略，App 仍可用)", e)
         }
+        scheduleRegisterWatchdog(15_000L)
+    }
+
+    /**
+     * 9.6.18：确保 HID 代理与 SDP 注册存在(幂等 + 1.5 秒节流)。
+     * 蓝牙权限刚授予、进入蓝牙页、扫描/配对前后均可安全调用，
+     * 解决「首次注册失败后 initialized 已为 true，之后拿到权限也不再注册」导致电脑搜不到 HID 鼠标的问题。
+     */
+    fun ensureRegistered() {
+        if (!active) init()
+        if (hidDevice == null) {
+            init()
+            return
+        }
+        if (_registered.value) {
+            registerRetryHandler.removeCallbacks(retryRegisterRunnable)
+            return
+        }
+        val now = System.currentTimeMillis()
+        if (now - lastEnsureMs < 1_500L) return
+        lastEnsureMs = now
+        registerApp()
     }
 
     private fun registerApp() {
@@ -206,12 +373,25 @@ class HidDeviceManager(private val context: Context) {
                 executor,
                 callback
             )
+            registerFailCount = 0
         } catch (e: SecurityException) {
-            Log.e(TAG, "registerApp 缺少蓝牙权限", e)
+            Log.e(TAG, "registerApp 缺少蓝牙权限，稍后重试", e)
+            scheduleRegisterRetry()
+        } catch (e: Throwable) {
+            Log.w(TAG, "registerApp 异常，稍后重试", e)
+            scheduleRegisterRetry()
         }
     }
 
+    private fun scheduleRegisterRetry() {
+        registerFailCount++
+        if (registerFailCount > 6) return
+        registerRetryHandler.removeCallbacks(retryRegisterRunnable)
+        registerRetryHandler.postDelayed(retryRegisterRunnable, 1_500L)
+    }
+
     private fun setConnectedDevice(device: BluetoothDevice) {
+        confirmedDisconnect = false
         connectedDevice = device
         val name = try {
             @Suppress("MissingPermission")
@@ -495,26 +675,36 @@ class HidDeviceManager(private val context: Context) {
     fun scroll(steps: Int) = sendMouse(false, false, false, 0, 0, steps)
 
     /**
-     * 4.5.0「回中」：把光标送回屏幕正中间。
+     * 4.5.0「回中」：把光标送回屏幕正中间。9.6.8 改为三段式精确回中。
      *
-     * HID 鼠标报告只有相对位移，没有绝对坐标，无法直接写一个坐标值。故用两段式：
-     * ① 连续发足够多的左上大位移，把光标顶到屏幕左上角 (0,0)(超出屏幕的部分被主机边界钳制)；
-     * ② 再按目标屏幕分辨率的一半发位移，把光标推到中心。
-     * 每段之间留 REPORT_GAP_MS，逐条发而不一次堆积；每段限 60px 以减小主机"指针加速"带来的误差。
+     * HID 鼠标报告只有相对位移，没有绝对坐标，无法直接写一个坐标值。故用三段式：
+     * ① 连续发足够多的左上最大位移，把光标顶到屏幕左上角(超出屏幕的部分被主机边界钳制)；
+     * ② 中步(48px)快速走完大部分距离；
+     * ③ 最后 240px 用小步(12px)精调 —— Windows「提高指针精确度」对大位移有加速放大，
+     *    旧版全程 60px 大步导致最终落点偏右偏下，这就是「每次都不能回中」的根因。
      * 屏幕尺寸由「手势鼠标 → 回中屏幕尺寸」设置项给出，默认 1920×1080。
-     * @return 是否成功排入发送队列(未连接时 false)
+     * @return 回中过程预计耗时(毫秒)；未连接时返回 -1
      */
-    fun recenter(screenW: Int = 1920, screenH: Int = 1080): Boolean {
-        if (hidDevice == null || connectedDevice == null) return false
+    fun recenter(screenW: Int = 1920, screenH: Int = 1080): Long {
+        if (hidDevice == null || connectedDevice == null) return -1L
         val steps = ArrayList<Pair<Int, Int>>()
-        // ① 120 × 36 = 4320，足够把 4096 宽的 DCI 4K 屏光标顶到左上角(8.4.0 覆盖 4096×2160)
-        repeat(36) { steps.add(-120 to -120) }
-        // ② 从左上角走到中心
+        // ① 127 × 48 = 6096，足够把 5120 宽的自定义屏光标顶到左上角
+        repeat(48) { steps.add(-127 to -127) }
+        // ② 中步快走，走到距中心 240px 以内
         var rx = (screenW / 2).coerceIn(0, 4000)
         var ry = (screenH / 2).coerceIn(0, 4000)
+        val fineZone = 240
+        while (rx > fineZone || ry > fineZone) {
+            val sx = (rx - fineZone).coerceIn(0, 48)
+            val sy = (ry - fineZone).coerceIn(0, 48)
+            steps.add(sx to sy)
+            rx -= sx
+            ry -= sy
+        }
+        // ③ 小步精调，减弱 Windows 指针加速带来的落点误差
         while (rx > 0 || ry > 0) {
-            val sx = rx.coerceAtMost(60)
-            val sy = ry.coerceAtMost(60)
+            val sx = rx.coerceAtMost(12)
+            val sy = ry.coerceAtMost(12)
             steps.add(sx to sy)
             rx -= sx
             ry -= sy
@@ -526,9 +716,9 @@ class HidDeviceManager(private val context: Context) {
                 } catch (e: Throwable) {
                     Log.w(TAG, "回中报告发送失败", e)
                 }
-            }, i * REPORT_GAP_MS)
+            }, i * RECENTER_GAP_MS)
         }
-        return true
+        return steps.size * RECENTER_GAP_MS + 80L
     }
 
     // ---------------- 遥控防熄屏心跳 ----------------
@@ -744,6 +934,22 @@ class HidDeviceManager(private val context: Context) {
         } catch (ignored: Throwable) {
         }
         active = false
+        confirmedDisconnect = true
+        registerRetry = 0
+        registerFailCount = 0
+        reRegisterCount = 0
+        lastEnsureMs = 0L
+        registerWatchdog.removeCallbacks(registerWatchdogRunnable)
+        registerRetryHandler.removeCallbacksAndMessages(null)
+        reRegisterHandler.removeCallbacksAndMessages(null)
+        if (aclReceiverRegistered) {
+            try {
+                context.applicationContext.unregisterReceiver(aclReceiver)
+            } catch (e: Throwable) {
+                Log.w(TAG, "注销 ACL 断连监听失败(已忽略)", e)
+            }
+            aclReceiverRegistered = false
+        }
         stopKeepAwake()
         stopMovePacer()
         clearQueuedMove()
@@ -766,6 +972,7 @@ class HidDeviceManager(private val context: Context) {
         _registered.value = false
         _connected.value = false
         _deviceName.value = ""
+        notifyConnection(false, null)
         // 允许再次进入前台时重新 getProfileProxy → registerApp
         initialized = false
     }

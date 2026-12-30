@@ -17,6 +17,7 @@
             android:layout_height="wrap_content"
             android:text="蓝牙设备管理"
             android:textSize="12sp"
+            android:gravity="center_horizontal"
             android:paddingBottom="4dp" />
 
         <!-- 未配对设备(扫描结果，放最上面) -->
@@ -92,6 +93,17 @@
             android:textSize="10sp"
             android:textColor="#888888"
             android:paddingTop="10dp" />
+
+        <!-- 9.6.20：本机名称从顶部移到底部「连接不上请看」上方；仅小米手表追加括号说明 -->
+        <TextView
+            android:id="@+id/bt_device_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="本机名称：未知"
+            android:textSize="10sp"
+            android:textColor="#888888"
+            android:paddingTop="12dp"
+            android:visibility="gone" />
 
         <!-- 7.9.0：连接不上的排查说明(电脑重配 / 手机抢通道)，替代原单行配对失败提示 -->
         <TextView

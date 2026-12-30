@@ -118,11 +118,24 @@
             android:lineSpacingExtra="2dp"
             android:layout_marginTop="3dp" />
 
+        <!-- 9.6.20：灰色「去设置」，效果同「开始使用」(写 guideShown=true 下次不再弹)，并跳设置首页 -->
+        <Button
+            android:id="@+id/guide_btn_settings"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:text="去设置"
+            android:textSize="11sp"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/btn_round" />
+
         <Button
             android:id="@+id/guide_btn_start"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="8dp"
             android:paddingTop="7dp"
             android:paddingBottom="7dp"
             android:text="开始使用"

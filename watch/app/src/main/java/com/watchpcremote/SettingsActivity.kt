@@ -56,7 +56,11 @@ class SettingsActivity : Activity() {
                 R.id.row_invert_scroll, R.id.row_invert_crown, R.id.row_crown_step
             ),
             "vibration" to listOf(R.id.row_vibration, R.id.row_vibration_every),
-            "lock" to listOf(R.id.row_hide_trigger),
+            "lock" to listOf(
+                R.id.row_hide_trigger,
+                R.id.row_screen_off_auto_lock, R.id.row_screen_off_lock_delay,
+                R.id.row_screen_off_lock_mode, R.id.row_screen_off_guard_test
+            ),
             "touchpad" to listOf(
                 R.id.row_touchpad_enabled,
                 R.id.row_touchpad_gain, R.id.row_touchpad_vibration,
@@ -67,6 +71,8 @@ class SettingsActivity : Activity() {
     }
 
     private lateinit var s: Settings
+    /** 9.6.6：当前打开的分类页，「恢复默认」只重置本分类，不影响其它分类 */
+    private var currentCategory: String? = null
     private var settingsScroll: ScrollView? = null
     private var crownScroll: CrownScrollHelper? = null
     private val vibrator: Vibrator? by lazy { getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator }
@@ -93,6 +99,7 @@ class SettingsActivity : Activity() {
 
             // 按分类只显示本分类的选项行；顶部加分类标题
             val category = intent.getStringExtra(EXTRA_CATEGORY)
+            currentCategory = category
             applyCategory(category)
 
             refresh()
@@ -128,6 +135,9 @@ class SettingsActivity : Activity() {
         } catch (e: Throwable) {
             Log.w("SettingsActivity", "高级设置入口显隐失败", e)
         }
+        // 9.6.24：测试按钮不在 rows() 动态文案列表里，单独按分类显隐
+        findViewById<View>(R.id.row_screen_off_guard_test)?.visibility =
+            if (visibleIds == null || visibleIds.contains(R.id.row_screen_off_guard_test)) View.VISIBLE else View.GONE
         // 关于卡片已移到分类首页
         findViewById<View>(R.id.about_card)?.visibility = View.GONE
 
@@ -179,6 +189,9 @@ class SettingsActivity : Activity() {
         R.id.help_vibration to "vibration",
         R.id.help_vibration_every to "vibration_every",
         R.id.help_hide_trigger to "hide_trigger",
+        R.id.help_screen_off_auto_lock to "screen_off_auto_lock",
+        R.id.help_screen_off_lock_delay to "screen_off_lock_delay",
+        R.id.help_screen_off_lock_mode to "screen_off_lock_mode",
         R.id.help_invert_scroll to "invert_scroll",
         R.id.help_invert_crown to "invert_crown",
         R.id.help_crown_step to "crown_step",
@@ -211,6 +224,12 @@ class SettingsActivity : Activity() {
         Row(R.id.row_vibration, "震动强度") { s.vibrationLabels[s.vibrationIndex] },
         Row(R.id.row_vibration_every, "震动间隔") { s.vibrationEveryLabels[s.vibrationEveryIndex] },
         Row(R.id.row_hide_trigger, "锁屏方式") { s.hideActionLabels[s.hideActionIndex] },
+        Row(R.id.row_screen_off_auto_lock, "手表熄屏锁屏") { if (s.screenOffAutoLock) "开" else "关" },
+        Row(R.id.row_screen_off_lock_delay, "手表熄屏后多久锁屏") {
+            if (s.screenOffLockDelayIndex == s.screenOffLockCustomIndex) "自定义 ${formatLockSeconds(s.screenOffLockCustomSeconds)}"
+            else s.screenOffLockDelayLabels[s.screenOffLockDelayIndex]
+        },
+        Row(R.id.row_screen_off_lock_mode, "手表熄屏锁屏方式") { s.screenOffLockModeLabels[s.screenOffLockModeIndex] },
         Row(R.id.row_invert_scroll, "翻页方向反转") { if (s.invertScroll) "开" else "关" },
         Row(R.id.row_invert_crown, "表冠方向反转") { if (s.invertCrown) "开" else "关" },
         Row(R.id.row_crown_step, "表冠滑动幅度") { s.crownStepLabels[s.crownStepIndex] },
@@ -228,10 +247,75 @@ class SettingsActivity : Activity() {
         }
     )
 
+    /** 9.6.6：按当前分类恢复默认；category==null(兼容旧入口显示全部)时恢复全部 */
+    private fun resetCategory(category: String?) {
+        fun resetDisplay() {
+            s.roundMode = false; s.bigButtons = false
+        }
+        fun resetGesture() {
+            // axis 默认必须是 2(左右+上下)：Settings 的迁移专门把老值 0 升到 2，
+            // 因为 0=仅左右会导致手势上下动不了，恢复默认不能把这个老 bug 带回来
+            s.sensitivityIndex = 2; s.deadzoneIndex = 1; s.axisIndex = 2
+            s.mouseRateIndex = 0
+            s.recenterScreenIndex = 1
+            s.customRecenterW = 2560; s.customRecenterH = 1440
+            s.wearIndex = 1; s.invertGestureX = false; s.invertGestureY = false
+            s.keepAwake = false; s.keepAwakeIntervalIndex = 0
+            s.watchKeepAwake = true; s.screenOffTimeoutIndex = 2
+        }
+        fun resetScroll() {
+            s.scrollIntervalIndex = 2; s.scrollStepIndex = 0; s.videoScrollIndex = 2
+            s.invertScroll = false; s.invertCrown = false
+            s.crownStepIndex = 1
+        }
+        fun resetVibration() {
+            s.vibrationIndex = 2; s.vibrationEveryIndex = 0
+        }
+        fun resetLock() {
+            s.hideActionIndex = 0
+            s.screenOffAutoLock = false
+            s.screenOffLockModeIndex = 0
+            s.screenOffLockDelayIndex = 3
+            s.screenOffLockCustomSeconds = 60
+            ScreenOffLockService.stop(this, force = true)
+        }
+        fun resetTouchpad() {
+            s.touchpadEnabled = true
+            s.touchpadGainIndex = 3; s.touchpadVibration = true
+            s.touchpadDoubleRight = false; s.touchpadLongPressIndex = 2
+            s.touchpadSkipGuide = false
+        }
+        when (category) {
+            "display" -> resetDisplay()
+            "gesture" -> resetGesture()
+            "scroll" -> resetScroll()
+            "vibration" -> resetVibration()
+            "lock" -> resetLock()
+            "touchpad" -> resetTouchpad()
+            else -> {
+                resetDisplay(); resetGesture(); resetScroll()
+                resetVibration(); resetLock(); resetTouchpad()
+            }
+        }
+    }
+
+    /** 把秒数显示成易读形式：整分钟显示「X分钟」，其余显示「X秒」 */
+    private fun formatLockSeconds(sec: Int): String {
+        return if (sec >= 60 && sec % 60 == 0) "${sec / 60}分钟" else "${sec}秒"
+    }
+
     private fun refresh() {
+        // 9.6.8：这三项名称加上「手表」后较长，改为「标签一行(末尾带冒号) + 选项值一行」，避免圆屏中间截断
+        val twoLineIds = setOf(
+            R.id.row_screen_off_auto_lock,
+            R.id.row_screen_off_lock_delay,
+            R.id.row_screen_off_lock_mode
+        )
         rows().forEach { row ->
             try {
-                findViewById<Button>(row.btnId).text = "${row.label}：${row.current()}"
+                val text = if (row.btnId in twoLineIds) "${row.label}：\n${row.current()}"
+                           else "${row.label}：${row.current()}"
+                findViewById<Button>(row.btnId).text = text
             } catch (e: Throwable) {
                 Log.w("SettingsActivity", "刷新行失败 id=${row.btnId}", e)
             }
@@ -273,6 +357,33 @@ class SettingsActivity : Activity() {
             R.id.row_vibration to { s.vibrationIndex = (s.vibrationIndex + 1) % s.vibrationLevels.size },
             R.id.row_vibration_every to { s.vibrationEveryIndex = (s.vibrationEveryIndex + 1) % s.vibrationEveryLevels.size },
             R.id.row_hide_trigger to { s.hideActionIndex = (s.hideActionIndex + 1) % s.hideActionLabels.size },
+            R.id.row_screen_off_auto_lock to {
+                s.screenOffAutoLock = !s.screenOffAutoLock
+                if (s.screenOffAutoLock) {
+                    if (HidDeviceManager.get(this).connected.value) {
+                        ScreenOffLockService.start(this)
+                        Toast.makeText(this, "已开启：连电脑自动后台待命，熄屏后自动锁电脑", Toast.LENGTH_LONG).show()
+                    } else {
+                        ScreenOffLockService.stop(this, force = true)
+                        Toast.makeText(this, "已开启：连接电脑后自动启动后台守护", Toast.LENGTH_LONG).show()
+                    }
+                } else {
+                    ScreenOffLockService.stop(this, force = true)
+                    Toast.makeText(this, "已关闭手表熄屏锁屏", Toast.LENGTH_SHORT).show()
+                }
+            },
+            R.id.row_screen_off_lock_delay to {
+                // 9.6.5：自定义并入点按循环最后一项，切到即弹输入框；返回/取消后仍留在「自定义」档
+                val next = (s.screenOffLockDelayIndex + 1) % s.screenOffLockDelayLabels.size
+                s.screenOffLockDelayIndex = next
+                if (next == s.screenOffLockCustomIndex) {
+                    showCustomScreenOffLockDialog()
+                }
+            },
+            // 点「熄屏锁屏方式」直接弹单选窗，不用在长列表里循环切换
+            R.id.row_screen_off_lock_mode to { showScreenOffLockModeDialog() },
+            // 9.6.25：熄屏守护测试，弹小窗提示后等待熄屏，固定 20 秒只发通知不锁屏
+            R.id.row_screen_off_guard_test to { showGuardTestStartDialog() },
             R.id.row_invert_scroll to { s.invertScroll = !s.invertScroll },
             R.id.row_invert_crown to { s.invertCrown = !s.invertCrown },
             R.id.row_crown_step to { s.crownStepIndex = (s.crownStepIndex + 1) % s.crownStepLevels.size },
@@ -301,29 +412,19 @@ class SettingsActivity : Activity() {
             showCustomScreenDialog()
             true
         }
+        // 9.6.3：长按也可打开「熄屏后多久锁屏」自定义秒数(点按切到「自定义」同样会弹)
+        findViewById<Button>(R.id.row_screen_off_lock_delay)?.setOnLongClickListener {
+            showCustomScreenOffLockDialog()
+            true
+        }
 
         findViewById<Button>(R.id.btn_reset)?.setOnClickListener {
             try {
-                s.roundMode = false; s.bigButtons = false
-                // axis 默认必须是 2(左右+上下)：Settings 的迁移专门把老值 0 升到 2，
-                // 因为 0=仅左右会导致手势上下动不了，恢复默认不能把这个老 bug 带回来
-                s.sensitivityIndex = 2; s.deadzoneIndex = 1; s.axisIndex = 2
-                s.mouseRateIndex = 0
-                s.recenterScreenIndex = 1
-                s.wearIndex = 1; s.invertGestureX = false; s.invertGestureY = false
-                s.scrollIntervalIndex = 2; s.scrollStepIndex = 0; s.videoScrollIndex = 2
-                s.vibrationIndex = 2; s.vibrationEveryIndex = 0
-                s.hideActionIndex = 0; s.invertScroll = false; s.invertCrown = false
-                s.crownStepIndex = 1
-                s.keepAwake = false; s.keepAwakeIntervalIndex = 0
-                s.watchKeepAwake = true; s.screenOffTimeoutIndex = 2
-                s.touchpadEnabled = true
-                s.touchpadGainIndex = 3; s.touchpadVibration = true
-                s.touchpadDoubleRight = false; s.touchpadLongPressIndex = 2
-                s.touchpadSkipGuide = false
+                // 9.6.6：只恢复当前分类页的默认，不再把其它分类的设置一起清掉
+                resetCategory(currentCategory)
                 refresh()
                 feedback(s.vibrationMs)
-                Toast.makeText(this, "已恢复默认", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "已恢复本页默认", Toast.LENGTH_SHORT).show()
             } catch (e: Throwable) {
                 Log.e("SettingsActivity", "恢复默认失败", e)
             }
@@ -524,6 +625,128 @@ class SettingsActivity : Activity() {
         } catch (e: Throwable) {
             Log.w("SettingsActivity", "打开自定义屏幕尺寸失败", e)
             Toast.makeText(this, "无法打开输入框", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** 9.6.2：点「熄屏锁屏方式」弹单选窗，二选一 */
+    private fun showScreenOffLockModeDialog() {
+        try {
+            val labels = s.screenOffLockModeLabels
+            AlertDialog.Builder(this)
+                .setTitle("手表熄屏锁屏方式")
+                .setSingleChoiceItems(labels.toTypedArray(), s.screenOffLockModeIndex) { dialog, which ->
+                    s.screenOffLockModeIndex = which
+                    refresh()
+                    feedback(s.vibrationMs)
+                    Toast.makeText(this, "已设为：${labels[which]}", Toast.LENGTH_SHORT).show()
+                    dialog.dismiss()
+                }
+                .setNegativeButton("取消", null)
+                .show()
+        } catch (e: Throwable) {
+            Log.w("SettingsActivity", "打开熄屏锁屏方式选择失败", e)
+            Toast.makeText(this, "无法打开选择窗", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** 9.6.26：点「熄屏守护测试」弹小窗，提示可熄屏，20 秒后只发通知不锁屏（圆屏防截断） */
+    private fun showGuardTestStartDialog() {
+        try {
+            ScreenOffLockService.startTest(this)
+            val pad = (10 * resources.displayMetrics.density).toInt()
+            val msg = TextView(this).apply {
+                text = "测试已开始，可以熄屏。\n20秒后发通知，不会锁电脑。"
+                textSize = 14f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                setPadding(pad, pad / 2, pad, pad / 2)
+            }
+            AlertDialog.Builder(this)
+                .setTitle("熄屏守护测试")
+                .setView(ScrollView(this).apply { addView(msg) })
+                .setPositiveButton("知道了") { dialog, _ -> dialog.dismiss() }
+                .show()
+        } catch (e: Throwable) {
+            Log.w("SettingsActivity", "打开熄屏守护测试提示失败", e)
+            Toast.makeText(this, "无法启动测试", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /**
+     * 9.6.5：自定义等待，两行输入(上秒、下分)，精确到秒、最长 5 分钟。
+     * 点按切到「自定义」会自动弹出(默认填入当前自定义值)，长按该行也可随时打开；
+     * 点返回/取消后仍保留在「自定义」档，按当前自定义值生效，不会退回其它档位。
+     */
+    private fun showCustomScreenOffLockDialog() {
+        try {
+            fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+            val cur = s.screenOffLockCustomSeconds
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(8), dp(16), dp(4))
+            }
+            val tip = TextView(this).apply {
+                text = "自定义熄屏后多久锁电脑\n可精确到秒，最长 5 分钟(300 秒)"
+                textSize = 12f
+                setTextColor(Color.WHITE)
+                setPadding(0, 0, 0, dp(6))
+            }
+            box.addView(tip, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            fun numberRow(label: String, value: String): EditText {
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding(0, 0, 0, dp(6))
+                }
+                val tv = TextView(this).apply {
+                    text = label
+                    textSize = 13f
+                    setTextColor(Color.WHITE)
+                    setPadding(0, 0, dp(8), 0)
+                }
+                row.addView(tv, LinearLayout.LayoutParams(dp(30), LinearLayout.LayoutParams.WRAP_CONTENT))
+                val et = EditText(this).apply {
+                    setText(value)
+                    inputType = InputType.TYPE_CLASS_NUMBER
+                    textSize = 16f
+                    setTextColor(Color.WHITE)
+                    setBackgroundResource(R.drawable.card_bg)
+                    setPadding(dp(10), dp(6), dp(10), dp(6))
+                }
+                row.addView(et, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                box.addView(row, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+                return et
+            }
+            val etSec = numberRow("秒", (cur % 60).toString())
+            val etMin = numberRow("分", (cur / 60).toString())
+            AlertDialog.Builder(this)
+                .setTitle("自定义锁屏等待")
+                .setView(ScrollView(this).apply { addView(box) })
+                .setPositiveButton("保存") { _, _ ->
+                    try {
+                        val sec = etSec.text.toString().toIntOrNull()
+                        val min = etMin.text.toString().toIntOrNull()
+                        if (sec == null || min == null || sec !in 0..59 || min !in 0..5 || (min * 60 + sec) !in 1..300) {
+                            Toast.makeText(this, "秒填 0~59、分填 0~5，最长 5 分钟", Toast.LENGTH_SHORT).show()
+                            return@setPositiveButton
+                        }
+                        val total = min * 60 + sec
+                        s.screenOffLockCustomSeconds = total
+                        s.screenOffLockDelayIndex = s.screenOffLockCustomIndex
+                        refresh()
+                        feedback(s.vibrationMs)
+                        Toast.makeText(this, "已设为熄屏后 ${formatLockSeconds(total)}锁屏", Toast.LENGTH_SHORT).show()
+                    } catch (e: Throwable) {
+                        Log.w("SettingsActivity", "保存自定义熄屏锁屏时间失败", e)
+                        Toast.makeText(this, "保存失败", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                .setNegativeButton("取消", null)
+                .show()
+        } catch (e: Throwable) {
+            Log.w("SettingsActivity", "打开自定义熄屏锁屏时间失败", e)
         }
     }
 

@@ -32,6 +32,20 @@ class GuideActivity : Activity() {
             crownScroll = CrownScrollHelper(this, settings)
             guideScroll = findViewById(R.id.guide_scroll)
 
+            // 9.6.20：灰色「去设置」与「开始使用」同样写 guideShown=true(下次不再弹)，并进入设置首页
+            findViewById<Button>(R.id.guide_btn_settings)?.setOnClickListener {
+                try {
+                    settings.guideShown = true
+                } catch (e: Throwable) {
+                    Log.w("GuideActivity", "写入引导标志失败", e)
+                }
+                try {
+                    startActivity(Intent(this, SettingsHomeActivity::class.java))
+                } catch (e: Throwable) {
+                    Log.w("GuideActivity", "打开设置首页失败", e)
+                }
+                finish()
+            }
             findViewById<Button>(R.id.guide_btn_start)?.setOnClickListener {
                 try {
                     settings.guideShown = true

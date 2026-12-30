@@ -98,6 +98,10 @@ class MainActivity : Activity() {
         // 5.8.0：进程级「本次打开已自动检查」标志——冷启动检查一次后，本次使用期间
         // 切页面/回前台都不再重复检查；只有下次真正重新打开应用(进程重启)才再查一次。
         private var autoCheckDone = false
+        /** 9.6.11：主页真正进入前台后置 true，供启动页判断是否需要走恢复入口 */
+        @Volatile
+        var entered = false
+            private set
     }
 
     private val videoMode: Boolean get() = mode == MODE_VIDEO
@@ -149,7 +153,7 @@ class MainActivity : Activity() {
         }
 
         // 2) 权限、HID、手势引擎：各自独立，任何一个失败不影响其它
-        safeStep("权限") { requestPermissionsIfNeeded() }
+        // 9.6.24：权限弹窗延后到首帧后，避免与冷启动窗口事务叠加卡在第一屏
         safeStep("HID单例") { hid = HidDeviceManager.get(this) }
         // 首页也静默注册 HID 服务(只注册 SDP，不连接任何设备)：
         // 这样不进蓝牙管理页、直接在电脑上添加设备时也能发现本手表。
@@ -356,18 +360,19 @@ class MainActivity : Activity() {
             crownVibration()
         }
 
-        // 4.5.0「回中」：把光标送回屏幕正中间；期间暂停手势，避免摆腕打断轨迹
+        // 4.5.0「回中」：把光标送回屏幕正中间；9.6.8 按回中实际耗时暂停手势，避免回中未结束就被摆腕打断
         btnRecenter.setOnClickListener {
             if (!requireConnected()) return@setOnClickListener
             val (w, h) = settings.recenterScreen
-            if (!hid.recenter(w, h)) {
+            val duration = hid.recenter(w, h)
+            if (duration < 0) {
                 Toast.makeText(this, "回中失败，请检查连接", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             gesture.enabled = false
             android.os.Handler(mainLooper).postDelayed({
                 if (mode == MODE_MOUSE && hid.connected.value) gesture.enabled = true
-            }, 700L)
+            }, duration)
             crownVibration()
             Toast.makeText(this, "正在回到屏幕正中间…", Toast.LENGTH_SHORT).show()
         }
@@ -789,7 +794,7 @@ class MainActivity : Activity() {
 
     private fun handleCrown(forward: Boolean) {
         var dir = if (forward) 1 else -1
-        if (settings.invertCrown) dir = -dir
+        if (settings.invertCrownEffective) dir = -dir
 
         // 7.2.0 触摸板模式：表冠停用(避免与手表表冠手势冲突)，不滚动、不向电脑发指令
         if (mode == MODE_TOUCHPAD) return
@@ -864,12 +869,19 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        entered = true
         safeStep("onResume-手势") { gesture.start() }
         safeStep("onResume-模式") { updateModeUI() }
         safeStep("onResume-控件") { updateControls() }
         safeStep("onResume-留白") { applyRoundPadding() }
         safeStep("onResume-状态") { refreshStatus() }
         safeStep("onResume-手表常亮") { refreshScreenOn() }
+        // 9.6.24：首帧稳定后再申请蓝牙权限，杜绝权限弹窗与启动事务竞态卡图标页
+        safeStep("onResume-权限") {
+            screenHandler.postDelayed({
+                if (!isFinishing && !isDestroyed) requestPermissionsIfNeeded()
+            }, 1_800L)
+        }
         // v8.2.0：回前台时重新挂上首页连接回调(App 退出到后台注销 HID 后可能已失效)
         safeStep("onResume-连接回调") { hid.onConnectionChanged = { c, n -> onHidStateChanged(c, n) } }
         // 5.8.0：回前台兜底，本次进程未检测过则补一次；v8.2.0 延后 1.2s 避开启动关键路径

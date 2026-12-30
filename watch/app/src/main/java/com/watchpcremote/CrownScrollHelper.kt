@@ -54,7 +54,7 @@ class CrownScrollHelper(
             lastEvent = now
 
             var dir = if (forward) 1 else -1
-            if (settings.invertCrown) dir = -dir
+            if (settings.invertCrownEffective) dir = -dir
 
             // 换了视图/首次绑定：从当前实际位置重新起算，避免与手指拖动失步
             if (viewRef !== view) {

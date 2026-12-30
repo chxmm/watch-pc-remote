@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 9.6.25：通知小图标，与应用图标一致的白色鼠标剪影(系统按 alpha 通道着色) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M12,2 C16.4,2 19,4.8 19,10 L19,14 C19,19.2 16.4,22 12,22 C7.6,22 5,19.2 5,14 L5,10 C5,4.8 7.6,2 12,2 Z M11.3,2.2 L12.7,2.2 L12.7,9.4 L11.3,9.4 Z" />
+</vector>

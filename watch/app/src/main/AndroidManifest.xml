@@ -7,8 +7,9 @@
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 
     <!-- 蓝牙权限：HID 设备注册与连接需要 CONNECT(Android 12+ 为运行时权限) -->
-    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <!-- 9.6.19：去掉 maxSdkVersion="30"，让 Android 12+ 上 targetSdk=30 的旧权限模型也能拿到传统蓝牙权限做 HID 注册 -->
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- 应用内扫描附近设备需要 SCAN(Android 12+) -->
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
@@ -18,9 +19,14 @@
 
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- 9.4.1 备份：Android 9 及更早写公共下载目录需要存储权限；Android 10+ 走 MediaStore 免权限 -->
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <!-- 9.6.4 熄屏自动锁屏守护：前台服务权限，让系统「查看后台活动」可见且熄屏后不被冻结 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- 9.6.14 备份：不再限制 maxSdkVersion，让系统「应用权限」显示文件/媒体权限条目并支持运行时申请 -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <!-- 9.6.14：尝试申请「所有文件访问」；Wear OS 若为系统保护不可更改，则导入走 SAF 目录授权 -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <!-- 5.4.0 检查更新：联网读取版本信息并下载 APK -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -83,5 +89,14 @@
         <activity android:name=".ChangeLogActivity" android:exported="false" />
         <!-- 9.4.1 备份与恢复 -->
         <activity android:name=".BackupActivity" android:exported="false" />
+        <!-- 9.6.4 熄屏后自动锁电脑：前台服务(系统「查看后台活动」可见、熄屏定时不被冻结；划掉前台即结束) -->
+        <service
+            android:name=".ScreenOffLockService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="screen_off_auto_lock" />
+        </service>
     </application>
 </manifest>

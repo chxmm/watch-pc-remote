@@ -110,6 +110,7 @@ class SettingsHomeActivity : Activity() {
             // 之后系统蓝牙服务不再持有 SDP 记录/回调 binder，就不会把进程重新拉起。
             findViewById<View>(R.id.home_btn_quit)?.setOnClickListener {
                 try {
+                    ScreenOffLockService.stop(this, force = true)
                     HidDeviceManager.get(this).release()
                     Toast.makeText(this, "已注销蓝牙 HID，可安全清后台", Toast.LENGTH_SHORT).show()
                 } catch (e: Throwable) {

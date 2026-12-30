@@ -2,6 +2,13 @@ package com.watchpcremote
 
 import android.app.Activity
 import android.app.Application
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -23,10 +30,71 @@ class App : Application() {
 
     private val lifecycleHandler = Handler(Looper.getMainLooper())
     private var foregroundCount = 0
+    /** 9.6.24：冷启动关键路径不做任何 AMS/蓝牙 binder 调用，全部推迟 2 秒后初始化 */
+    private var deferredInitDone = false
+    private val deferredInitRunnable = Runnable { initDeferred() }
+    /** 9.6.26：异步补拉轻量待命守护，绝不在生命周期回调中同步 startService */
+    private val startGuardRunnable = Runnable {
+        if (foregroundCount == 0 && keepHidInBackground()) {
+            ScreenOffLockService.start(this@App)
+        }
+    }
+    /** 9.6.13：进程级熄屏/亮屏监听，只在熄屏倒计时期间启停前台守护 */
+    private val screenOffReceiver = ScreenOffReceiver()
+    /** 9.6.17：系统权限弹窗展示期间暂停 HID 注销，避免同步蓝牙 binder 与权限事务竞态 */
+    @Volatile
+    private var permissionRequesting = false
+    private val permissionResetRunnable = Runnable { permissionRequesting = false }
+    /**
+     * 9.6.18：蓝牙配对/发现窗口内不注销 HID 注册。
+     * App 退到系统蓝牙设置或电脑端发起配对时，300ms 后 release() 会 unregisterApp 清掉 SDP 记录，
+     * 电脑端做 HID 服务发现时只看得到普通蓝牙设备、识别不出鼠标/键盘。
+     */
+    @Volatile
+    private var pairingWindowUntil = 0L
+    private fun inPairingWindow(): Boolean = System.currentTimeMillis() < pairingWindowUntil
+    private val pairingWindowReleaseRunnable = Runnable {
+        if (foregroundCount == 0) requestReleaseIfBackground()
+    }
+    private val pairingReceiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context?, intent: Intent?) {
+            val action = intent?.action ?: return
+            val now = System.currentTimeMillis()
+            val bondState = if (action == BluetoothDevice.ACTION_BOND_STATE_CHANGED) {
+                intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
+            } else -1
+            val starting = action == BluetoothAdapter.ACTION_DISCOVERY_STARTED ||
+                action == BluetoothDevice.ACTION_ACL_CONNECTED ||
+                bondState == BluetoothDevice.BOND_BONDING
+            // 配对/发现开始保活 3 分钟；结束/成功后仍留 60 秒给电脑端完成 HID 服务发现
+            pairingWindowUntil = if (starting) now + 180_000L else maxOf(pairingWindowUntil, now + 60_000L)
+            // 绝不在 onReceive 中同步调用蓝牙 binder，避免与系统配对/启动事务竞态卡图标页
+            lifecycleHandler.post {
+                try {
+                    HidDeviceManager.get(this@App).ensureRegistered()
+                } catch (e: Throwable) {
+                    Log.w("WatchApp", "配对期间确保 HID 注册失败(已忽略)", e)
+                }
+            }
+            if (action == BluetoothAdapter.ACTION_DISCOVERY_FINISHED ||
+                bondState == BluetoothDevice.BOND_BONDED || bondState == BluetoothDevice.BOND_NONE
+            ) {
+                lifecycleHandler.removeCallbacks(pairingWindowReleaseRunnable)
+                lifecycleHandler.postDelayed(pairingWindowReleaseRunnable, 60_000L)
+            }
+        }
+    }
+
+    /** 9.6.5：仅在「开关开 + 已连接电脑」时后台保留 HID 注册；未连电脑照原逻辑注销，不占后台不耗电 */
+    private fun keepHidInBackground(): Boolean = try {
+        Settings(this).screenOffAutoLock && HidDeviceManager.get(this).connected.value
+    } catch (e: Throwable) {
+        false
+    }
 
     /** 短暂延迟再释放：容忍系统弹窗，同时让注销尽量赶在系统清后台之前完成(v8.3.0 由 1.5s 缩到 300ms) */
     private val releaseRunnable = Runnable {
-        if (foregroundCount == 0) {
+        if (foregroundCount == 0 && !keepHidInBackground() && !permissionRequesting && !inPairingWindow()) {
             try {
                 HidDeviceManager.get(this@App).release()
             } catch (e: Throwable) {
@@ -35,24 +103,51 @@ class App : Application() {
         }
     }
 
+    /** 9.6.17：权限弹窗期间调用，60 秒后自动复位，防止回调丢失导致永不注销 HID */
+    fun setPermissionRequesting(active: Boolean) {
+        permissionRequesting = active
+        lifecycleHandler.removeCallbacks(permissionResetRunnable)
+        if (active) lifecycleHandler.postDelayed(permissionResetRunnable, 60_000L)
+    }
+
+    /** 9.6.9：后台已确认断连时，由守护服务调用，统一走 releaseRunnable 注销 HID 注册 */
+    fun requestReleaseIfBackground() {
+        if (foregroundCount == 0) {
+            lifecycleHandler.removeCallbacks(releaseRunnable)
+            lifecycleHandler.postDelayed(releaseRunnable, 300L)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
+        instance = this
         try {
             CrashHandler.init(this)
         } catch (ignored: Throwable) {
             // 钩子安装失败也不能影响启动
         }
+        // 9.6.24：冷启动只做崩溃钩子与生命周期回调，所有 AMS/蓝牙 binder 全部推迟 2 秒，
+        // 彻底避开 Wear OS 启动窗口事务，杜绝「一直卡在系统图标第一屏」。
+        lifecycleHandler.removeCallbacks(deferredInitRunnable)
+        lifecycleHandler.postDelayed(deferredInitRunnable, 2_000L)
 
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) {
                 foregroundCount++
                 lifecycleHandler.removeCallbacks(releaseRunnable)
                 if (foregroundCount == 1) {
-                    try {
-                        HidDeviceManager.get(this@App).init()
-                    } catch (e: Throwable) {
-                        Log.w("WatchApp", "初始化 HID 失败(已忽略，App 仍可用)", e)
-                    }
+                    // 9.6.24：HID getProfileProxy 也是蓝牙 binder，冷启动期间延后 1.5 秒，
+                    // 避免与 LauncherActivity 窗口事务竞态卡在第一屏
+                    lifecycleHandler.postDelayed({
+                        if (foregroundCount > 0) {
+                            try {
+                                HidDeviceManager.get(this@App).ensureRegistered()
+                            } catch (e: Throwable) {
+                                Log.w("WatchApp", "初始化 HID 失败(已忽略，App 仍可用)", e)
+                            }
+                        }
+                    }, 1_500L)
+                    // 9.6.13：亮屏进前台不再启动守护服务；只在熄屏广播时由 ScreenOffReceiver 拉起
                 }
             }
 
@@ -62,6 +157,11 @@ class App : Application() {
                     foregroundCount = 0
                     lifecycleHandler.removeCallbacks(releaseRunnable)
                     lifecycleHandler.postDelayed(releaseRunnable, 300L)
+                    // 9.6.26：开关开 + 已连电脑时，退到后台补上轻量待命通知，让「查看后台活动」可见
+                    lifecycleHandler.removeCallbacks(startGuardRunnable)
+                    if (keepHidInBackground()) {
+                        lifecycleHandler.postDelayed(startGuardRunnable, 1_200L)
+                    }
                 }
             }
 
@@ -73,15 +173,104 @@ class App : Application() {
         })
     }
 
+    /** 9.6.24：冷启动 2 秒后再注册广播与 HID 连接监听，避开系统启动事务 */
+    private fun initDeferred() {
+        if (deferredInitDone) return
+        deferredInitDone = true
+        try {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(screenOffReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                registerReceiver(screenOffReceiver, filter)
+            }
+        } catch (e: Throwable) {
+            Log.w("WatchApp", "注册熄屏监听失败(已忽略)", e)
+        }
+        try {
+            val btFilter = IntentFilter().apply {
+                addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+                addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+                addAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED)
+                addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(pairingReceiver, btFilter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                registerReceiver(pairingReceiver, btFilter)
+            }
+        } catch (e: Throwable) {
+            Log.w("WatchApp", "注册配对窗口监听失败(已忽略)", e)
+        }
+        try {
+            // 全局监听 HID 连接变化：断连时停守护，不主动注销 HID 注册(v9.6.19)
+            HidDeviceManager.get(this).addConnectionListener { connected, _ ->
+                Log.d("WatchApp", "HID 连接变化 connected=$connected，同步熄屏守护")
+                // 9.6.25：测试模式不依赖电脑连接，蓝牙波动不得中断测试
+                if (!connected && !ScreenOffLockService.testMode) {
+                    ScreenOffLockService.stop(this@App)
+                } else if (connected) {
+                    // 9.6.26：连上电脑且开关开时自动拉起轻量后台待命（延迟 1.5 秒，避开连接回调事务）
+                    lifecycleHandler.removeCallbacks(startGuardRunnable)
+                    lifecycleHandler.postDelayed({
+                        try {
+                            if (Settings(this@App).screenOffAutoLock &&
+                                HidDeviceManager.get(this@App).connected.value
+                            ) {
+                                ScreenOffLockService.start(this@App)
+                            }
+                        } catch (e: Throwable) {
+                            Log.w("WatchApp", "连上电脑后启动后台待命失败(已忽略)", e)
+                        }
+                    }, 1_500L)
+                }
+            }
+        } catch (e: Throwable) {
+            Log.w("WatchApp", "注册连接监听失败(已忽略)", e)
+        }
+        // 若这 2 秒内已经熄屏，补一次守护检查，避免延迟注册漏掉首次熄屏
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+            if (pm?.isScreenOn == false) ScreenOffLockService.start(this)
+        } catch (e: Throwable) {
+            Log.w("WatchApp", "延迟熄屏补检失败(已忽略)", e)
+        }
+        // 9.6.26：冷启动后若已连上电脑且开关开，异步补拉轻量后台待命
+        lifecycleHandler.postDelayed({
+            try {
+                if (Settings(this@App).screenOffAutoLock &&
+                    HidDeviceManager.get(this@App).connected.value
+                ) {
+                    ScreenOffLockService.start(this@App)
+                }
+            } catch (e: Throwable) {
+                Log.w("WatchApp", "冷启动后补拉后台待命失败(已忽略)", e)
+            }
+        }, 1_200L)
+    }
+
     /**
      * v8.3.0 兜底：UI 完全隐藏 / 内存吃紧时系统回调比 300ms 定时器更早、更可靠，
      * 立即注销 HID 注册，减少「用户马上进后台管理器强杀 → 蓝牙服务仍持有注册」的窗口。
      */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (foregroundCount == 0 && level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+        if (foregroundCount == 0 && !keepHidInBackground() && !permissionRequesting && !inPairingWindow() &&
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
+        ) {
             lifecycleHandler.removeCallbacks(releaseRunnable)
             releaseRunnable.run()
         }
+    }
+
+    companion object {
+        @Volatile
+        private var instance: App? = null
+
+        /** 9.6.9：当前是否有界面在前台，供熄屏守护服务判断能否注销 HID */
+        fun hasForegroundActivity(): Boolean = instance?.let { it.foregroundCount > 0 } ?: false
     }
 }

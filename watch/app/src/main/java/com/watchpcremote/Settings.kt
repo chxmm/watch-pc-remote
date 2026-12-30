@@ -15,6 +15,9 @@ class Settings(context: Context) {
 
     private val sp: SharedPreferences =
         context.getSharedPreferences("watchpc", Context.MODE_PRIVATE)
+    /** 9.6.14：SAF 备份文件夹授权单独存，不随「设置备份」迁移到别的设备 */
+    private val treeSp: SharedPreferences =
+        context.getSharedPreferences("watchpc_backup_tree", Context.MODE_PRIVATE)
 
     init {
         // 一次性迁移：旧版默认 axis=0(仅左右)，导致上下几乎不动。
@@ -22,6 +25,24 @@ class Settings(context: Context) {
         // 之后用户若自行改成别的轴向，会被尊重，不再覆盖。
         if (!sp.contains("axis_migrated_2")) {
             sp.edit().putInt("axis", 2).putBoolean("axis_migrated_2", true).apply()
+        }
+        // 9.6.2 一次性迁移：熄屏锁屏等待从「1/3/5/10/15/30 分钟 + 自定义分钟」
+        // 改为「20秒/1/3/5分钟 + 自定义秒(最长5分钟)」，避免老用户已存的索引错位
+        if (!sp.contains("screen_off_lock_delay_v2")) {
+            val edit = sp.edit().putBoolean("screen_off_lock_delay_v2", true)
+            if (sp.contains("screen_off_lock_delay_index")) {
+                val oldIdx = sp.getInt("screen_off_lock_delay_index", 2)
+                val newIdx = when (oldIdx) {
+                    0 -> 1 // 1分钟
+                    1 -> 2 // 3分钟
+                    6 -> 4 // 自定义
+                    else -> 3 // 5分钟及以上统一收敛到 5分钟
+                }
+                val oldCustomMin = sp.getInt("screen_off_lock_custom_minutes", 5).coerceIn(1, 120)
+                edit.putInt("screen_off_lock_delay_index", newIdx)
+                    .putInt("screen_off_lock_custom_seconds", (oldCustomMin.coerceAtMost(5) * 60))
+            }
+            edit.apply()
         }
     }
 
@@ -142,14 +163,15 @@ class Settings(context: Context) {
         set(v) = sp.edit().putInt("lock_delay_ms", v.coerceIn(50, 10000)).apply()
 
     // 8.6.0：睡眠序列 Win+X→U→S 每步间隔档位。
-    // 「立即」档对外显示 0 秒，内部用 90ms(略大于单键 hold 80ms，保证松开后再发下一键，避免按键重叠)。
-    val sleepStepLabels = listOf("立即(无间隔)", "0.3秒", "0.4秒", "0.5秒", "0.6秒")
-    val sleepStepOptions = listOf(90L, 300L, 400L, 500L, 600L)
+    // 9.6.27：删除「立即(无间隔)」档(90ms 会让 Win+X 两级菜单时序错位，实测误触重启)，
+    // 只保留 0.3~0.6 秒四档，下限提到 300ms；旧 sp 里存的 90L 会自动夹到 300L。
+    val sleepStepLabels = listOf("0.3秒", "0.4秒", "0.5秒", "0.6秒")
+    val sleepStepOptions = listOf(300L, 400L, 500L, 600L)
 
     /** 睡眠序列每步间隔毫秒数，默认 600ms(0.6 秒) */
     var sleepStepMs: Long
-        get() = sp.getLong("sleep_step_ms", 600L).coerceIn(90L, 600L)
-        set(v) = sp.edit().putLong("sleep_step_ms", v.coerceIn(90L, 600L)).apply()
+        get() = sp.getLong("sleep_step_ms", 600L).coerceIn(300L, 600L)
+        set(v) = sp.edit().putLong("sleep_step_ms", v.coerceIn(300L, 600L)).apply()
 
     var axisIndex: Int
         get() = sp.getInt("axis", 2).coerceIn(0, axisLabels.lastIndex)
@@ -197,6 +219,13 @@ class Settings(context: Context) {
     var invertCrown: Boolean
         get() = sp.getBoolean("invert_crown", false)
         set(v) = sp.edit().putBoolean("invert_crown", v).apply()
+
+    /**
+     * 9.6.26：小米 Watch 5 / 三星等手表上报的表冠方向默认相反，
+     * 在系统层面默认反转所有表冠相关输入；设置页仍显示 invertCrown（默认「关」），UI 不变。
+     */
+    val invertCrownEffective: Boolean
+        get() = invertCrown xor CROWN_SYSTEM_DEFAULT_INVERT
 
     /** 圆屏模式：开启后主界面/设置页上下留出间距，避免内容被圆形边缘裁切 */
     var roundMode: Boolean
@@ -312,6 +341,39 @@ class Settings(context: Context) {
         get() = sp.getBoolean("guide_shown", false)
         set(v) = sp.edit().putBoolean("guide_shown", v).apply()
 
+    // ---------- 9.7.0 熄屏后自动锁电脑(后台守护) ----------
+    /** 默认关：开启后需 App 保持后台运行，手表熄屏超过设定时间即自动锁电脑 */
+    var screenOffAutoLock: Boolean
+        get() = sp.getBoolean("screen_off_auto_lock", false)
+        set(v) = sp.edit().putBoolean("screen_off_auto_lock", v).apply()
+
+    /** 熄屏锁屏方式：0=固定锁屏 Win+L，1=跟随主页「锁屏」按钮（按锁屏方式设置执行） */
+    val screenOffLockModeLabels = listOf("锁屏 Win+L", "跟随锁屏按钮")
+    var screenOffLockModeIndex: Int
+        get() = sp.getInt("screen_off_lock_mode", 0).coerceIn(0, screenOffLockModeLabels.lastIndex)
+        set(v) = sp.edit().putInt("screen_off_lock_mode", v.coerceIn(0, screenOffLockModeLabels.lastIndex)).apply()
+
+    /** 熄屏后多久锁屏(毫秒)档位：20秒起、最长 5 分钟，末位「自定义」点按切换即可弹出输入窗 */
+    val screenOffLockDelayOptions = listOf(20_000L, 60_000L, 180_000L, 300_000L)
+    val screenOffLockDelayLabels = listOf("20秒", "1分钟", "3分钟", "5分钟", "自定义")
+    val screenOffLockCustomIndex: Int get() = screenOffLockDelayLabels.lastIndex
+    var screenOffLockDelayIndex: Int
+        get() = sp.getInt("screen_off_lock_delay_index", 3).coerceIn(0, screenOffLockDelayLabels.lastIndex)
+        set(v) = sp.edit().putInt("screen_off_lock_delay_index", v.coerceIn(0, screenOffLockDelayLabels.lastIndex)).apply()
+    /** 自定义等待秒数(1~300，即最长 5 分钟，可精确到秒)，默认 60 秒 */
+    var screenOffLockCustomSeconds: Int
+        get() = sp.getInt("screen_off_lock_custom_seconds", 60).coerceIn(1, 300)
+        set(v) = sp.edit().putInt("screen_off_lock_custom_seconds", v.coerceIn(1, 300)).apply()
+    /** 当前生效的熄屏锁屏等待毫秒数 */
+    val screenOffLockDelayMs: Long
+        get() = (if (screenOffLockDelayIndex == screenOffLockCustomIndex) screenOffLockCustomSeconds * 1000L
+                 else screenOffLockDelayOptions[screenOffLockDelayIndex]).coerceIn(1_000L, 300_000L)
+
+    /** 9.6.14：SAF「选择备份文件夹」授权得到的持久化目录 URI，空串表示尚未授权 */
+    var backupTreeUri: String
+        get() = treeSp.getString("uri", "") ?: ""
+        set(v) = treeSp.edit().putString("uri", v).apply()
+
     // ---------- 解析后的实际值 ----------
     val sensitivity: Float get() = sensitivityLevels[sensitivityIndex]
     val deadzone: Float get() = deadzoneLevels[deadzoneIndex]
@@ -343,5 +405,10 @@ class Settings(context: Context) {
         if (invertGestureX) sx = -sx
         if (invertGestureY) sy = -sy
         return sx to sy
+    }
+
+    companion object {
+        /** 9.6.26：系统级表冠默认反转基准（设置页不显示、不新增开关） */
+        const val CROWN_SYSTEM_DEFAULT_INVERT = true
     }
 }
