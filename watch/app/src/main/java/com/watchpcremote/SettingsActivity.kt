@@ -655,7 +655,7 @@ class SettingsActivity : Activity() {
             ScreenOffLockService.startTest(this)
             val pad = (10 * resources.displayMetrics.density).toInt()
             val msg = TextView(this).apply {
-                text = "测试已开始，可以熄屏。\n20秒后发通知，不会锁电脑。"
+                text = "测试已开始，可以熄屏。\n需连续熄屏20秒，中途亮屏会重新等待。"
                 textSize = 14f
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER

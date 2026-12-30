@@ -35,7 +35,7 @@ class App : Application() {
     private val deferredInitRunnable = Runnable { initDeferred() }
     /** 9.6.26：异步补拉轻量待命守护，绝不在生命周期回调中同步 startService */
     private val startGuardRunnable = Runnable {
-        if (foregroundCount == 0 && keepHidInBackground()) {
+        if (foregroundCount == 0 && !userClearedTask && keepHidInBackground()) {
             ScreenOffLockService.start(this@App)
         }
     }
@@ -86,8 +86,9 @@ class App : Application() {
     }
 
     /** 9.6.5：仅在「开关开 + 已连接电脑」时后台保留 HID 注册；未连电脑照原逻辑注销，不占后台不耗电 */
+    /** 9.7.1：用户划掉最近任务后强制返回 false，让延迟 releaseRunnable 真正断开 HID 连接与注册 */
     private fun keepHidInBackground(): Boolean = try {
-        Settings(this).screenOffAutoLock && HidDeviceManager.get(this).connected.value
+        !userClearedTask && Settings(this).screenOffAutoLock && HidDeviceManager.get(this).connected.value
     } catch (e: Throwable) {
         false
     }
@@ -136,6 +137,8 @@ class App : Application() {
                 foregroundCount++
                 lifecycleHandler.removeCallbacks(releaseRunnable)
                 if (foregroundCount == 1) {
+                    // 9.7.1：用户主动重新打开应用，解除「划掉后台」闸门，恢复正常连接与守护逻辑
+                    clearTaskCleared()
                     // 9.6.24：HID getProfileProxy 也是蓝牙 binder，冷启动期间延后 1.5 秒，
                     // 避免与 LauncherActivity 窗口事务竞态卡在第一屏
                     lifecycleHandler.postDelayed({
@@ -158,8 +161,9 @@ class App : Application() {
                     lifecycleHandler.removeCallbacks(releaseRunnable)
                     lifecycleHandler.postDelayed(releaseRunnable, 300L)
                     // 9.6.26：开关开 + 已连电脑时，退到后台补上轻量待命通知，让「查看后台活动」可见
+                    // 9.7.1：用户划掉后台后不得再补拉，否则 onTaskRemoved 刚停的服务会被重新拉起
                     lifecycleHandler.removeCallbacks(startGuardRunnable)
-                    if (keepHidInBackground()) {
+                    if (!userClearedTask && keepHidInBackground()) {
                         lifecycleHandler.postDelayed(startGuardRunnable, 1_200L)
                     }
                 }
@@ -214,10 +218,11 @@ class App : Application() {
                     ScreenOffLockService.stop(this@App)
                 } else if (connected) {
                     // 9.6.26：连上电脑且开关开时自动拉起轻量后台待命（延迟 1.5 秒，避开连接回调事务）
+                    // 9.7.1：划掉后台后不再拉起
                     lifecycleHandler.removeCallbacks(startGuardRunnable)
                     lifecycleHandler.postDelayed({
                         try {
-                            if (Settings(this@App).screenOffAutoLock &&
+                            if (!userClearedTask && Settings(this@App).screenOffAutoLock &&
                                 HidDeviceManager.get(this@App).connected.value
                             ) {
                                 ScreenOffLockService.start(this@App)
@@ -234,14 +239,16 @@ class App : Application() {
         // 若这 2 秒内已经熄屏，补一次守护检查，避免延迟注册漏掉首次熄屏
         try {
             val pm = getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
-            if (pm?.isScreenOn == false) ScreenOffLockService.start(this)
+            if (!userClearedTask && pm?.isScreenOn == false) ScreenOffLockService.start(this)
         } catch (e: Throwable) {
             Log.w("WatchApp", "延迟熄屏补检失败(已忽略)", e)
         }
         // 9.6.26：冷启动后若已连上电脑且开关开，异步补拉轻量后台待命
+        // 9.7.1：须有界面在前台且未被划掉后台，避免冷启动无端拉起常驻服务
         lifecycleHandler.postDelayed({
             try {
-                if (Settings(this@App).screenOffAutoLock &&
+                if (!userClearedTask && foregroundCount > 0 &&
+                    Settings(this@App).screenOffAutoLock &&
                     HidDeviceManager.get(this@App).connected.value
                 ) {
                     ScreenOffLockService.start(this@App)
@@ -272,5 +279,32 @@ class App : Application() {
 
         /** 9.6.9：当前是否有界面在前台，供熄屏守护服务判断能否注销 HID */
         fun hasForegroundActivity(): Boolean = instance?.let { it.foregroundCount > 0 } ?: false
+
+        /**
+         * 9.7.1：用户把前台任务从最近任务划掉后置位。
+         * 作用：① 阻断所有自动拉起熄屏守护的路径（onActivityStopped 补拉、连接回调、冷启动补拉、熄屏广播）；
+         * ② 让 keepHidInBackground() 返回 false，使已排队的延迟 releaseRunnable 真正断开 HID 连接与 SDP 注册。
+         * 只在进程内有效；用户再次主动点击图标打开应用时由 onActivityStarted 清除。
+         */
+        @Volatile
+        private var userClearedTask = false
+
+        fun isTaskCleared(): Boolean = userClearedTask
+
+        fun clearTaskCleared() {
+            userClearedTask = false
+        }
+
+        /** 不在此处同步调用任何蓝牙/AMS binder，只置位并异步排一次延迟释放 */
+        fun markTaskCleared() {
+            userClearedTask = true
+            instance?.let { app ->
+                app.lifecycleHandler.apply {
+                    removeCallbacks(app.startGuardRunnable)
+                    removeCallbacks(app.releaseRunnable)
+                    postDelayed(app.releaseRunnable, 600L)
+                }
+            }
+        }
     }
 }

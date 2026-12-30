@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +45,8 @@ class HidDeviceManager(private val context: Context) {
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    /** 9.7.1：睡眠按键序列专用限时唤醒锁，覆盖三次按下+双帧松开全过程，防熄屏 CPU 冻结丢报告 */
+    private var sleepWakeLock: PowerManager.WakeLock? = null
     private val adapter: BluetoothAdapter? =
         (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
 
@@ -851,20 +854,35 @@ class HidDeviceManager(private val context: Context) {
      * @param gapMs 每步之间的间隔毫秒数(默认 600ms，慢电脑也够菜单展开)
      */
     fun sleepByKeys(gapMs: Long = 600L) {
-        // 1) Win+X —— 打开快速链接菜单(t=0 按下，t=80 明确松开)
+        val h = hidDevice ?: return
+        val d = connectedDevice ?: return
+        // 9.7.1：唤醒锁覆盖整个序列(三次按下 + 双帧松开 + 缓冲)，熄屏后 CPU 不冻结；
+        // 限时 acquire，即使 release() 清掉队列回调也不会永久持锁
+        acquireSleepWakeLock(gapMs * 2 + 2_000L)
+        // 进入序列前先发一帧全 0，清掉可能残留的 Win/Alt 修饰键
+        sendClearReport(h, d)
+        // 1) Win+X —— 打开快速链接菜单(t=0 按下，t=120 双帧明确松开)
         tapExact(KeyMap.MOD_LGUI, KeyMap.X, at = 0L)
         // 2) U —— 松开菜单展开后再按(t=gapMs)
         tapExact(KeyMap.MOD_NONE, KeyMap.U, at = gapMs)
-        // 3) S —— 最后按 S 选择睡眠(t=gapMs*2)
+        // 3) S 之前再补一帧全 0，确保 Win 修饰键彻底松开；
+        // 否则 Windows 会把 S 识别成 Win+S 打开搜索界面(0.4 秒档实测出的错位)
+        mainHandler.postDelayed({ sendClearReport(h, d) }, (gapMs * 2 - 60L).coerceAtLeast(0L))
+        // 4) S —— 最后按 S 选择睡眠(t=gapMs*2)
         tapExact(KeyMap.MOD_NONE, KeyMap.S, at = gapMs * 2)
+        mainHandler.postDelayed({ releaseSleepWakeLock() }, gapMs * 2 + 600L)
+    }
+
+    private fun sendClearReport(h: BluetoothHidDevice, d: BluetoothDevice) {
+        if (!sendKeyboardReport(h, d, ByteArray(8))) Log.w(TAG, "sleep 全 0 释放报告发送失败")
     }
 
     /**
-     * 精确点按一个键：到点发送「按下」报告，保持 hold 毫秒后再发一帧「全 0」报告明确松开。
-     * 与 tapKeys 不同，这里的松开是这一次点按自己负责的、固定时序，不依赖共享的异步释放，
-     * 因此多键串行时不会出现修饰键残留或按键状态错乱。
+     * 精确点按一个键：到点发送「按下」报告，保持 hold 毫秒后连发两帧「全 0」报告明确松开。
+     * 与 tapKeys 不同，这里的松开是这一次点按自己负责的、固定时序，不依赖共享的异步释放；
+     * 双帧松开(间隔 40ms)可容忍蓝牙 HID 偶发丢一帧，避免 Win 修饰键卡住变成 Win+S / Win+U。
      */
-    private fun tapExact(modifier: Int, key: Int, at: Long, hold: Long = 80L) {
+    private fun tapExact(modifier: Int, key: Int, at: Long, hold: Long = 120L) {
         val h = hidDevice ?: return
         val d = connectedDevice ?: return
         mainHandler.postDelayed({
@@ -873,9 +891,30 @@ class HidDeviceManager(private val context: Context) {
             press[2] = key.toByte()
             if (!sendKeyboardReport(h, d, press)) Log.w(TAG, "sleep tapExact 按下报告发送失败")
             mainHandler.postDelayed({
-                if (!sendKeyboardReport(h, d, ByteArray(8))) Log.w(TAG, "sleep tapExact 释放报告发送失败")
+                sendClearReport(h, d)
+                mainHandler.postDelayed({ sendClearReport(h, d) }, 40L)
             }, hold)
         }, at)
+    }
+
+    private fun acquireSleepWakeLock(holdMs: Long) {
+        try {
+            val pm = context.applicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+            if (sleepWakeLock == null) {
+                sleepWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "WatchPC:SleepKeys")
+            }
+            sleepWakeLock?.acquire(holdMs + 60_000L)
+        } catch (e: Throwable) {
+            Log.w(TAG, "申请睡眠按键唤醒锁失败", e)
+        }
+    }
+
+    private fun releaseSleepWakeLock() {
+        try {
+            sleepWakeLock?.let { if (it.isHeld) it.release() }
+        } catch (e: Throwable) {
+            Log.w(TAG, "释放睡眠按键唤醒锁失败", e)
+        }
     }
 
     /**
@@ -953,6 +992,7 @@ class HidDeviceManager(private val context: Context) {
         stopKeepAwake()
         stopMovePacer()
         clearQueuedMove()
+        releaseSleepWakeLock()
         try {
             // 心跳、报告队列(recenter / typeText / tapExact / 连接状态分发)一并取消
             mainHandler.removeCallbacksAndMessages(null)

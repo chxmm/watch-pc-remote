@@ -48,21 +48,31 @@ class ScreenOffLockService : Service() {
     private var screenOffAt = 0L
     /** 9.6.9：已断连的起始时间，超过宽限期即自行停掉前台服务，不依赖外部回调 */
     private var disconnectedSince = 0L
+    /** 9.7.3：测试倒计时通知上显示的剩余秒数，-1 表示等待熄屏 */
+    private var testRemainSec = -1
+    /** 9.7.3：测试模式以熄屏/亮屏广播为准，兼容 AOD 常亮下 isScreenOn 仍返回 true */
+    private var screenOffByBroadcast = false
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
-                    // 9.6.25：测试模式从「真正熄屏」那一刻起算固定 20 秒
-                    if (testMode) startTestCountdown() else onScreenOff()
+                    // 9.7.3：测试模式统一由 pollRunnable 单一状态机驱动，
+                    // 熄屏广播置位并触发立即复查，不再单独启动倒计时，避免多路径互相取消
+                    if (testMode) {
+                        screenOffByBroadcast = true
+                        handler.removeCallbacks(pollRunnable)
+                        // 9.8.0：必须 post pollRunnable 本身，否则 removeCallbacks 移不掉匿名 Runnable，
+                        // 会与 1 秒定时轮询并存形成双份状态机
+                        handler.post(pollRunnable)
+                    } else onScreenOff()
                 }
                 Intent.ACTION_SCREEN_ON -> {
-                    // 9.6.27：测试模式中途亮屏视为测试未完成，静默结束、不发通知；
-                    // 但wearOS 熄屏瞬间可能抖动误发一次 SCREEN_ON，延迟 600ms 复查仍亮屏才结束，
-                    // 避免「刚熄屏一两秒测试服务就没了」。
+                    // 9.7.3：亮屏广播延迟 600ms 复查，避开 Wear OS 熄屏瞬间的 SCREEN_ON 抖动
                     if (testMode) {
-                        handler.removeCallbacks(testScreenOnCheckRunnable)
-                        handler.postDelayed(testScreenOnCheckRunnable, 600L)
+                        screenOffByBroadcast = false
+                        handler.removeCallbacks(pollRunnable)
+                        handler.postDelayed(pollRunnable, 600L)
                     } else {
                         toStandby()
                     }
@@ -93,21 +103,19 @@ class ScreenOffLockService : Service() {
         }
     }
 
-    /** 9.6.27：测试模式亮屏复查，防止瞬时 SCREEN_ON 抖动误杀测试服务 */
-    private val testScreenOnCheckRunnable = Runnable {
-        try {
-            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-            if (!testMode) return@Runnable
-            if (pm?.isScreenOn != false) {
-                Log.d(TAG, "测试中途确认已亮屏，测试未完成，静默结束")
-                cancelPending(null)
-                stopSelf()
-            } else {
-                Log.d(TAG, "测试收到 SCREEN_ON 但复查屏幕仍灭，忽略抖动")
-            }
-        } catch (e: Throwable) {
-            Log.w(TAG, "测试亮屏复查失败", e)
-        }
+    /** 9.7.2：测试中途亮屏退回「等待熄屏」状态，保留通知与后台服务 */
+    private fun resetToTestWait() {
+        if (!testMode) return
+        cancelPending(null)
+        testCounting = false
+        testPaused = true
+        testRemainSec = -1
+        testWaitStartMs = SystemClock.elapsedRealtime()
+        screenOffAt = 0L
+        screenOffByBroadcast = false
+        standbyMode = false
+        startAsForeground()
+        Log.d(TAG, "测试退回等待熄屏状态，通知与后台服务保持")
     }
 
     /** 发 Win+L 后 700ms 再补发一次(仅屏幕仍灭时)，提高熄屏锁屏成功率 */
@@ -121,32 +129,49 @@ class ScreenOffLockService : Service() {
     private val pollRunnable = object : Runnable {
         override fun run() {
             try {
-                // 9.6.25：测试模式独立流程——等待熄屏(最长 90 秒)→ 真正熄屏后固定 20 秒 →
-                // 只有完整走完且期间未亮屏才发「测试正常」系统通知，否则静默结束
+                // 9.7.3：测试模式唯一状态机(每秒轮询 PowerManager.isScreenOn)——
+                // 等待熄屏 → 连续熄屏满 20 秒 → 发「测试正常」通知；
+                // 中途亮屏只退回等待并保留通知，不再依赖广播/独立定时器，避免多路径互相取消
                 if (testMode) {
                     val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-                    val screenOn = pm?.isScreenOn ?: true
+                    val physicallyOn = pm?.isScreenOn ?: true
+                    // 广播优先：收到 SCREEN_OFF 且未收到 SCREEN_ON 就认定熄屏（AOD 兼容）；
+                    // 广播漏收时以 PowerManager.isScreenOn 兜底
+                    val screenOn = !screenOffByBroadcast && physicallyOn
+                    val now = SystemClock.elapsedRealtime()
                     if (screenOn) {
                         if (testCounting) {
-                            Log.d(TAG, "测试倒计时中途亮屏，测试未完成，不发通知")
-                            cancelPending(null)
-                            stopSelf()
-                            return
-                        }
-                        if (SystemClock.elapsedRealtime() - testWaitStartMs >= TEST_WAIT_TIMEOUT_MS) {
+                            Log.d(TAG, "测试倒计时中途亮屏，退回等待熄屏状态")
+                            resetToTestWait()
+                        } else if (now - testWaitStartMs >= TEST_WAIT_TIMEOUT_MS) {
                             Log.d(TAG, "测试等待熄屏超时，静默结束")
                             cancelPending(null)
                             stopSelf()
                             return
                         }
-                    } else if (!testCounting) {
-                        // 漏收熄屏广播的兜底：补启动 20 秒倒计时
-                        startTestCountdown()
-                    } else if (SystemClock.elapsedRealtime() - screenOffAt >= TEST_DELAY_MS) {
-                        fireLock()
+                    } else {
+                        if (!testCounting) {
+                            testCounting = true
+                            testPaused = false
+                            testWaitStartMs = now
+                            screenOffAt = now
+                            cancelPending(null)
+                            acquireWakeLock(TEST_DELAY_MS + 10_000L)
+                            pending = true
+                            Log.d(TAG, "测试开始连续熄屏计时，${TEST_DELAY_MS}ms 后发通知")
+                        }
+                        val elapsed = now - screenOffAt
+                        val remain = ((TEST_DELAY_MS - elapsed) / 1_000L).coerceAtLeast(0L).toInt()
+                        if (remain != testRemainSec) {
+                            testRemainSec = remain
+                            startAsForeground() // 每秒刷新通知上的剩余秒数
+                        }
+                        if (elapsed >= TEST_DELAY_MS) {
+                            fireLock()
+                        }
                     }
                     handler.removeCallbacks(this)
-                    handler.postDelayed(this, 2_000L)
+                    handler.postDelayed(this, 1_000L)
                     return
                 }
                 val s = Settings(this@ScreenOffLockService)
@@ -209,6 +234,12 @@ class ScreenOffLockService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
             if (intent?.action == ACTION_FIRE_LOCK) {
+                // 9.8.0：测试模式下绝不接受真实守护残留闹钟触发，否则会跳过 20 秒倒计时
+                // 直接误报「测试正常」（用户反馈刚启动测试、熄屏再点亮就显示测试完成）
+                if (testMode) {
+                    Log.d(TAG, "测试模式忽略真实守护的到点闹钟")
+                    return START_NOT_STICKY
+                }
                 Log.d(TAG, "闹钟到点，执行自动锁屏")
                 fireLock(fromAlarm = true)
                 return START_NOT_STICKY
@@ -220,10 +251,21 @@ class ScreenOffLockService : Service() {
                 // （等待熄屏 90 秒超时、漏收熄屏广播、熄屏后 20 秒到点都靠轮询兜底）
                 stopHandler.removeCallbacksAndMessages(null)
                 cancelPending(null)
+                // 9.8.0：清掉上一次测试残留的结果通知，避免点亮屏幕时误看成刚测试完成
+                try {
+                    (getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)
+                        ?.cancel(TEST_RESULT_NOTIFICATION_ID)
+                } catch (ignored: Throwable) {}
                 standbyMode = false
+                testCounting = false
+                testPaused = false
+                testRemainSec = -1
+                testWaitStartMs = SystemClock.elapsedRealtime()
+                screenOffAt = 0L
+                screenOffByBroadcast = false
                 startAsForeground()
                 handler.removeCallbacks(pollRunnable)
-                handler.postDelayed(pollRunnable, 2_000L)
+                handler.postDelayed(pollRunnable, 1_000L)
                 Log.d(TAG, "熄屏守护测试已启动，等待熄屏后固定 20 秒检测")
                 return START_NOT_STICKY
             }
@@ -298,8 +340,9 @@ class ScreenOffLockService : Service() {
                 .setContentTitle("腕上PC熄屏守护")
                 .setContentText(
                     when {
-                        testMode && !testCounting -> "测试已开始，请熄灭屏幕 · 20秒后检测，不会锁电脑"
-                        testMode -> "熄屏守护测试中 · 20秒后发通知，不会锁电脑"
+                        testMode && testCounting -> "熄屏测试中 · 剩余约 ${testRemainSec.coerceAtLeast(0)} 秒，不会锁电脑"
+                        testMode && testPaused -> "测试已暂停，请重新熄屏 · 连续20秒后发通知"
+                        testMode -> "测试已开始，请熄灭屏幕 · 20秒后检测，不会锁电脑"
                         standbyMode -> "已连接电脑，后台待命 · 熄屏后自动锁电脑"
                         else -> "手表熄屏后自动锁电脑 · 划掉前台即结束"
                     }
@@ -329,28 +372,6 @@ class ScreenOffLockService : Service() {
         }
     }
 
-    /** 9.6.25：测试模式真正熄屏后开始固定 20 秒倒计时，不排闹钟、不发锁屏键 */
-    private fun startTestCountdown() {
-        if (!testMode || testCounting) return
-        try {
-            testCounting = true
-            handler.removeCallbacks(testScreenOnCheckRunnable)
-            cancelPending(null)
-            startAsForeground()
-            screenOffAt = SystemClock.elapsedRealtime()
-            // 多留 3 秒，保证 20 秒到点发通知时 CPU 仍醒着
-            acquireWakeLock(TEST_DELAY_MS + 3_000L)
-            pending = true
-            handler.postDelayed(lockRunnable, TEST_DELAY_MS)
-            // 9.6.27：轮询兜底，防止 Handler 定时器在 Wear OS Doze 下被拖慢
-            handler.removeCallbacks(pollRunnable)
-            handler.postDelayed(pollRunnable, 2_000L)
-            Log.d(TAG, "熄屏守护测试倒计时开始，${TEST_DELAY_MS}ms 后发通知")
-        } catch (e: Throwable) {
-            Log.w(TAG, "启动测试倒计时失败", e)
-        }
-    }
-
     /** 9.6.25：测试完整通过才发系统通知；独立通知 ID，避免被前台服务移除 */
     private fun notifyTestResult() {
         try {
@@ -360,12 +381,12 @@ class ScreenOffLockService : Service() {
                 val ch = NotificationChannel(
                     channelId,
                     "熄屏守护测试结果",
-                    NotificationManager.IMPORTANCE_DEFAULT
+                    NotificationManager.IMPORTANCE_HIGH
                 ).apply {
                     description = "熄屏守护测试完成提示"
                     setShowBadge(false)
-                    enableVibration(false)
-                    enableLights(false)
+                    enableVibration(true)
+                    enableLights(true)
                 }
                 nm.createNotificationChannel(ch)
             }
@@ -375,8 +396,10 @@ class ScreenOffLockService : Service() {
                 .setContentTitle("腕上PC熄屏守护")
                 .setContentText("测试正常，熄屏守护可用（20秒倒计时完成，未锁屏）")
                 .setCategory(Notification.CATEGORY_STATUS)
+                .setPriority(Notification.PRIORITY_HIGH)
                 .setAutoCancel(true)
                 .build()
+            nm.cancel(NOTIFICATION_ID)
             nm.notify(TEST_RESULT_NOTIFICATION_ID, n)
             Log.d(TAG, "已发送「测试正常，熄屏守护可用」通知")
         } catch (e: Throwable) {
@@ -456,15 +479,30 @@ class ScreenOffLockService : Service() {
      */
     private fun fireLock(fromAlarm: Boolean = false) {
         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-        if (pm?.isScreenOn != false) {
+        // 9.7.3：测试模式以熄屏广播为准（AOD 下 isScreenOn 可能仍为 true），
+        // 真实守护仍严格按 isScreenOn 复查，防止刚点亮手表就把电脑锁掉
+        val screenOn = if (testMode) !screenOffByBroadcast && (pm?.isScreenOn != false)
+                       else pm?.isScreenOn != false
+        if (screenOn) {
             Log.d(TAG, "屏幕已亮，取消本次自动锁屏")
             if (testMode) {
-                cancelPending(null)
-                stopSelf()
+                // 9.7.3：测试到点时恰好亮屏，退回等待熄屏并保留通知，不结束测试
+                resetToTestWait()
             } else {
                 toStandby()
             }
             return
+        }
+        // 9.8.0：测试成功必须满足「确实连续熄屏满 20 秒」，任何残留定时器/闹钟提前触发
+        // 都退回等待熄屏重新计时，绝不误报「测试正常」
+        if (testMode) {
+            if (fromAlarm || !testCounting || screenOffAt <= 0L ||
+                SystemClock.elapsedRealtime() - screenOffAt < TEST_DELAY_MS - 500L
+            ) {
+                Log.d(TAG, "测试连续熄屏未满 20 秒，忽略提前触发并退回等待熄屏")
+                resetToTestWait()
+                return
+            }
         }
         if (!pending && !fromAlarm) return
         pending = false
@@ -541,11 +579,13 @@ class ScreenOffLockService : Service() {
                 }, step)
                 handler.postDelayed({
                     try {
-                        releaseWakeLock()
+                        // 9.7.1：唤醒锁必须覆盖 sleepByKeys 排队的三次按下与双帧松开，
+                        // 不能在发键前就释放（否则熄屏 Doze 冻结会丢 Win 松开报告，变成 Win+S 搜索）
                         if (s.screenOffAutoLock) hid.sleepByKeys(s.sleepStepMs)
                     } catch (e: Throwable) {
                         Log.w(TAG, "跟随锁屏按钮(睡眠)失败", e)
                     }
+                    handler.postDelayed({ releaseWakeLock() }, 3_000L)
                 }, step * 2)
             }
         }
@@ -592,6 +632,9 @@ class ScreenOffLockService : Service() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         try {
             Log.d(TAG, "前台任务被移除，结束熄屏守护后台")
+            // 9.7.1：置位「用户已划掉后台」闸门，阻断 onActivityStopped/连接回调/熄屏广播重新拉起守护，
+            // 并让 App 里已排队的延迟 releaseRunnable 断开 HID 连接与注册；此处不做同步 binder 调用。
+            App.markTaskCleared()
             // 9.6.11：划掉后台时只做最小同步清理（停闹钟/定时器/广播/通知/服务），
             // 不在此处调用 HidDeviceManager.release()：它会回调连接监听重入 sync，
             // 且 unregisterApp/closeProfileProxy 与系统强制移除任务竞态，反而留下死 binder
@@ -608,7 +651,7 @@ class ScreenOffLockService : Service() {
     private fun cleanup() {
         cancelPending(null)
         handler.removeCallbacks(pollRunnable)
-        handler.removeCallbacks(testScreenOnCheckRunnable)
+        handler.removeCallbacksAndMessages(null)
         stopHandler.removeCallbacksAndMessages(null)
         if (registered) {
             try {
@@ -629,6 +672,9 @@ class ScreenOffLockService : Service() {
         cleanup()
         testMode = false
         testCounting = false
+        testPaused = false
+        testRemainSec = -1
+        screenOffByBroadcast = false
         testWaitStartMs = 0L
         standbyMode = false
         // 9.6.13：亮屏结束守护时不注销 HID（电脑可能仍连着，用户还要继续用）；
@@ -646,9 +692,9 @@ class ScreenOffLockService : Service() {
         private const val ACTION_TEST = "com.watchpcremote.ACTION_SCREEN_OFF_GUARD_TEST"
         private const val ACTION_STANDBY = "com.watchpcremote.ACTION_SCREEN_OFF_STANDBY"
         private const val TEST_RESULT_NOTIFICATION_ID = 20260908
-        /** 9.6.25：测试固定 20 秒，等待熄屏最长 90 秒 */
+        /** 9.6.25：测试固定 20 秒；9.7.2：等待熄屏最长放宽到 3 分钟，中途亮屏可重新熄屏继续测 */
         private const val TEST_DELAY_MS = 20_000L
-        private const val TEST_WAIT_TIMEOUT_MS = 90_000L
+        private const val TEST_WAIT_TIMEOUT_MS = 180_000L
         /** 9.6.24：测试模式标记(进程内有效)，确保到点只提示、不发送任何锁屏键 */
         @Volatile
         var testMode = false
@@ -657,6 +703,9 @@ class ScreenOffLockService : Service() {
         var testCounting = false
         /** 9.6.25：等待用户熄屏的起点时间 */
         var testWaitStartMs = 0L
+        /** 9.7.2：测试中途亮屏后退回等待，通知提示「测试已暂停，请重新熄屏」 */
+        @Volatile
+        var testPaused = false
         /** 9.6.26：是否处于亮屏轻量待命（仅通知，无唤醒锁/闹钟/轮询） */
         @Volatile
         var standbyMode = false
@@ -671,6 +720,8 @@ class ScreenOffLockService : Service() {
          */
         fun start(context: Context) {
             try {
+                // 9.7.1：用户已划掉后台，禁止任何路径重新拉起前台服务
+                if (App.isTaskCleared()) return
                 // 9.6.25：测试进行中不让真实守护抢占，避免重置测试倒计时或误发锁屏键
                 if (testMode) return
                 if (!Settings(context).screenOffAutoLock) return
@@ -691,6 +742,7 @@ class ScreenOffLockService : Service() {
         /** 9.6.26：亮屏时转轻量待命（停倒计时/闹钟/唤醒锁/轮询，保留「后台运行中」通知） */
         fun standby(context: Context) {
             try {
+                if (App.isTaskCleared()) return
                 if (testMode) return
                 if (standbyMode) return
                 if (!Settings(context).screenOffAutoLock ||
@@ -712,12 +764,14 @@ class ScreenOffLockService : Service() {
             try {
                 testMode = true
                 testCounting = false
+                testPaused = false
                 testWaitStartMs = SystemClock.elapsedRealtime()
                 stopHandler.removeCallbacksAndMessages(null)
                 context.startService(Intent(context, ScreenOffLockService::class.java).setAction(ACTION_TEST))
             } catch (e: Throwable) {
                 testMode = false
                 testCounting = false
+                testPaused = false
                 Log.w(TAG, "启动熄屏守护测试失败", e)
             }
         }
@@ -788,6 +842,8 @@ class ScreenOffReceiver : BroadcastReceiver() {
         handler.removeCallbacksAndMessages(null)
         handler.postDelayed({
             try {
+                // 9.7.1：用户已划掉后台，熄屏/亮屏都不得再把守护服务拉起来
+                if (App.isTaskCleared()) return@postDelayed
                 when (action) {
                     Intent.ACTION_SCREEN_OFF -> ScreenOffLockService.start(ctx)
                     Intent.ACTION_SCREEN_ON -> ScreenOffLockService.standby(ctx)

@@ -140,7 +140,7 @@ class HelpActivity : Activity() {
             )
         }
 
-        // 8.6.0：睡眠序列 Win+X→U→S 每步间隔档位(含「立即」档)
+        // 8.6.0：睡眠序列 Win+X→U→S 每步间隔档位(9.7.1 起为 0.5/0.6/0.8/1.0 秒四档)
         box.addView(sectionLabel("睡眠序列每步间隔(Win+X→U→S)"))
         settings.sleepStepOptions.forEachIndexed { index, ms ->
             val label = settings.sleepStepLabels[index]

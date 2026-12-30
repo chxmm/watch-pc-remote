@@ -163,15 +163,16 @@ class Settings(context: Context) {
         set(v) = sp.edit().putInt("lock_delay_ms", v.coerceIn(50, 10000)).apply()
 
     // 8.6.0：睡眠序列 Win+X→U→S 每步间隔档位。
-    // 9.6.27：删除「立即(无间隔)」档(90ms 会让 Win+X 两级菜单时序错位，实测误触重启)，
-    // 只保留 0.3~0.6 秒四档，下限提到 300ms；旧 sp 里存的 90L 会自动夹到 300L。
-    val sleepStepLabels = listOf("0.3秒", "0.4秒", "0.5秒", "0.6秒")
-    val sleepStepOptions = listOf(300L, 400L, 500L, 600L)
+    // 9.6.27：删除「立即(无间隔)」档(90ms 会让 Win+X 两级菜单时序错位，实测误触重启)。
+    // 9.7.1：实测 0.4 秒档仍会错位到 Win+S 打开搜索，故再去掉 0.3/0.4 两档，
+    // 只留 0.5 / 0.6 / 0.8 / 1.0 秒四档，下限提到 500ms；旧 sp 存的 300/400L 自动夹到 500L。
+    val sleepStepLabels = listOf("0.5秒", "0.6秒", "0.8秒", "1.0秒")
+    val sleepStepOptions = listOf(500L, 600L, 800L, 1000L)
 
     /** 睡眠序列每步间隔毫秒数，默认 600ms(0.6 秒) */
     var sleepStepMs: Long
-        get() = sp.getLong("sleep_step_ms", 600L).coerceIn(300L, 600L)
-        set(v) = sp.edit().putLong("sleep_step_ms", v.coerceIn(300L, 600L)).apply()
+        get() = sp.getLong("sleep_step_ms", 600L).coerceIn(500L, 1000L)
+        set(v) = sp.edit().putLong("sleep_step_ms", v.coerceIn(500L, 1000L)).apply()
 
     var axisIndex: Int
         get() = sp.getInt("axis", 2).coerceIn(0, axisLabels.lastIndex)
