@@ -86,15 +86,6 @@
             android:textSize="12sp"
             android:visibility="gone" />
 
-        <!-- 9.9.1：小米 Watch 5 蓝牙兼容模式快捷开关（与设置→蓝牙与连接共用同一开关） -->
-        <Button
-            android:id="@+id/btn_xiaomi_mode"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="小米 Watch 5 模式：关"
-            android:textSize="12sp"
-            android:layout_marginTop="6dp" />
-
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -141,6 +132,15 @@
             android:textColor="#888888"
             android:lineSpacingExtra="2dp"
             android:paddingTop="10dp" />
+
+        <!-- 10.0.0：小米手表模式快捷开关移到页面最底部(不常用，不占据上方主操作区) -->
+        <Button
+            android:id="@+id/btn_xiaomi_mode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="小米手表模式：关"
+            android:textSize="12sp"
+            android:layout_marginTop="14dp" />
 
     </LinearLayout>
 </ScrollView>

@@ -4,12 +4,15 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.ProgressDialog
+import android.bluetooth.BluetoothClass
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -69,6 +72,8 @@ class MainActivity : Activity() {
     }
     // v8.2.0：自动检查更新延后到首帧之后，避免与蓝牙 profile 注册抢手表 CPU/网络拖慢冷启动
     private val autoCheckRunnable = Runnable { maybeAutoCheckUpdate() }
+    /** 10.0.0：自动连蓝牙（默认关），延后到首帧稳定后回连上次主机 */
+    private val autoConnectRunnable = Runnable { tryAutoConnectBluetooth() }
 
     // 懒初始化：对象构造期间不做任何可能抛异常的事(构造期崩溃没有任何 try-catch 拦得住)
     private val lockHandler: android.os.Handler by lazy { android.os.Handler(mainLooper) }
@@ -867,6 +872,33 @@ class MainActivity : Activity() {
         return true
     }
 
+    /** 10.0.0：自动连蓝牙 —— 开关开且已连接过主机时，进 App 自动回连上次电脑 */
+    private fun tryAutoConnectBluetooth() {
+        if (isFinishing || isDestroyed) return
+        try {
+            if (!settings.autoConnectBluetooth || hid.connected.value) return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+                != PackageManager.PERMISSION_GRANTED
+            ) return
+            val ad = (getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter ?: return
+            if (!ad.isEnabled) return
+            val bonded = try { ad.bondedDevices ?: emptySet() } catch (e: SecurityException) { emptySet() }
+            val last = settings.lastConnectedAddress
+            // 优先上次成功连接的主机；从未连过时挑一台已配对电脑，绝不自动连手机
+            val target = bonded.firstOrNull {
+                try { last.isNotBlank() && it.address == last } catch (e: SecurityException) { false }
+            } ?: bonded.firstOrNull {
+                try { it.bluetoothClass?.majorDeviceClass == BluetoothClass.Device.Major.COMPUTER }
+                catch (e: SecurityException) { false }
+            } ?: return
+            hid.connectAfterRegistered(target)
+            Log.d("MainActivity", "自动连蓝牙：发起连接 ${target.name}")
+        } catch (e: Throwable) {
+            Log.w("MainActivity", "自动连蓝牙失败(已忽略)", e)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         entered = true
@@ -889,6 +921,11 @@ class MainActivity : Activity() {
             screenHandler.removeCallbacks(autoCheckRunnable)
             screenHandler.postDelayed(autoCheckRunnable, 1200L)
         }
+        // 10.0.0：自动连蓝牙，延后 2.6s 避开冷启动与权限弹窗事务
+        safeStep("onResume-自动连蓝牙") {
+            screenHandler.removeCallbacks(autoConnectRunnable)
+            screenHandler.postDelayed(autoConnectRunnable, 2600L)
+        }
         // 5.7.0：安装界面被系统覆盖(如三星睡眠模式)返回后，恢复安装弹窗
         safeStep("onResume-恢复安装界面") { restoreHomeInstall() }
         // 6.0.0：顶部时间显示与刷新
@@ -900,6 +937,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         safeStep("onPause-取消延后更新检查") { screenHandler.removeCallbacks(autoCheckRunnable) }
+        safeStep("onPause-取消自动连蓝牙") { screenHandler.removeCallbacks(autoConnectRunnable) }
         safeStep("onPause-手势禁用") { gesture.enabled = false }
         safeStep("onPause-手势停止") { gesture.stop() }
         safeStep("onPause-停心跳") { hid.stopKeepAwake() }
@@ -910,6 +948,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         super.onDestroy()
         safeStep("onDestroy-取消延后更新检查") { screenHandler.removeCallbacks(autoCheckRunnable) }
+        safeStep("onDestroy-取消自动连蓝牙") { screenHandler.removeCallbacks(autoConnectRunnable) }
         safeStep("onDestroy-手势") { gesture.stop() }
         safeStep("onDestroy-停心跳") { hid.stopKeepAwake() }
         safeStep("onDestroy-取消熄屏计时") { screenHandler.removeCallbacks(screenOffRunnable) }

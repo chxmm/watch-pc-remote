@@ -70,7 +70,7 @@ class BluetoothActivity : Activity() {
     private var receiver: BroadcastReceiver? = null
     private var scanning = false
 
-    // 9.9.1 小米 Watch 5 适配：BLE 辅助扫描 + 120 秒可见弹窗 + 扫描无结果提示 + 开启蓝牙后状态复查
+    // 9.9.1 小米手表 适配：BLE 辅助扫描 + 120 秒可见弹窗 + 扫描无结果提示 + 开启蓝牙后状态复查
     private var bleScanner: BluetoothLeScanner? = null
     private var bleScanning = false
     /** 请求 120 秒可见 / ADVERTISE 权限成功后要继续执行的动作 */
@@ -89,7 +89,7 @@ class BluetoothActivity : Activity() {
     private val scanNoResultHandler = Handler(Looper.getMainLooper())
     private val scanNoResultRunnable = Runnable {
         if (scanning && scanned.isEmpty()) {
-            if (settings.xiaomiWatch5Mode) showXiaomiScanHint()
+            if (settings.xiaomiWatchMode) showXiaomiScanHint()
             else setStatus("未发现设备，请确认电脑处于可发现状态，或到系统蓝牙设置里配对")
         }
     }
@@ -226,16 +226,16 @@ class BluetoothActivity : Activity() {
             toast("已恢复显示所有设备")
             refreshAll()
         }
-        // 9.9.1：蓝牙页一键切换小米 Watch 5 模式，与设置→蓝牙与连接共用同一开关
+        // 10.0.0：蓝牙页底部一键切换小米手表模式，与设置→蓝牙与连接共用同一开关
         val btnXiaomiMode = findViewById<TextView>(R.id.btn_xiaomi_mode)
         fun updateXiaomiBtn() {
-            btnXiaomiMode?.text = "小米 Watch 5 模式：" + if (settings.xiaomiWatch5Mode) "开" else "关"
+            btnXiaomiMode?.text = "小米手表模式：" + if (settings.xiaomiWatchMode) "开" else "关"
         }
         updateXiaomiBtn()
         btnXiaomiMode?.setOnClickListener {
-            settings.xiaomiWatch5Mode = !settings.xiaomiWatch5Mode
+            settings.xiaomiWatchMode = !settings.xiaomiWatchMode
             updateXiaomiBtn()
-            toast(if (settings.xiaomiWatch5Mode)
+            toast(if (settings.xiaomiWatchMode)
                 "已开启：系统设置开蓝牙 + 120秒可见 + 双通道扫描"
             else "已关闭：恢复标准蓝牙流程")
         }
@@ -541,9 +541,9 @@ class BluetoothActivity : Activity() {
     private fun toggleScan() {
         val ad = adapter ?: return
         if (!ad.isEnabled) {
-            // 9.9.1 小米 Watch 5 模式：ACTION_REQUEST_ENABLE 在部分 Wear OS 上会「假开启」
+            // 9.9.1 小米手表 模式：ACTION_REQUEST_ENABLE 在部分 Wear OS 上会「假开启」
             // （点确认后底下出现配对手机，但系统蓝牙其实没开），直接跳系统蓝牙设置最可靠。
-            if (settings.xiaomiWatch5Mode) {
+            if (settings.xiaomiWatchMode) {
                 openSystemBluetoothSettings("请在系统蓝牙设置里打开蓝牙，返回后点扫描附近设备")
                 return
             }
@@ -568,7 +568,7 @@ class BluetoothActivity : Activity() {
         if (scanning) stopScan() else startScan()
     }
 
-    /** 打开手表系统蓝牙设置页（小米 Watch 5 模式的可靠入口） */
+    /** 打开手表系统蓝牙设置页（小米手表 模式的可靠入口） */
     private fun openSystemBluetoothSettings(msg: String) {
         try {
             startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
@@ -605,10 +605,10 @@ class BluetoothActivity : Activity() {
         listUnpaired.removeAllViews()
         scanNoResultHandler.removeCallbacks(scanNoResultRunnable)
         discoverableRequested = false
-        // 9.9.1 小米 Watch 5 模式：扫描前申请「120 秒内对其他蓝牙设备可见」（与开源 WearMouse 一致），
+        // 9.9.1 小米手表 模式：扫描前申请「120 秒内对其他蓝牙设备可见」（与开源 WearMouse 一致），
         // 既让电脑端能反向搜到手表，也让系统顺带完成经典蓝牙的定位权限门禁；
         // 用户同意或拒绝后都继续双通道扫描，不阻塞。
-        if (settings.xiaomiWatch5Mode) requestDiscoverableIfNeeded { doStartScan() }
+        if (settings.xiaomiWatchMode) requestDiscoverableIfNeeded { doStartScan() }
         else doStartScan()
     }
 
@@ -657,7 +657,7 @@ class BluetoothActivity : Activity() {
             if (ad.isDiscovering) ad.cancelDiscovery()
             val ok = ad.startDiscovery()
             scanning = ok
-            if (settings.xiaomiWatch5Mode) startBleScan()
+            if (settings.xiaomiWatchMode) startBleScan()
             btnScan.text = if (ok) "停止扫描" else "扫描附近设备"
             setStatus(if (ok) "正在扫描附近设备…(发现后按信号强弱排序)" else "扫描启动失败，请检查蓝牙与权限")
             if (ok) {
@@ -670,7 +670,7 @@ class BluetoothActivity : Activity() {
         }
     }
 
-    /** BLE 辅助扫描：部分小米 Watch 5 上经典发现被系统限制时，BLE 仍可拿到周围设备 */
+    /** BLE 辅助扫描：部分小米手表 上经典发现被系统限制时，BLE 仍可拿到周围设备 */
     private fun startBleScan() {
         val scanner = try { adapter?.bluetoothLeScanner } catch (e: Exception) { null }
         if (scanner == null || bleScanning) return
@@ -719,7 +719,7 @@ class BluetoothActivity : Activity() {
             AlertDialog.Builder(this)
                 .setTitle("未扫到蓝牙设备")
                 .setMessage(
-                    "小米 Watch 5 的系统蓝牙可能限制第三方应用扫描。\n" +
+                    "小米手表 的系统蓝牙可能限制第三方应用扫描。\n" +
                     "可先在手表「设置 → 蓝牙」里打开蓝牙并配对电脑，再回到本应用「已配对设备」直接点电脑连接；" +
                     "也可以点下面「去系统蓝牙设置」，并允许本应用的位置权限后重试。"
                 )

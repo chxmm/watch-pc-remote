@@ -141,6 +141,11 @@ class HidDeviceManager(private val context: Context) {
                 registerWatchdog.removeCallbacks(registerWatchdogRunnable)
                 reRegisterHandler.removeCallbacks(reRegisterRunnable)
                 reRegisterCount = 0
+                // 10.0.0：「自动连蓝牙」等待 HID 注册就绪后再发起连接
+                pendingAutoConnect?.let { d ->
+                    pendingAutoConnect = null
+                    connect(d)
+                }
             } else {
                 // 9.6.19：系统偶发撤销 HID 注册时自愈重注册，不把 SDP 记录彻底丢掉
                 reRegisterCount = 0
@@ -396,6 +401,13 @@ class HidDeviceManager(private val context: Context) {
     private fun setConnectedDevice(device: BluetoothDevice) {
         confirmedDisconnect = false
         connectedDevice = device
+        // 10.0.0：记下本次主机 MAC，供「自动连蓝牙」下次进 App 自动回连
+        try {
+            val addr = device.address
+            if (!addr.isNullOrBlank()) Settings(context).lastConnectedAddress = addr
+        } catch (e: Throwable) {
+            Log.w(TAG, "记录上次连接地址失败(已忽略)", e)
+        }
         val name = try {
             @Suppress("MissingPermission")
             device.name ?: "电脑"
@@ -415,6 +427,17 @@ class HidDeviceManager(private val context: Context) {
             h.connect(device)
         } catch (e: SecurityException) {
             Log.e(TAG, "connect 缺少权限", e)
+        }
+    }
+
+    /** 10.0.0：若 HID 尚未注册完成则排队，注册成功后自动连接（供「自动连蓝牙」使用） */
+    private var pendingAutoConnect: BluetoothDevice? = null
+    fun connectAfterRegistered(device: BluetoothDevice) {
+        if (hidDevice != null && _registered.value) {
+            connect(device)
+        } else {
+            pendingAutoConnect = device
+            ensureRegistered()
         }
     }
 

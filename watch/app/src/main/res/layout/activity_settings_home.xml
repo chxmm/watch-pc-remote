@@ -219,7 +219,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="小米 Watch 5 模式 · 蓝牙扫描适配"
+                android:text="自动连蓝牙 · 小米手表模式"
                 android:textSize="10sp"
                 android:textColor="#B0B0B0"
                 android:layout_marginTop="4dp" />

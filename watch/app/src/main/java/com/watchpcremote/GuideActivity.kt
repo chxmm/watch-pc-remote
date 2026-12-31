@@ -9,6 +9,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.ScrollView
+import android.widget.TextView
 
 /**
  * 8.0.1 本地测试版：首次启动使用引导页。
@@ -63,6 +64,16 @@ class GuideActivity : Activity() {
                     Log.w("GuideActivity", "重置引导标志失败", e)
                 }
                 finish()
+            }
+            // 10.0.0：检测到小米/红米手表时提示开启「小米手表模式」(小米手表已自动开启)
+            findViewById<TextView>(R.id.guide_xiaomi_tip)?.let { tip ->
+                if (settings.isXiaomiWatchDevice()) {
+                    tip.text = if (settings.xiaomiWatchMode)
+                        "小米手表：已自动开启「小米手表模式」。若蓝牙扫不到设备，请到 设置 → 蓝牙与连接 确认本模式为「开」，并允许位置权限。"
+                    else
+                        "小米手表：建议开启「小米手表模式」。到 设置 → 蓝牙与连接 打开，并允许位置权限，蓝牙扫描会更稳定。"
+                    tip.visibility = View.VISIBLE
+                }
             }
             // ① 段快捷入口：直接去蓝牙设备管理页，并滚到底部「连接不上请看」说明
             findViewById<View>(R.id.guide_btn_bluetooth)?.setOnClickListener {

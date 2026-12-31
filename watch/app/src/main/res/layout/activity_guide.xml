@@ -64,6 +64,18 @@
             android:focusable="true"
             android:background="?android:attr/selectableItemBackground" />
 
+        <!-- 10.0.0：检测到小米/红米手表时显示，建议开启小米手表模式 -->
+        <TextView
+            android:id="@+id/guide_xiaomi_tip"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="小米手表：建议开启「小米手表模式」（本手表已自动开启）。若蓝牙扫不到设备，请到 设置 → 蓝牙与连接 确认本模式为「开」，并允许位置权限。"
+            android:textSize="11sp"
+            android:textColor="#FFD54F"
+            android:lineSpacingExtra="2dp"
+            android:layout_marginTop="8dp"
+            android:visibility="gone" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

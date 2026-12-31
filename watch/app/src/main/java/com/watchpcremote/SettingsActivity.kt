@@ -67,7 +67,7 @@ class SettingsActivity : Activity() {
                 R.id.row_touchpad_double_right, R.id.row_touchpad_long_press,
                 R.id.row_touchpad_restore_guide
             ),
-            "bluetooth" to listOf(R.id.row_xiaomi_watch5_mode)
+            "bluetooth" to listOf(R.id.row_auto_connect_bluetooth, R.id.row_xiaomi_watch5_mode)
         )
     }
 
@@ -207,7 +207,8 @@ class SettingsActivity : Activity() {
         R.id.help_touchpad_double_right to "touchpad_double_right",
         R.id.help_touchpad_long_press to "touchpad_long_press",
         R.id.help_touchpad_restore_guide to "touchpad_restore_guide",
-        R.id.help_xiaomi_watch5_mode to "xiaomi_watch5_mode"
+        R.id.help_xiaomi_watch5_mode to "xiaomi_watch5_mode",
+        R.id.help_auto_connect_bluetooth to "auto_connect_bluetooth"
     )
 
     private fun rows(): List<Row> = listOf(
@@ -248,7 +249,8 @@ class SettingsActivity : Activity() {
         Row(R.id.row_touchpad_restore_guide, "恢复引导") {
             if (s.touchpadSkipGuide) "已跳过·点此恢复" else "引导开启中"
         },
-        Row(R.id.row_xiaomi_watch5_mode, "小米 Watch 5 模式") { if (s.xiaomiWatch5Mode) "开" else "关" }
+        Row(R.id.row_auto_connect_bluetooth, "自动连蓝牙") { if (s.autoConnectBluetooth) "开" else "关" },
+        Row(R.id.row_xiaomi_watch5_mode, "小米手表模式") { if (s.xiaomiWatchMode) "开" else "关" }
     )
 
     /** 9.6.6：按当前分类恢复默认；category==null(兼容旧入口显示全部)时恢复全部 */
@@ -296,11 +298,12 @@ class SettingsActivity : Activity() {
             "vibration" -> resetVibration()
             "lock" -> resetLock()
             "touchpad" -> resetTouchpad()
-            "bluetooth" -> s.xiaomiWatch5Mode = false
+            "bluetooth" -> { s.autoConnectBluetooth = false; s.resetXiaomiWatchMode() }
             else -> {
                 resetDisplay(); resetGesture(); resetScroll()
                 resetVibration(); resetLock(); resetTouchpad()
-                s.xiaomiWatch5Mode = false
+                s.autoConnectBluetooth = false
+                s.resetXiaomiWatchMode()
             }
         }
     }
@@ -403,10 +406,17 @@ class SettingsActivity : Activity() {
             R.id.row_touchpad_double_right to { s.touchpadDoubleRight = !s.touchpadDoubleRight },
             R.id.row_touchpad_long_press to { s.touchpadLongPressIndex = (s.touchpadLongPressIndex + 1) % s.touchpadLongPressLevels.size },
             R.id.row_xiaomi_watch5_mode to {
-                s.xiaomiWatch5Mode = !s.xiaomiWatch5Mode
+                s.xiaomiWatchMode = !s.xiaomiWatchMode
                 Toast.makeText(this,
-                    if (s.xiaomiWatch5Mode) "已开启小米 Watch 5 模式，请在蓝牙设备管理页使用"
-                    else "已关闭小米 Watch 5 模式，恢复标准蓝牙流程",
+                    if (s.xiaomiWatchMode) "已开启小米手表模式，请在蓝牙设备管理页使用"
+                    else "已关闭小米手表模式，恢复标准蓝牙流程",
+                    Toast.LENGTH_SHORT).show()
+            },
+            R.id.row_auto_connect_bluetooth to {
+                s.autoConnectBluetooth = !s.autoConnectBluetooth
+                Toast.makeText(this,
+                    if (s.autoConnectBluetooth) "已开启：进 App 自动连接上次电脑"
+                    else "已关闭：进 App 不再自动连接蓝牙",
                     Toast.LENGTH_SHORT).show()
             }
         ).forEach { (id, action) ->

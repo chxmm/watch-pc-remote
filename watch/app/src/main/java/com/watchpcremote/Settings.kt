@@ -2,6 +2,7 @@ package com.watchpcremote
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
 
 /**
  * 全部可调档位都集中在这里，设置界面只负责循环切换。
@@ -370,15 +371,46 @@ class Settings(context: Context) {
         get() = (if (screenOffLockDelayIndex == screenOffLockCustomIndex) screenOffLockCustomSeconds * 1000L
                  else screenOffLockDelayOptions[screenOffLockDelayIndex]).coerceIn(1_000L, 300_000L)
 
+    /** 10.0.0：检测是否为小米/红米手表（只读 Build 常量，无 binder 开销） */
+    fun isXiaomiWatchDevice(): Boolean {
+        val info = listOf(Build.MANUFACTURER, Build.BRAND, Build.MODEL, Build.PRODUCT, Build.HARDWARE)
+            .filterNotNull().joinToString(" ").lowercase()
+        return info.contains("xiaomi") || info.contains("redmi") ||
+            info.contains("小米") || info.contains("红米")
+    }
+
+    /** 10.0.0：用户是否手动改过「小米手表模式」；手动关闭后不再被自动开启覆盖 */
+    var xiaomiWatchModeUserSet: Boolean
+        get() = sp.getBoolean("xiaomi_watch_mode_user_set", false)
+        set(v) = sp.edit().putBoolean("xiaomi_watch_mode_user_set", v).apply()
+
     /**
-     * 9.9.1：小米 Watch 5 蓝牙兼容模式（默认关，仅小米 Watch 5 等系统蓝牙开关/发现被魔改的手表开启）。
+     * 10.0.0：小米手表蓝牙兼容模式（不限定某一代，覆盖小米手表全系）。
+     * 小米/红米手表自动默认开启（除非用户手动关闭过）；其他手表默认关。
      * 开启后：①「开启蓝牙」直接跳系统蓝牙设置，绕开 ACTION_REQUEST_ENABLE 假开启；
-     * ②扫描走经典蓝牙 + BLE 双通道，并在无结果时引导在系统蓝牙设置里配对电脑后回本应用连接。
-     * 其他手表保持原流程，互不冲突。
+     * ②扫描前弹 120 秒可见并走经典蓝牙 + BLE 双通道，无结果时引导系统蓝牙设置配对。
      */
-    var xiaomiWatch5Mode: Boolean
-        get() = sp.getBoolean("xiaomi_watch5_mode", false)
-        set(v) = sp.edit().putBoolean("xiaomi_watch5_mode", v).apply()
+    var xiaomiWatchMode: Boolean
+        get() = if (isXiaomiWatchDevice() && !xiaomiWatchModeUserSet) true
+                else sp.getBoolean("xiaomi_watch5_mode", false)
+        set(v) = sp.edit().putBoolean("xiaomi_watch5_mode", v)
+            .putBoolean("xiaomi_watch_mode_user_set", true).apply()
+
+    /** 恢复默认时清除手动标记，让小米手表重新自动适配 */
+    fun resetXiaomiWatchMode() {
+        sp.edit().putBoolean("xiaomi_watch5_mode", false)
+            .putBoolean("xiaomi_watch_mode_user_set", false).apply()
+    }
+
+    /** 10.0.0：自动连蓝牙（默认关）；开启后进入 App 自动连接上次连过的主机 */
+    var autoConnectBluetooth: Boolean
+        get() = sp.getBoolean("auto_connect_bluetooth", false)
+        set(v) = sp.edit().putBoolean("auto_connect_bluetooth", v).apply()
+
+    /** 上次成功连接的主机 MAC，供「自动连蓝牙」使用 */
+    var lastConnectedAddress: String
+        get() = sp.getString("last_connected_address", "") ?: ""
+        set(v) = sp.edit().putString("last_connected_address", v).apply()
 
     /** 9.6.14：SAF「选择备份文件夹」授权得到的持久化目录 URI，空串表示尚未授权 */
     var backupTreeUri: String
