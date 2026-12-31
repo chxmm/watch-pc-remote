@@ -283,7 +283,7 @@ class SettingsActivity : Activity() {
             s.crownScrollControl = true
         }
         fun resetVibration() {
-            s.vibrationIndex = 2; s.vibrationEveryIndex = 0; s.vibrationCooldownIndex = 1
+            s.vibrationIndex = 2; s.vibrationEveryIndex = 0; s.vibrationCooldownIndex = 2
         }
         fun resetLock() {
             s.hideActionIndex = 0

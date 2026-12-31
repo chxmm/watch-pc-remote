@@ -75,8 +75,9 @@ class Settings(context: Context) {
     val videoScrollLabels = listOf("方向键 ↑↓", "W / S 键", "鼠标滚轮")
 
     // 10.1.0：震动强度整体调短促(毫秒)，避免小米实体表冠线性马达长震/拖尾
-    val vibrationLevels = listOf(0L, 10L, 18L, 30L)
-    val vibrationLabels = listOf("关闭", "极轻", "轻", "中")
+    // 10.2.0：新增「高」档(50ms)，三星等线性马达反馈更明显；小米实体表冠仍按档位收紧上限
+    val vibrationLevels = listOf(0L, 10L, 18L, 30L, 50L)
+    val vibrationLabels = listOf("关闭", "极轻", "轻", "中", "高")
 
     // 震动间隔：每 N 次滚动震动一次（新增「每10次」给实体表冠更多选择）
     val vibrationEveryLevels = listOf(1, 2, 3, 5, 10)
@@ -84,8 +85,9 @@ class Settings(context: Context) {
 
     // 10.1.0 震动冷却：两次震动之间的最小时间，实体表冠一次旋转会上报大量事件，
     // 只按「每 N 次」节流在小米手表上仍会震得飞快，必须再加时间冷却。
-    val vibrationCooldownLevels = listOf(200L, 350L, 500L, 800L, 1200L)
-    val vibrationCooldownLabels = listOf("0.2秒", "0.35秒", "0.5秒", "0.8秒", "1.2秒")
+    // 10.2.0：新增「0秒」档，让震动与滑动完全同步、不再有延迟感
+    val vibrationCooldownLevels = listOf(0L, 200L, 350L, 500L, 800L, 1200L)
+    val vibrationCooldownLabels = listOf("0秒", "0.2秒", "0.35秒", "0.5秒", "0.8秒", "1.2秒")
 
     // 锁屏方式(原"一键隐藏")：0=直接锁屏 1=显示桌面 2=先桌面后锁屏 3=关应用→桌面→睡眠熄屏
     val hideActionLabels = listOf(
@@ -159,9 +161,9 @@ class Settings(context: Context) {
         get() = sp.getInt("vibration_every", 0).coerceIn(0, vibrationEveryLevels.lastIndex)
         set(v) = sp.edit().putInt("vibration_every", v.coerceIn(0, vibrationEveryLevels.lastIndex)).apply()
 
-    /** 震动冷却档位索引：默认 1 = 0.35 秒 */
+    /** 震动冷却档位索引：默认 2 = 0.35 秒（10.2.0 前面插入 0 秒档，老用户已存索引保持原值不变） */
     var vibrationCooldownIndex: Int
-        get() = sp.getInt("vibration_cooldown", 1).coerceIn(0, vibrationCooldownLevels.lastIndex)
+        get() = sp.getInt("vibration_cooldown", 2).coerceIn(0, vibrationCooldownLevels.lastIndex)
         set(v) = sp.edit().putInt("vibration_cooldown", v.coerceIn(0, vibrationCooldownLevels.lastIndex)).apply()
 
     /** 实际生效的最小震动间隔；小米手表自动延时 1.4 倍，适配实体表冠高频上报 */

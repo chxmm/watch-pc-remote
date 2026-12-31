@@ -173,8 +173,11 @@ object CrownHaptics {
             val v = vibrator ?: return
             lastAt = now
             val xiaomi = settings.isXiaomiWatchDevice()
-            val duration = if (xiaomi) ms.coerceAtMost(14L) else ms
-            val amplitude = if (xiaomi) 60 else VibrationEffect.DEFAULT_AMPLITUDE
+            // 10.2.0：新增「高」档。三星等线性马达直接给足 50ms 满振幅；
+            // 小米实体表冠平时仍收紧到 14ms/60，只有明确选「高」才放宽到 24ms/110。
+            val high = settings.vibrationIndex == settings.vibrationLevels.lastIndex
+            val duration = if (xiaomi) ms.coerceAtMost(if (high) 24L else 14L) else ms
+            val amplitude = if (xiaomi) (if (high) 110 else 60) else VibrationEffect.DEFAULT_AMPLITUDE
             try {
                 v.vibrate(VibrationEffect.createOneShot(duration, amplitude))
             } catch (e: Exception) {
