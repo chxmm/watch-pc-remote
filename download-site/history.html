@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>腕控 PC · 按当前版本查看更新日志</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #0a0e1a; --card: #141a2b; --card2: #1b2338;
+    --blue: #3b82f6; --blue2: #60a5fa; --amber: #ffb300;
+    --text: #e8edf7; --muted: #9aa7bd;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(1200px 600px at 50% -10%, #1b2a55 0%, var(--bg) 55%);
+    color: var(--text); line-height: 1.6; min-height: 100vh; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 24px; font-weight: 800; text-align: center; }
+  .sub { text-align: center; font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .back-wrap { text-align: center; }
+  .back {
+    display: inline-block; margin: 18px auto 0; padding: 8px 18px; border-radius: 999px;
+    background: rgba(59,130,246,.15); border: 1px solid rgba(96,165,250,.35);
+    color: var(--blue2); font-size: 13px; font-weight: 600; text-decoration: none;
+  }
+  .picker {
+    margin-top: 26px; padding: 16px; border-radius: 16px;
+    background: var(--card); border: 1px solid rgba(96,165,250,.25);
+  }
+  .picker label { display: block; font-size: 14px; font-weight: 700; color: var(--amber); margin-bottom: 10px; }
+  .vers { display: flex; flex-wrap: wrap; gap: 8px; }
+  .vers button {
+    padding: 7px 14px; border-radius: 999px; cursor: pointer;
+    background: var(--card2); border: 1px solid rgba(255,255,255,.08);
+    color: var(--muted); font-size: 13px; font-weight: 600; transition: .15s;
+  }
+  .vers button:hover { color: #fff; border-color: rgba(96,165,250,.4); }
+  .vers button.on { background: linear-gradient(135deg,#2563eb,#3b82f6); color: #fff; border-color: transparent; }
+  .hint { font-size: 12px; color: #7f8ca6; margin-top: 12px; }
+  .result-title { font-size: 15px; color: var(--blue2); margin: 26px 0 14px; font-weight: 600; }
+  h2 {
+    font-size: 18px; margin: 22px 0 12px; padding: 10px 14px; border-radius: 12px;
+    background: var(--card2); border-left: 4px solid var(--blue); color: #fff;
+  }
+  h2 .b { font-size: 12px; color: var(--muted); font-weight: 400; margin-left: 8px; }
+  .card {
+    background: var(--card); border: 1px solid rgba(255,255,255,.05);
+    border-radius: 16px; padding: 16px 18px; margin-bottom: 12px;
+  }
+  .card ol { padding-left: 20px; }
+  .card li { font-size: 14px; color: #cbd5e8; margin: 10px 0; }
+  .card li:first-child { margin-top: 0; }
+  .card li b { color: #fff; }
+  .note { font-size: 12px; color: #6b7891; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.06); }
+  footer { text-align: center; margin-top: 40px; font-size: 12px; color: #6b7891; }
+  footer a { color: var(--blue2); text-decoration: none; }
+  @media (max-width: 480px) { h1 { font-size: 20px; } .card li { font-size: 13px; } .vers button { padding: 6px 11px; font-size: 12px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>📜 按当前版本查看更新日志</h1>
+  <p class="sub">选择你现在装的版本，只列出从它一路更新到最新版，每一版分别改了什么</p>
+  <div class="back-wrap"><a class="back" href="index.html?sharecode=BWX4XINJGZ">← 返回下载页</a></div>
+
+  <div class="picker">
+    <label>我当前的版本是：</label>
+    <div class="vers" id="vers"></div>
+    <div class="hint">点选后自动显示从该版本到最新版(v9.9.1)的逐版更新日志。</div>
+  </div>
+
+  <div class="result-title" id="resultTitle"></div>
+  <div id="logs"></div>
+
+  <footer>
+    <a href="index.html?sharecode=BWX4XINJGZ">返回下载页</a> ·
+    开源源码：<a href="https://github.com/chxmm/watch-pc-remote" target="_blank" rel="noopener">github.com/chxmm/watch-pc-remote</a>
+  </footer>
+
+</div>
+
+<script>
+// 全部版本日志(从旧到新)。只从「当前版本」开始往新显示，不写死起点。
+var LOGS = [
+  { v: "8.0.0", build: 76, items: [
+    "<b>新增 QQ 群反馈渠道</b>：设置首页新增「反馈」卡片，反馈邮箱挪到这里，下方全宽按钮展示 QQ 群号 253638004，遇到问题可即时交流。",
+    "<b>入群二维码支持放大查看</b>：点 QQ 群号全屏放大，圆屏适配四角不裁，扫码更方便。",
+    "按版本命名规则，7.9.0 之后进位到 8.0.0。"
+  ]},
+  { v: "8.1.0", build: 78, items: [
+    "<b>全新新手引导</b>：首次打开自动进入分步引导，走一遍配对、切模式、各模式用法、遇到问题去哪看；圆屏适配，支持表冠/上下键滚动；点「开始使用」后不再自动弹，设置首页可随时重看。",
+    "<b>连不上蓝牙一键直达</b>：引导第一步新增「去蓝牙页看底部说明」，点一下跳到蓝牙页并自动滚到底部排查说明。",
+    "<b>入群二维码重做</b>：按三个定位点居中裁切、四周留白对称，放大时自动把亮度调到最高并保持常亮，关闭后恢复原设置。",
+    "<b>反馈排版更整齐</b>：QQ 群号分两行、邮箱居中对齐，不再挤在一行被截断。",
+    "<b>键盘说明更清楚</b>：引导里补充手表打字只支持字母和数字、暂不支持汉字。"
+  ]},
+  { v: "8.2.0", build: 79, items: [
+    "<b>修复「后台关不掉」，退出后不再常驻</b>：HID 注册改为按「是否有界面在前台」管理，完全退到后台约 1.5 秒后自动注销并关闭蓝牙代理；页面切换、短暂切走、系统弹窗都不受影响。",
+    "<b>修复「清后台后下次启动特别久」</b>：退出时主动注销干净，取消防熄屏心跳、延迟按键报告队列等后台任务；蓝牙服务异常断开后能重新获取代理，自动检查更新延后到界面显示 1.2 秒后执行，冷启动更快。",
+    "<b>连接状态与页面回调更稳妥</b>：回首页重挂连接回调、销毁时注销，注销后才到的异步蓝牙回调不会再偷偷把注册挂回去。"
+  ]},
+  { v: "8.3.0", build: 80, items: [
+    "<b>新增「彻底退出并注销蓝牙」，清后台不再被拉起</b>：设置首页新增按钮，点一下先断开已连接主机、注销 HID 注册并关闭所有界面，再清后台就不会被系统拉起；正常按返回键退出不用点。",
+    "<b>注销更快、更可靠</b>：退出到后台的注销时机由 1.5 秒缩到 0.3 秒，并在界面隐藏/内存吃紧时立即注销；注销时先主动断开主机。",
+    "<b>注册入口收敛</b>：各页面 onCreate 不再各自触发注册，统一收归到「是否有界面在前台」判断，被拉起但没打开界面时不会抢先挂回 SDP。"
+  ]},
+  { v: "8.4.0", build: 81, items: [
+    "<b>新增 4096 宽屏回中档位</b>：「回中屏幕尺寸」新增 4096×2160(DCI 4K 影院级 4K，比 4K UHD 3840×2160 宽 256 像素)，更宽的屏幕也能准确回中，原有四档与默认 1920×1080 不变。",
+    "<b>回中动作同步适配更宽屏幕</b>：顶到左上角的位移由 3840 提到 4320，确保 4096 宽屏也能顶到角落再回中心。"
+  ]},
+  { v: "8.5.0", build: 82, items: [
+    "<b>回中屏幕尺寸新增「自定义」档</b>：5 个预设档后加「自定义(长按填)」，长按弹出宽×高输入框(默认 2560×1440，宽 640~5120、高 480~2880)，保存后回中按填写分辨率算中心。"
+  ]},
+  { v: "8.6.0", build: 83, items: [
+    "<b>修复「稍后再看」，下次打开还会弹引导</b>：点了「稍后再看」下次照常弹引导，只有点「开始使用」才记住不再弹。",
+    "<b>睡眠间隔可以自己调了</b>：Win+X→U→S 每步间隔从固定 0.6 秒改为可选「立即(无间隔)/0.3/0.4/0.5/0.6 秒」五档(默认 0.6 秒)，在「设置 → 锁屏与安全 → 高级设置」里调。",
+    "<b>表冠方向反了，引导页一键直达</b>：使用引导「遇到问题」那节新增快捷入口，点一下跳到「翻页与表冠」设置页当场调整。",
+    "<b>设置首页「使用引导」卡片压成一行</b>：标题后用英文括号带简短说明，圆屏更省空间。"
+  ]},
+  { v: "8.7.0", build: 84, items: [
+    "<b>应用内新增「查看历史更新日志」</b>：更新弹窗和设置首页都能进，不用跳浏览器、不用手选版本，自动从当前版本开始逐版往下看(越往下越新)；联网优先读线上日志，读不到自动用内置日志兜底。",
+    "<b>日志页列出「当前版本」自己的更新内容</b>：不再只是一句「正在使用」；只差一个版本或已是最新时入口自动隐藏。",
+    "<b>设置首页「使用引导」卡片放大</b>：字号调大、说明填满右侧，圆屏上更清楚不裁切。"
+  ]},
+  { v: "8.8.0", build: 85, items: [
+    "<b>设置首页「检查更新」下方常驻显示最近 10 个版本的更新日志</b>：不管当前是不是最新版都一直显示，不用点进去也能直接看最近几个版本更新了什么。"
+  ]},
+  { v: "8.9.0", build: 86, items: [
+    "<b>设置首页「最近更新日志」收成一张独立卡片</b>：不再把最近 10 个版本铺在首页占位置，点这张「查看历史更新日志」卡片进日志页，查看最近 10 个版本的全部历史更新(最新在上、标出当前版本)。"
+  ]},
+  { v: "9.0.0", build: 87, items: [
+    "<b>根治手势鼠标与触摸板「一顿一顿 / 卡卡的」</b>：借鉴开源 WearMouse 的「降低数据流到 50Hz」，传感器采样与发送节拍对齐，手势鼠标和触摸板统一按固定节拍发送，浮点残差累加到下一拍，不再逐事件抢发报告堆满蓝牙 HID 通道；慢速更连续、快速不丢位移。",
+    "<b>设置 → 手势鼠标新增「数据流频率」档位</b>：50Hz(最稳) / 60Hz / 75Hz / 88Hz(快)，默认 50Hz，改完立即生效，同时作用于手势鼠标与触摸板；卡顿就保持或调回 50Hz。"
+  ]},
+  { v: "9.1.0", build: 88, items: [
+    "<b>再次修复手势鼠标与触摸板「一卡一卡」</b>：严格对齐开源 WearMouse 官方单时基实现——手势鼠标改为传感器回调直接发送(不再叠加第二个定时器，消除双时钟「拍频」导致的忽快忽慢)，触摸板仍按固定节拍发送；两者统一四舍五入取整 + 残差累加、每帧都发报告(含 0 位移)保持电脑端报告间隔恒定、发送失败自动回补不丢位移，并收窄静止死区，慢速移动更连续。",
+    "<b>「数据流频率」档位继续保留并精确对齐</b>：50Hz / 60Hz / 75Hz / 88Hz 对应 WearMouse 官方采样周期(50Hz=20000us、88Hz=11250us)，现在切到任意档位都更顺滑；签名与 HID 描述符不变，可直接覆盖安装、设置不丢。"
+  ]},
+  { v: "9.2.0", build: 89, items: [
+    "<b>快捷短语排版对齐</b>：6 个短语按钮改为固定等高、文字居中，并按长度自动调整字号，长短语(如 IP 地址)不再换行撑高、把整行「往下坠」或挤歪上下两行，两行始终齐平、不错行。",
+    "<b>快捷短语防误触</b>：手指上下滑或表冠滚动期间(含惯性滑动)不再触发短语发送，等滚动完全停下后再等一小段静默期才响应，避免只是滑动页面就误发短语到电脑。"
+  ]},
+  { v: "9.3.0", build: 90, items: [
+    "<b>再次修正快捷短语对齐</b>：改用两行独立水平排列、每行 3 个严格等高按钮，彻底解决 GridLayout 在长短语换行时把同行格子错开下坠的问题；顶边、水平中线、底边全部对齐，格子适当拉高(60dp)容纳两行文字，行高固定不挤到下一行。",
+    "<b>保留防误触</b>：手指上下滑或表冠滚动期间不触发短语发送，停下后再响应；签名与 HID 描述符不变，可直接覆盖安装、设置不丢。"
+  ]},
+  { v: "9.4.0", build: 91, items: [
+    "<b>修正新手引导模式顺序笔误</b>：实际循环是「不操控 / 触摸板 / 刷视频 / 手势鼠标」，引导里把触摸板排到了最后，现已对齐；末尾补一行英文括号提示「(触摸板可在设置中关闭)」。",
+    "<b>首页模式提示字改醒目亮红色</b>并略微放大，一眼就能看到当前模式。",
+    "<b>中文全角括号统一改英文半角()</b>，更省字符、圆屏更整齐。",
+    "<b>内置/历史更新日志窗口由 10 份提到 20 份</b>，离线也能翻到更完整的历史；日志文本本就全量打包，包体几乎不变；签名与 HID 描述符不变，可直接覆盖安装、设置不丢。"
+  ]},
+  { v: "9.5.0", build: 92, items: [
+    "<b>设置首页新增「备份」入口</b>(更新日志与反馈之间)：一键导出/导入全部设置、快捷短语、快捷键与蓝牙设备，方便清数据测更新、换表迁移。导出支持「存到文件」(下载/腕上PC/备份/，可分享)与「导出为文本」；导入支持「从文件」与「从文本」，导入列表每项右侧新增红色「删除」按钮，点一下弹确认、再确认即删。",
+    "<b>修复键盘页快捷短语对齐与高度</b>：回到自适应矮按钮，同一行按最高一格统一等高，短文本紧凑、长文本整行一起拉长，顶边/水平中线/底边严格对齐、不浮动不错行；圆屏模式下输入框上下左右留白，第一行不再被裁、下划线随输入框缩短对齐(关圆屏保持原样)；静默期 300ms→100ms，静止点按即点即发。"
+  ]},
+  { v: "9.6.0", build: 95, items: [
+    "<b>彻底修复快捷短语对齐</b>：禁用同行按钮的基线对齐(baselineAligned=false)，改为首帧按真实宽度同步测量、用 minHeight 锁定整行等高，长短语换行时不再把同行其它按钮拉偏、上下浮动；短短语行仍保持紧凑，开不开圆屏模式都严格齐平。",
+    "<b>修复进入键盘页偶发崩溃</b>(ViewTreeObserver is not alive)：改为布局完成后同步测量，不再触发该异常。",
+    "<b>崩溃日志页新增「复制日志」按钮</b>：在「清除日志」上方，一键复制完整崩溃堆栈，方便反馈问题。",
+    "签名与 HID 描述符不变，可直接覆盖安装、原有设置不丢。"
+  ]},
+  { v: "9.7.0", build: 123, items: [
+    "<b>历经 27 个内测版(v9.6.1 ~ v9.6.27)终于收官</b>：从「连上电脑后台不见、熄屏锁屏不灵、退回第一屏卡死、配对识别不出 HID」一路排查到根因并逐个清掉，后台驻留与熄屏守护这套顽疾彻底修稳。",
+    "<b>手表熄屏自动锁电脑最终稳定</b>：开关开 + 已连电脑时，亮屏常驻轻量后台待命通知「腕上PC熄屏守护 / 已连接电脑，后台待命 · 熄屏后自动锁电脑」，在「查看后台活动」可见，不持唤醒锁、不排闹钟、不轮询；真正熄屏才启动 20 秒~5 分钟倒计时(自定义精确到秒)，执行前复查屏幕仍灭且蓝牙仍连，杜绝刚点亮就误锁。",
+    "<b>修复「熄屏 20 秒到点电脑噔一声却不锁屏」</b>：唤醒锁不再在发键前提前释放，覆盖「按下 + 松开 + 700ms 补发」全过程，避免熄屏后 CPU 冻结让松开报告延后或丢失、Windows 收到半截按键只响提示音不执行锁屏。",
+    "<b>新增「熄屏守护测试(20秒)」</b>(锁屏与安全 → 高级设置底部)：点按钮弹小窗提示可熄屏，从真正熄屏起固定 20 秒，完整走完且中途未亮屏才发系统通知「测试正常，熄屏守护可用」，绝不向电脑发任何锁屏键；加 2 秒轮询兜底、亮屏延迟复查与停止保护，不再一熄屏一两秒后台服务就没了。",
+    "<b>彻底根治「卡在系统图标第一屏 / 熄屏后点亮打不开」</b>：冷启动关键路径不再做同步蓝牙/AMS binder 调用，广播与 HID 监听推迟 2 秒、HID 注册 1.5 秒、权限弹窗 1.8 秒；划掉后台只做最小清理，不调用 release()/closeProfileProxy，避免留下死 binder；熄屏/亮屏广播延迟 600ms 再启停服务。",
+    "<b>修复电脑配对识别不出 HID 鼠标/键盘</b>：恢复 v9.6.0 稳定注册策略，移除会清掉 HID SDP 记录的 4 秒强制重建代理与断连主动注销；补幂等 ensureRegistered() 与配对窗口保活；蓝牙页顶部居中显示「HID已注册 / HID未注册 (请重进本界面)」(未注册标红)，本机名称移到底部，仅小米手表追加「(小米手表名称为未知设备)」。",
+    "<b>备份导入权限实测与界面精简</b>：用隐藏探针 .watchpc_probe 闭环实测文件权限，无权限显示「没有文件权限，点击去授权」并附 AppOps / ADB 一键复制命令；删掉手表上没有文件管理器可用的绿色 SAF 目录授权入口，导入黄字去重，不再重复列目录文件。",
+    "<b>表冠方向系统级默认反转</b>：小米 Watch 5、三星手表均反馈默认方向反了，现在页面上下翻与滑电脑滚轮在系统层面默认反过来，设置页仍显示「关」；想改回原方向打开「表冠方向反转」即可。",
+    "<b>睡眠序列每步间隔删除「立即(无间隔)」档</b>：90ms 会让 Win+X 两级菜单来不及弹出、误命中「关机/重启」，只保留 0.3 / 0.4 / 0.5 / 0.6 秒四档(默认 0.6 秒)。",
+    "<b>细节体验</b>：引导页蓝色「开始使用」上方新增灰色「去设置」按钮，点一次不再弹引导；「恢复默认」只恢复当前分类；两行标签冒号留在上行末尾；设置首页卡片小字同步新增功能；圆屏弹窗防截断；通知小图标改为白色鼠标剪影。",
+    "签名与 HID 描述符不变，可直接覆盖安装、原有设置不丢；最低支持 Android 9(API 28)，兼容 OPPO Android 11 手表。"
+  ]},
+  { v: "9.8.0", build: 127, items: [
+    "<b>v9.7.0 之后又历经 3 个内测版(v9.7.1 ~ v9.7.3)反复打磨</b>：把划掉后台残留、睡眠序列错位、熄屏守护测试三大问题全部收官，正式版发布。",
+    "<b>修复「刚启动熄屏守护测试、熄屏再点亮就直接显示测试正常」</b>：真实守护残留的到点闹钟在测试模式下已完全屏蔽，测试结果必须满足「确实连续熄屏满 20 秒」的硬校验，任何提前触发都退回等待重新计时；启动测试时同时清掉上次残留的结果通知，避免点亮屏幕时误看成刚测试完成。",
+    "<b>修复「划掉后台后腕控 PC 仍在后台运行、重新打开仍连着电脑」</b>：加入「用户已划掉后台」闸门，封死退后台补拉、连接回调、冷启动补拉、熄屏广播等所有自动拉起路径，并异步断开 HID 连接与注册；重新点图标打开时闸门自动解除。",
+    "<b>修复睡眠序列在 0.4 秒档误进 Windows 搜索/重启界面</b>：唤醒锁覆盖 Win+X→U→S 三次按下与松开全过程，按住时间 80→120ms、松开连发两帧全 0 报告，进入序列前与按 S 前各补一帧全 0 确保修饰键彻底松开；间隔档位调整为「0.5 / 0.6 / 0.8 / 1.0 秒」(默认 0.6 秒)，不再提供容易错位的 0.4 秒及以下档位。",
+    "<b>熄屏守护测试重做为单一轮询状态机</b>：中途亮屏不再杀掉后台服务和通知，而是退回「测试已暂停，请重新熄屏」，重新连续熄屏满 20 秒即可完成；熄屏期间通知每秒刷新「剩余约 N 秒」，一眼能看到计时在走；测试模式以熄屏/亮屏广播为准，兼容 AOD 常亮手表，结果通知提到高优先级并震动弹出，全程绝不向电脑发送任何锁屏键。",
+    "<b>测试结果通知与真实守护通知严格隔离</b>：测试期间屏蔽真实守护抢占与外部停止，只有主动关开关/恢复默认/划掉后台/彻底退出才会结束；签名与 HID 描述符不变，可直接覆盖安装、原有设置不丢。"
+  ]},
+  { v: "9.9.0", build: 128, items: [
+    "<b>备份文件夹改名</b>：由「下载/腕上PC/备份」改为 APP 名字「下载/腕控PC/备份」（「控」是控制的控），导出保存位置、导入扫描黄字、备份页两处说明与权限探针路径同步更新。",
+    "<b>新备份文件名调整</b>：由「腕上鼠标备份_20261230_204728.json」改为「20261230_204728_腕控PC备份.json」，日期时间那串数字放到最前面、下划线后再写「腕控PC备份」，按文件名排列就能直接按时间找。",
+    "<b>旧备份完全兼容</b>：旧目录「下载/腕上PC/备份」与旧命名备份仍照常扫出、可导入可删除，不改动、不迁移已有文件；导入列表仍按修改时间倒序排列。",
+    "签名与 HID 描述符不变，可直接覆盖安装、原有设置不丢。"
+  ]},
+  { v: "9.9.1", build: 129, items: [
+    "<b>修复小米 Watch 5 等 Android 12+ Wear OS 手表「应用内蓝牙完全扫不到设备」</b>：去掉定位权限 ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION 的 maxSdkVersion=30 限制并新增 BLUETOOTH_ADVERTISE，进蓝牙页与点扫描时主动成对申请定位权限，解决系统权限设置里显示「没有权限」、想开也开不了的问题（只用它列设备，不获取也不推导位置）。",
+    "<b>新增「小米 Watch 5 模式」</b>（设置→蓝牙与连接，默认关；蓝牙设备管理页也可一键切换）：开启后「开启蓝牙」直接跳系统蓝牙设置，绕开部分手表 ACTION_REQUEST_ENABLE 的假开启；扫描前申请系统「是否允许手表在 120 秒内对其他蓝牙设备可见」弹窗，并同时进行经典蓝牙发现与 BLE 双通道扫描，10 秒无结果给出系统配对引导。",
+    "<b>蓝牙状态实时同步</b>：监听系统蓝牙开关广播，系统关蓝牙立即清空列表并停扫描，从系统蓝牙设置返回自动复查开关状态，避免假开启残留。",
+    "其他手表保持默认「关」不受影响；新增设置首页「蓝牙与连接」分类卡片与帮助说明；签名与 HID 描述符不变，可直接覆盖安装、原有设置不丢。"
+  ]}
+];
+
+function esc(s){ return s; }
+function render(fromIndex){
+  var box = document.getElementById('logs');
+  var picked = LOGS[fromIndex];
+  document.getElementById('resultTitle').textContent =
+    '从 v' + picked.v + ' 更新到 v' + LOGS[LOGS.length-1].v + '(共 ' + (LOGS.length - fromIndex) + ' 个版本)';
+  var html = '';
+  for (var i = LOGS.length - 1; i >= fromIndex; i--) {
+    var L = LOGS[i];
+    var isLatest = (i === LOGS.length - 1);
+    html += '<h2>v' + L.v + ' <span class="b">Build ' + L.build + (isLatest ? ' · 最新' : '') + '</span></h2>';
+    html += '<div class="card"><ol>';
+    for (var j = 0; j < L.items.length; j++) html += '<li>' + L.items[j] + '</li>';
+    html += '</ol><div class="note">HID 描述符与签名未变，可直接覆盖安装，原有设置保留。</div></div>';
+  }
+  box.innerHTML = html;
+  var btns = document.querySelectorAll('#vers button');
+  for (var k = 0; k < btns.length; k++) btns[k].classList.toggle('on', k === fromIndex);
+}
+function buildPicker(){
+  var vers = document.getElementById('vers');
+  var html = '';
+  for (var i = 0; i < LOGS.length; i++) {
+    html += '<button type="button" data-i="' + i + '">v' + LOGS[i].v + '</button>';
+  }
+  vers.innerHTML = html;
+  vers.querySelectorAll('button').forEach(function(b){
+    b.addEventListener('click', function(){ render(parseInt(b.getAttribute('data-i'),10)); });
+  });
+}
+buildPicker();
+// 支持 ?from=8.4.0 预设当前版本；否则默认选最新版本
+var params = new URLSearchParams(location.search);
+var from = params.get('from');
+var start = LOGS.length - 1;
+if (from) {
+  for (var i = 0; i < LOGS.length; i++) if (LOGS[i].v === from) { start = i; break; }
+}
+render(start);
+</script>
+</body>
+</html>

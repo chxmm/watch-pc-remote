@@ -196,6 +196,35 @@
                 android:layout_marginTop="4dp" />
         </LinearLayout>
 
+        <!-- 蓝牙与连接(9.9.1 新增) -->
+        <LinearLayout
+            android:id="@+id/cat_bluetooth"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/card_bg"
+            android:clickable="true"
+            android:focusable="true"
+            android:padding="12dp"
+            android:layout_marginBottom="10dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="蓝牙与连接"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="小米 Watch 5 模式 · 蓝牙扫描适配"
+                android:textSize="10sp"
+                android:textColor="#B0B0B0"
+                android:layout_marginTop="4dp" />
+        </LinearLayout>
+
         <!-- 锁屏与安全 -->
         <LinearLayout
             android:id="@+id/cat_lock"

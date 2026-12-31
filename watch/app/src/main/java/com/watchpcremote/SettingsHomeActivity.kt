@@ -66,6 +66,7 @@ class SettingsHomeActivity : Activity() {
             bindCategory(R.id.cat_scroll, "scroll")
             bindCategory(R.id.cat_vibration, "vibration")
             bindCategory(R.id.cat_touchpad, "touchpad")
+            bindCategory(R.id.cat_bluetooth, "bluetooth")
             bindCategory(R.id.cat_lock, "lock")
 
             findViewById<Button>(R.id.home_btn_back)?.setOnClickListener { finish() }

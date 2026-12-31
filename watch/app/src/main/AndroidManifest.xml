@@ -11,11 +11,16 @@
     <uses-permission android:name="android.permission.BLUETOOTH" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <!-- 应用内扫描附近设备需要 SCAN(Android 12+) -->
+    <!-- 应用内扫描附近设备需要 SCAN(Android 12+)；让手表可被电脑发现需要 ADVERTISE(Android 12+) -->
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
-    <!-- 旧系统(Android 11-)扫描蓝牙需要定位权限；FINE 与 COARSE 需成对声明 -->
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <!-- 旧系统(Android 11-)扫描蓝牙需要定位权限；FINE 与 COARSE 需成对声明。
+         9.9.1：两项都去掉 maxSdkVersion。本应用 targetSdk=30，在 Android 12+ 的 Wear OS(如小米 Watch 5)
+         上经典蓝牙 startDiscovery() 仍按旧权限模型校验 ACCESS_FINE_LOCATION，若带 maxSdkVersion=30
+         则系统永不授予，导致应用内完全扫不到设备；同时 Android 12+ 要求 FINE 与 COARSE 成对申请。
+         我们只用扫描结果列设备、不推导位置，BLUETOOTH_SCAN 已声明 neverForLocation。 -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />

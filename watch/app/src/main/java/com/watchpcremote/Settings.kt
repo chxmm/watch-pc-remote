@@ -370,6 +370,16 @@ class Settings(context: Context) {
         get() = (if (screenOffLockDelayIndex == screenOffLockCustomIndex) screenOffLockCustomSeconds * 1000L
                  else screenOffLockDelayOptions[screenOffLockDelayIndex]).coerceIn(1_000L, 300_000L)
 
+    /**
+     * 9.9.1：小米 Watch 5 蓝牙兼容模式（默认关，仅小米 Watch 5 等系统蓝牙开关/发现被魔改的手表开启）。
+     * 开启后：①「开启蓝牙」直接跳系统蓝牙设置，绕开 ACTION_REQUEST_ENABLE 假开启；
+     * ②扫描走经典蓝牙 + BLE 双通道，并在无结果时引导在系统蓝牙设置里配对电脑后回本应用连接。
+     * 其他手表保持原流程，互不冲突。
+     */
+    var xiaomiWatch5Mode: Boolean
+        get() = sp.getBoolean("xiaomi_watch5_mode", false)
+        set(v) = sp.edit().putBoolean("xiaomi_watch5_mode", v).apply()
+
     /** 9.6.14：SAF「选择备份文件夹」授权得到的持久化目录 URI，空串表示尚未授权 */
     var backupTreeUri: String
         get() = treeSp.getString("uri", "") ?: ""

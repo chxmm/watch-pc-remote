@@ -7,6 +7,10 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.bluetooth.le.BluetoothLeScanner
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -65,6 +69,31 @@ class BluetoothActivity : Activity() {
 
     private var receiver: BroadcastReceiver? = null
     private var scanning = false
+
+    // 9.9.1 小米 Watch 5 适配：BLE 辅助扫描 + 120 秒可见弹窗 + 扫描无结果提示 + 开启蓝牙后状态复查
+    private var bleScanner: BluetoothLeScanner? = null
+    private var bleScanning = false
+    /** 请求 120 秒可见 / ADVERTISE 权限成功后要继续执行的动作 */
+    private var discoverableContinuation: (() -> Unit)? = null
+    /** 是否弹过「120 秒可见」系统弹窗（每次点扫描最多弹一次，避免反复打扰） */
+    private var discoverableRequested = false
+    private val bleScanCallback = object : ScanCallback() {
+        override fun onScanResult(callbackType: Int, result: ScanResult?) {
+            val dev = result?.device ?: return
+            addFoundDevice(dev, result.rssi)
+        }
+        override fun onScanFailed(errorCode: Int) {
+            Log.w("BluetoothActivity", "BLE 辅助扫描失败 errorCode=$errorCode")
+        }
+    }
+    private val scanNoResultHandler = Handler(Looper.getMainLooper())
+    private val scanNoResultRunnable = Runnable {
+        if (scanning && scanned.isEmpty()) {
+            if (settings.xiaomiWatch5Mode) showXiaomiScanHint()
+            else setStatus("未发现设备，请确认电脑处于可发现状态，或到系统蓝牙设置里配对")
+        }
+    }
+    private val stateCheckHandler = Handler(Looper.getMainLooper())
 
     /**
      * 连接状态监听器：连接成功后立即刷新列表。
@@ -197,7 +226,22 @@ class BluetoothActivity : Activity() {
             toast("已恢复显示所有设备")
             refreshAll()
         }
+        // 9.9.1：蓝牙页一键切换小米 Watch 5 模式，与设置→蓝牙与连接共用同一开关
+        val btnXiaomiMode = findViewById<TextView>(R.id.btn_xiaomi_mode)
+        fun updateXiaomiBtn() {
+            btnXiaomiMode?.text = "小米 Watch 5 模式：" + if (settings.xiaomiWatch5Mode) "开" else "关"
+        }
+        updateXiaomiBtn()
+        btnXiaomiMode?.setOnClickListener {
+            settings.xiaomiWatch5Mode = !settings.xiaomiWatch5Mode
+            updateXiaomiBtn()
+            toast(if (settings.xiaomiWatch5Mode)
+                "已开启：系统设置开蓝牙 + 120秒可见 + 双通道扫描"
+            else "已关闭：恢复标准蓝牙流程")
+        }
 
+        // 9.9.1：进页面就监听蓝牙开关状态，系统开/关蓝牙时实时同步，避免「假开启」列表残留
+        registerReceiverIfNeeded()
         ensurePermissionThenLoad()
 
         // 8.0.1 测试版：从使用引导页跳过来时，直接定位到底部「连接不上请看」说明。
@@ -208,13 +252,19 @@ class BluetoothActivity : Activity() {
         }
     }
 
-    private fun requiredPermissions(): Array<String> {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
-        } else {
-            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+    /**
+     * 9.9.1：经典蓝牙扫描/发现在 targetSdk=30 的旧权限模型下还要 ACCESS_FINE_LOCATION，
+     * 且 Android 12+ 规定 FINE 必须与 COARSE 成对申请；BLUETOOTH_ADVERTISE 在请求
+     * 「120 秒可被其他蓝牙设备发现」弹窗时单独申请。
+     */
+    private fun requiredPermissions(): Array<String> = buildList {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            add(Manifest.permission.BLUETOOTH_SCAN)
+            add(Manifest.permission.BLUETOOTH_CONNECT)
         }
-    }
+        add(Manifest.permission.ACCESS_FINE_LOCATION)
+        add(Manifest.permission.ACCESS_COARSE_LOCATION)
+    }.toTypedArray()
 
     private fun ensurePermissionThenLoad() {
         val missing = requiredPermissions().filter {
@@ -234,6 +284,14 @@ class BluetoothActivity : Activity() {
             // 9.6.18：蓝牙权限刚授予时立即补注册 HID（此前一次失败会永久不再注册）
             hid.ensureRegistered()
             loadPaired()
+        } else if (requestCode == 301) {
+            // ADVERTISE 权限结果：无论是否授予都继续扫描，不阻塞主流程
+            val next = discoverableContinuation
+            discoverableContinuation = null
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_ADVERTISE)
+                == PackageManager.PERMISSION_GRANTED
+            ) requestDiscoverableDialog()
+            else next?.invoke()
         }
     }
 
@@ -483,6 +541,12 @@ class BluetoothActivity : Activity() {
     private fun toggleScan() {
         val ad = adapter ?: return
         if (!ad.isEnabled) {
+            // 9.9.1 小米 Watch 5 模式：ACTION_REQUEST_ENABLE 在部分 Wear OS 上会「假开启」
+            // （点确认后底下出现配对手机，但系统蓝牙其实没开），直接跳系统蓝牙设置最可靠。
+            if (settings.xiaomiWatch5Mode) {
+                openSystemBluetoothSettings("请在系统蓝牙设置里打开蓝牙，返回后点扫描附近设备")
+                return
+            }
             // 开启蓝牙需要 BLUETOOTH_CONNECT，先显式检查再发起(避免权限被拒时抛异常)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
@@ -497,20 +561,39 @@ class BluetoothActivity : Activity() {
                 @Suppress("DEPRECATION")
                 startActivityForResult(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), 400)
             } catch (e: Exception) {
-                toast("无法开启蓝牙")
+                openSystemBluetoothSettings("无法直接开启蓝牙，请在系统蓝牙设置里打开")
             }
             return
         }
         if (scanning) stopScan() else startScan()
     }
 
+    /** 打开手表系统蓝牙设置页（小米 Watch 5 模式的可靠入口） */
+    private fun openSystemBluetoothSettings(msg: String) {
+        try {
+            startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
+            toast(msg)
+        } catch (e: Exception) {
+            toast("无法打开系统蓝牙设置")
+        }
+    }
+
     private fun startScan() {
         val ad = adapter ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.BLUETOOTH_SCAN), 300)
+        val missing = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                ContextCompat.checkSelfPermission(this@BluetoothActivity, Manifest.permission.BLUETOOTH_SCAN)
+                != PackageManager.PERMISSION_GRANTED
+            ) add(Manifest.permission.BLUETOOTH_SCAN)
+            if (ContextCompat.checkSelfPermission(this@BluetoothActivity, Manifest.permission.ACCESS_FINE_LOCATION)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                add(Manifest.permission.ACCESS_FINE_LOCATION)
+                add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            }
+        }
+        if (missing.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, missing.toTypedArray(), 300)
             return
         }
         registerReceiverIfNeeded()
@@ -520,20 +603,104 @@ class BluetoothActivity : Activity() {
         renderHandler.removeCallbacksAndMessages(null)
         renderPending = false
         listUnpaired.removeAllViews()
+        scanNoResultHandler.removeCallbacks(scanNoResultRunnable)
+        discoverableRequested = false
+        // 9.9.1 小米 Watch 5 模式：扫描前申请「120 秒内对其他蓝牙设备可见」（与开源 WearMouse 一致），
+        // 既让电脑端能反向搜到手表，也让系统顺带完成经典蓝牙的定位权限门禁；
+        // 用户同意或拒绝后都继续双通道扫描，不阻塞。
+        if (settings.xiaomiWatch5Mode) requestDiscoverableIfNeeded { doStartScan() }
+        else doStartScan()
+    }
+
+    /** 申请 120 秒可见弹窗（Android 12+ 先补 BLUETOOTH_ADVERTISE 权限） */
+    private fun requestDiscoverableIfNeeded(next: () -> Unit) {
+        val ad = adapter
+        if (ad == null || !ad.isEnabled || discoverableRequested) {
+            next()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_ADVERTISE)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            discoverableContinuation = next
+            ActivityCompat.requestPermissions(
+                this, arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE), 301
+            )
+            return
+        }
+        discoverableContinuation = next
+        requestDiscoverableDialog()
+    }
+
+    private fun requestDiscoverableDialog() {
+        discoverableRequested = true
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(
+                Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
+                    .putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 120),
+                401
+            )
+        } catch (e: Exception) {
+            Log.w("BluetoothActivity", "120 秒可见弹窗失败(已忽略)", e)
+            val next = discoverableContinuation
+            discoverableContinuation = null
+            next?.invoke()
+        }
+    }
+
+    /** 真正启动经典蓝牙发现 + （小米模式）BLE 辅助扫描 */
+    private fun doStartScan() {
+        val ad = adapter ?: return
         try {
             if (ad.isDiscovering) ad.cancelDiscovery()
             val ok = ad.startDiscovery()
             scanning = ok
+            if (settings.xiaomiWatch5Mode) startBleScan()
             btnScan.text = if (ok) "停止扫描" else "扫描附近设备"
             setStatus(if (ok) "正在扫描附近设备…(发现后按信号强弱排序)" else "扫描启动失败，请检查蓝牙与权限")
-            if (ok) listUnpaired.addView(hint("搜索中…"))
+            if (ok) {
+                listUnpaired.addView(hint("搜索中…"))
+                scanNoResultHandler.postDelayed(scanNoResultRunnable, 10000L)
+            }
         } catch (e: SecurityException) {
-            toast("缺少扫描权限")
+            toast("缺少扫描权限，请允许位置与附近设备权限")
+            scanning = false
         }
+    }
+
+    /** BLE 辅助扫描：部分小米 Watch 5 上经典发现被系统限制时，BLE 仍可拿到周围设备 */
+    private fun startBleScan() {
+        val scanner = try { adapter?.bluetoothLeScanner } catch (e: Exception) { null }
+        if (scanner == null || bleScanning) return
+        bleScanner = scanner
+        try {
+            val settingsBle = ScanSettings.Builder()
+                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                .build()
+            scanner.startScan(null, settingsBle, bleScanCallback)
+            bleScanning = true
+        } catch (e: SecurityException) {
+            Log.w("BluetoothActivity", "BLE 辅助扫描缺权限", e)
+        } catch (e: Exception) {
+            Log.w("BluetoothActivity", "BLE 辅助扫描不可用", e)
+        }
+    }
+
+    private fun stopBleScan() {
+        if (!bleScanning) return
+        try {
+            @Suppress("MissingPermission")
+            bleScanner?.stopScan(bleScanCallback)
+        } catch (e: Exception) { }
+        bleScanning = false
     }
 
     private fun stopScan() {
         try { adapter?.cancelDiscovery() } catch (e: SecurityException) { }
+        stopBleScan()
+        scanNoResultHandler.removeCallbacks(scanNoResultRunnable)
         scanning = false
         btnScan.text = "扫描附近设备"
         setStatus(if (scanned.isEmpty()) {
@@ -543,6 +710,27 @@ class BluetoothActivity : Activity() {
         })
         // 停止时再刷一次，确保最终顺序一定是按信号从强到弱
         renderScanned()
+    }
+
+    /** 9.9.1：小米模式扫描无结果时的明确引导（系统蓝牙设置配对电脑后回本应用连接） */
+    private fun showXiaomiScanHint() {
+        if (isFinishing || isDestroyed) return
+        try {
+            AlertDialog.Builder(this)
+                .setTitle("未扫到蓝牙设备")
+                .setMessage(
+                    "小米 Watch 5 的系统蓝牙可能限制第三方应用扫描。\n" +
+                    "可先在手表「设置 → 蓝牙」里打开蓝牙并配对电脑，再回到本应用「已配对设备」直接点电脑连接；" +
+                    "也可以点下面「去系统蓝牙设置」，并允许本应用的位置权限后重试。"
+                )
+                .setPositiveButton("去系统蓝牙设置") { _, _ ->
+                    openSystemBluetoothSettings("配对电脑后回本应用点「已配对设备」连接")
+                }
+                .setNegativeButton("知道了", null)
+                .show()
+        } catch (e: Throwable) {
+            Log.w("BluetoothActivity", "扫描无结果弹窗失败", e)
+        }
     }
 
     private fun registerReceiverIfNeeded() {
@@ -557,6 +745,8 @@ class BluetoothActivity : Activity() {
                     }
                     BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> {
                         scanning = false
+                        stopBleScan()
+                        scanNoResultHandler.removeCallbacks(scanNoResultRunnable)
                         btnScan.text = "扫描附近设备"
                         renderScanned()
                         setStatus(if (scanned.isEmpty()) {
@@ -564,6 +754,15 @@ class BluetoothActivity : Activity() {
                         } else {
                             "扫描结束，发现 ${scanned.size} 个设备(已按信号排序)"
                         })
+                    }
+                    BluetoothAdapter.ACTION_STATE_CHANGED -> {
+                        // 9.9.1：系统蓝牙开/关实时同步，避免点「开启蓝牙」后系统其实没开、列表残留假象
+                        val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.STATE_OFF)
+                        if (state == BluetoothAdapter.STATE_OFF) {
+                            stopScan()
+                            listPaired.removeAllViews()
+                        }
+                        stateCheckHandler.postDelayed({ loadPaired(); renderScanned() }, 300L)
                     }
                     BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
                         val device = getDeviceExtra(intent)
@@ -612,6 +811,7 @@ class BluetoothActivity : Activity() {
             addAction(BluetoothDevice.ACTION_FOUND)
             addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
             addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
         }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -865,12 +1065,28 @@ class BluetoothActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 400) loadPaired()
+        if (requestCode == 400) {
+            // 9.9.1：ACTION_REQUEST_ENABLE 可能在系统蓝牙未真正打开时返回 OK，延迟复查实际状态
+            stateCheckHandler.postDelayed({ loadPaired(); renderScanned() }, 500L)
+            stateCheckHandler.postDelayed({
+                if (adapter?.isEnabled != true) {
+                    toast("系统蓝牙未开启，请到系统蓝牙设置里打开")
+                    openSystemBluetoothSettings("请在系统里打开蓝牙后返回")
+                }
+            }, 1200L)
+        } else if (requestCode == 401) {
+            // 120 秒可见弹窗返回(resultCode=秒数，RESULT_CANCELED=-1)：无论同意与否都不阻塞扫描
+            val next = discoverableContinuation
+            discoverableContinuation = null
+            next?.invoke()
+        }
     }
 
     override fun onResume() {
         super.onResume()
         loadPaired()
+        // 从系统蓝牙设置返回时复查实际开关状态
+        stateCheckHandler.postDelayed({ loadPaired(); renderScanned() }, 400L)
     }
 
     override fun onDestroy() {
@@ -878,7 +1094,11 @@ class BluetoothActivity : Activity() {
         hid.removeConnectionListener(connectionListener)
         renderHandler.removeCallbacksAndMessages(null)
         bondTimeoutHandler.removeCallbacks(bondTimeoutRunnable)
+        scanNoResultHandler.removeCallbacks(scanNoResultRunnable)
+        stateCheckHandler.removeCallbacksAndMessages(null)
+        discoverableContinuation = null
         pendingBondAddr = null
+        stopBleScan()
         try { adapter?.cancelDiscovery() } catch (e: SecurityException) { }
         receiver?.let {
             try { unregisterReceiver(it) } catch (e: Exception) { }

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>腕控 PC · 腕上鼠标 — 把手表变成无线鼠标键盘</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #0a0e1a;
+    --card: #141a2b;
+    --card2: #1b2338;
+    --blue: #3b82f6;
+    --blue2: #60a5fa;
+    --amber: #ffb300;
+    --text: #e8edf7;
+    --muted: #9aa7bd;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(1200px 600px at 50% -10%, #1b2a55 0%, var(--bg) 55%);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
+  .hero { text-align: center; padding-top: 12px; }
+  .icon {
+    width: 108px; height: 108px; border-radius: 24px;
+    box-shadow: 0 12px 40px rgba(59,130,246,.35);
+    display: block; margin: 0 auto 20px;
+  }
+  h1 { font-size: 30px; font-weight: 800; letter-spacing: .5px; }
+  .ver {
+    display: inline-block; margin-top: 8px; padding: 3px 12px; border-radius: 999px;
+    background: rgba(59,130,246,.15); border: 1px solid rgba(96,165,250,.35);
+    color: var(--blue2); font-size: 12px; font-weight: 600;
+  }
+  .tagline { margin-top: 18px; font-size: 16px; color: #cbd5e8; }
+  .tagline b { color: var(--amber); }
+  .desc { margin-top: 10px; font-size: 14px; color: var(--muted); max-width: 560px; margin-left: auto; margin-right: auto; }
+  .desc-en { margin-top: 14px; font-size: 12px; color: #7f8ca6; font-style: italic; max-width: 560px; margin-left: auto; margin-right: auto; line-height: 1.7; }
+
+  .download {
+    display: block; margin: 30px auto 8px; max-width: 420px;
+    background: linear-gradient(135deg, #2563eb, #3b82f6);
+    color: #fff; text-decoration: none; font-size: 17px; font-weight: 700;
+    padding: 16px 24px; border-radius: 16px; text-align: center;
+    box-shadow: 0 10px 30px rgba(37,99,235,.45);
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .download:hover { transform: translateY(-2px); box-shadow: 0 14px 38px rgba(37,99,235,.6); }
+  .download small { display: block; font-size: 12px; font-weight: 400; opacity: .85; margin-top: 2px; }
+  .note { text-align: center; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .history-link {
+    display: inline-block; margin: 18px auto 0; padding: 7px 16px; border-radius: 999px;
+    background: rgba(255,179,0,.08); border: 1px solid rgba(255,179,0,.28);
+    color: var(--amber); font-size: 12px; font-weight: 600; text-decoration: none;
+  }
+  .history-link:hover { background: rgba(255,179,0,.15); }
+  .latest-log { margin-top: 22px; }
+  .latest-log .card ol { padding-left: 20px; }
+  .latest-log .card li { font-size: 13px; color: #cbd5e8; margin: 8px 0; }
+  .latest-log .card li b { color: #fff; }
+
+  h2 { font-size: 19px; margin: 40px 0 16px; padding-left: 12px; border-left: 4px solid var(--blue); }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .card {
+    background: var(--card); border: 1px solid rgba(255,255,255,.05);
+    border-radius: 16px; padding: 16px;
+  }
+  .card .em { font-size: 24px; }
+  .card h3 { font-size: 14px; margin: 6px 0 4px; color: #fff; }
+  .card p { font-size: 12px; color: var(--muted); }
+  .full { grid-column: 1 / -1; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,.06); }
+  th { color: var(--blue2); font-size: 12px; }
+  td.ok { color: #6ee7a8; } td.no { color: #f87171; }
+
+  ol.steps { padding-left: 20px; }
+  ol.steps li { margin: 8px 0; font-size: 14px; color: #cbd5e8; }
+  .tip {
+    margin-top: 14px; padding: 12px 14px; border-radius: 12px;
+    background: rgba(255,179,0,.08); border: 1px solid rgba(255,179,0,.25);
+    font-size: 12px; color: #fcd888;
+  }
+  .privacy { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .pill { background: var(--card2); border-radius: 999px; padding: 6px 14px; font-size: 12px; color: var(--muted); }
+  .cl { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 12px; align-items: baseline; }
+  .cl:last-child { border-bottom: none; }
+  .clv { color: var(--blue2); font-weight: 700; min-width: 52px; white-space: nowrap; }
+  .cld { color: #6b7891; min-width: 42px; white-space: nowrap; }
+  .clt { color: #cbd5e8; flex: 1; }
+  footer { text-align: center; margin-top: 48px; font-size: 12px; color: #6b7891; }
+  footer a { color: var(--blue2); text-decoration: none; }
+  @media (max-width: 480px) { .grid { grid-template-columns: 1fr; } h1 { font-size: 25px; } .cl { flex-wrap: wrap; gap: 2px 10px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <img class="icon" src="icon.png" alt="腕控 PC 图标">
+    <h1>腕控 PC · 腕上鼠标</h1>
+    <span class="ver">v9.9.1 · Build 129</span>
+    <p class="tagline">把 Wear OS 手表变成 <b>无线鼠标 + 键盘</b>，抬手就能操控电脑</p>
+    <p class="desc">基于蓝牙 HID 协议，电脑把手表识别成一个普通鼠标键盘——<b style="color:#cbd5e8">电脑端无需安装任何软件</b>，无需 Root、无账号、不上传任何数据；操控全在本地完成，仅应用内检查与下载更新时联网。</p>
+    <p class="desc-en">WatchPCRemote turns a Wear OS watch into a wireless mouse and keyboard over Bluetooth HID. The computer recognizes it as a standard mouse and keyboard — no software to install, no root, no account and no data upload; controls run locally, only update checks and downloads use the network.</p>
+
+    <a class="history-link" href="history.html?sharecode=BWX4XINJGZ">📜 按当前版本查看以往日志</a>
+
+    <a class="download" href="腕上鼠标.apk?sharecode=BWX4XINJGZ" download>
+      ⬇️ 下载安装包(v9.9.1)
+      <small>APK 直接安装 · 约 9.82 MB</small>
+    </a>
+    <p class="note">下载后直接传到手表上安装即可，无需解压</p>
+  </div>
+
+  <h2 class="latest-log">当前版本更新日志(v9.9.1)</h2>
+  <div class="card latest-log">
+    <ol>
+      <li><b>修复小米 Watch 5 扫不到蓝牙设备</b>：去掉定位权限的 <code>maxSdkVersion=30</code> 限制并新增 <code>BLUETOOTH_ADVERTISE</code>，进蓝牙页与点扫描时主动成对申请定位权限，解决系统权限设置里显示「没有权限」、想开也开不了的问题（只用它列设备，不获取也不推导位置）。</li>
+      <li><b>新增「小米 Watch 5 模式」</b>（设置→蓝牙与连接，默认关；蓝牙设备管理页也可一键切换）：开启后「开启蓝牙」直接跳系统蓝牙设置，绕开部分手表「假开启」；扫描前申请系统「是否允许手表在 120 秒内对其他蓝牙设备可见」弹窗，并同时进行经典蓝牙发现与 BLE 双通道扫描，10 秒无结果给出系统配对引导。</li>
+      <li><b>蓝牙状态实时同步</b>：监听系统蓝牙开关广播，系统关蓝牙立即清空列表并停扫描，从系统蓝牙设置返回自动复查开关状态，避免假开启残留。</li>
+      <li>其他手表保持默认「关」不受影响；新增设置首页「蓝牙与连接」分类卡片与帮助说明；签名与 HID 描述符不变，可直接覆盖安装、原有设置不丢。</li>
+    </ol>
+    <div style="margin-top:10px"><a class="history-link" href="history.html?sharecode=BWX4XINJGZ">📜 按你的当前版本查看逐版更新日志 →</a></div>
+  </div>
+
+  <h2>核心功能</h2>
+  <div class="grid">
+    <div class="card"><div class="em">🖱️</div><h3>手势空鼠</h3><p>摆动手腕移动光标，四元数姿态算法；4.5.0 修复上下到顶卡住与偶发顿挫</p></div>
+    <div class="card"><div class="em">🎛️</div><h3>表冠滚动</h3><p>转表冠平滑翻页，方向可反转，震动反馈可调</p></div>
+    <div class="card"><div class="em">🎬</div><h3>刷视频翻页</h3><p>方向键 / W·S / 鼠标滚轮三种方式，兼容各类 App</p></div>
+    <div class="card"><div class="em">👆</div><h3>触摸板(7.2.0 新增，7.6.0 优化</h3><p>切到触摸板模式后点「触摸板 →」确认进入全屏操控：手指滑动移动光标，轻点=左键，长按弹出菜单(右键 / 退出，点按钮外空白即可关菜单)；禁止侧滑返回防误触，表冠停用。确认页可勾「不再显示」直接进入(设置里可恢复引导)。触摸板设置含移动比例、微震动、双击当右键、长按时间，以及「触摸板功能」总开关，关闭后切模式跳过触摸板、入口不显示。</p></div>
+    <div class="card"><div class="em">⌨️</div><h3>键盘 / 快捷键</h3><p>手表上打字直接发到主机，快捷短语可自己编辑(HID 仅支持英文/数字/符号)</p></div>
+    <div class="card"><div class="em">🎵</div><h3>快捷键面板</h3><p>音量 +/-、静音、播放暂停、上一曲/下一曲、快进快退，以及锁屏、显示桌面、资源管理器、刷新、任务视图等常用键；点一下发送一次、长按连续发送(方便一直按着调音量)；编辑请点底部「编辑」按钮：点右上角「－」直接隐藏、长按拖动排序。底部只保留「编辑」「显示已隐藏」两个等宽按钮，右按钮下方小字「(长按重置)」长按恢复默认，没有隐藏项时也显示「显示已隐藏 0」。入口在键盘页「键盘自检」上方。</p></div>
+    <div class="card"><div class="em">🔒</div><h3>锁屏与睡眠</h3><p>一键锁屏 / 显示桌面 / 让电脑真正睡眠熄屏</p></div>
+    <div class="card"><div class="em">🔘</div><h3>大按键模式</h3><p>主按键放大到接近满屏，单手、盲按都方便</p></div>
+    <div class="card"><div class="em">💡</div><h3>手表常亮</h3><p>遥控时屏幕保持点亮，熄屏时间可自定义</p></div>
+    <div class="card"><div class="em">📳</div><h3>震动反馈</h3><p>强度与间隔可调，每次操作都有确认感</p></div>
+    <div class="card"><div class="em">💛</div><h3>赞赏码</h3><p>设置页开发者下方进入，微信 / 支付宝两个框，点一下放大只显示付款码本身，方便扫码</p></div>
+    <div class="card"><div class="em">🎯</div><h3>中键与回中</h3><p>主页新增「中键」(滚轮按下)与「回中」(光标回屏幕正中间)，屏幕尺寸可在设置里选</p></div>
+    <div class="card full"><div class="em">🔵</div><h3>蓝牙设备管理</h3><p>应用内扫描附近设备、按信号强弱排序、显示 MAC 地址、已配对分组；点已配对设备即连接，<b>已连接再点一下就断开</b>；<b>长按设备行</b>可「置顶」「隐藏(不显示)」或「删除设备」(二次确认后解除配对)，置顶设备排在列表最前(★ 标记)，隐藏的设备可一键恢复显示；配对失败会明确提示并引导改用电脑配对。底部提示分两段显示。4.8.0 补上本页表冠/上下键滚动，设备多时也能滑到底。</p></div>
+  </div>
+
+  <h2>支持的设备</h2>
+  <div class="card">
+    <table>
+      <tr><th>品牌</th><th>支持机型</th></tr>
+      <tr><td>三星</td><td class="ok">Galaxy Watch 7 等 Wear OS 手表 ✅</td></tr>
+      <tr><td>OPPO</td><td class="ok">Watch 1~4 代、Watch X/X2/X3 全系 ✅</td></tr>
+      <tr><td>vivo</td><td class="ok">WATCH 系列 ✅</td></tr>
+      <tr><td>小米</td><td class="ok">手表一代、Watch 5、Watch 6(含国行)✅</td></tr>
+      <tr><td>小米</td><td class="no">Watch S5 ❌(定制系统，不支持)</td></tr>
+    </table>
+  </div>
+
+  <h2>快速上手</h2>
+  <div class="card">
+    <ol class="steps">
+      <li>下载 APK 安装包，传到手表上直接安装。</li>
+      <li>在手表上打开 App，进入「蓝牙设备管理」。</li>
+      <li>在电脑上打开蓝牙设置 → 添加蓝牙设备，在列表里找到你的手表并配对(名称见下方标注)。</li>
+      <li>配对成功后回到首页，选择模式：摆动手腕移动光标、转表冠翻页、点按键操作。</li>
+    </ol>
+    <div class="tip" style="background:rgba(59,130,246,.08);border-color:rgba(96,165,250,.3);color:var(--blue2)">🔎 <b>电脑上看到的名字：</b>一般手表会显示<b>手表自己的名称</b>(如 Galaxy Watch 7、OPPO Watch 等)；<b>小米 Watch 5 会显示为「未知设备」</b>——选它配对即可，这是正常的。</div>
+    <div class="tip">💡 如果配对失败或一直卡在配对中，请改用电脑端发起配对：在电脑蓝牙设置里搜索并添加本手表。</div>
+    <div class="tip">🎵 <b>音量 / 多媒体快捷键</b>：进入「键盘/快捷键 → 快捷键」即可点按音量、静音、播放暂停、切歌等，电脑端免装软件。5.2.0 起这些按键统一走一个标准的 Consumer Control 报告(修正了旧版 3 个同名集合导致主机不解析的问题)，<b>升级后需在蓝牙设置里删除本设备、重新配对一次</b>才会生效。</div>
+    <div class="tip">⌨️ <b>键盘 / 鼠标没反应</b>：主机缓存了旧的 HID 描述符，请在电脑/手机的蓝牙设置里<b>删除本设备</b>再重新配对(App 里点断开无效)。⚠️ 若连的是<b>平时和手表配对的那台手机</b>，它同时承担手表配套连接、会占用蓝牙链路并缓存旧服务列表，最容易键鼠一起失效——<b>换另一台手机或电脑做主机</b>通常立刻正常。连手机时还要先点开一个输入框，并开启「设置 → 辅助功能 → 物理键盘」。App 内「键盘/快捷键」页底部新增<b>键盘自检</b>按钮，会发一个字母并给出完整引导。</div>
+    <div class="privacy">
+      <span class="pill">🔒 操控不联网</span>
+      <span class="pill">👤 无需账号</span>
+      <span class="pill">📡 不上传数据</span>
+      <span class="pill">💻 电脑免装软件</span>
+    </div>
+  </div>
+  <footer>
+    开源源码：<a href="https://github.com/chxmm/watch-pc-remote" target="_blank" rel="noopener">github.com/chxmm/watch-pc-remote</a>
+    <br>腕控 PC · v9.9.1(Build 129)
+  </footer>
+
+</div>
+</body>
+</html>
