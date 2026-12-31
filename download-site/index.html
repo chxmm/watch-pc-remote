@@ -105,7 +105,7 @@
   <div class="hero">
     <img class="icon" src="icon.png" alt="腕控 PC 图标">
     <h1>腕控 PC · 腕上鼠标</h1>
-    <span class="ver">v10.0.0 · Build 130</span>
+    <span class="ver">v10.1.0 · Build 131</span>
     <p class="tagline">把 Wear OS 手表变成 <b>无线鼠标 + 键盘</b>，抬手就能操控电脑</p>
     <p class="desc">基于蓝牙 HID 协议，电脑把手表识别成一个普通鼠标键盘——<b style="color:#cbd5e8">电脑端无需安装任何软件</b>，无需 Root、无账号、不上传任何数据；操控全在本地完成，仅应用内检查与下载更新时联网。</p>
     <p class="desc-en">WatchPCRemote turns a Wear OS watch into a wireless mouse and keyboard over Bluetooth HID. The computer recognizes it as a standard mouse and keyboard — no software to install, no root, no account and no data upload; controls run locally, only update checks and downloads use the network.</p>
@@ -113,19 +113,20 @@
     <a class="history-link" href="history.html?sharecode=BWX4XINJGZ">📜 按当前版本查看以往日志</a>
 
     <a class="download" href="腕上鼠标.apk?sharecode=BWX4XINJGZ" download>
-      ⬇️ 下载安装包(v10.0.0)
-      <small>APK 直接安装 · 约 9.83 MB</small>
+      ⬇️ 下载安装包(v10.1.0)
+      <small>APK 直接安装 · 约 9.85 MB</small>
     </a>
     <p class="note">下载后直接传到手表上安装即可，无需解压</p>
   </div>
 
-  <h2 class="latest-log">当前版本更新日志(v10.0.0)</h2>
+  <h2 class="latest-log">当前版本更新日志(v10.1.0)</h2>
   <div class="card latest-log">
     <ol>
-      <li><b>新增「自动连蓝牙」开关</b>（设置→蓝牙与连接，默认关）：打开后进入本 App 约 2.6 秒自动回连上次连过的电脑；从未连过则挑一台已配对电脑连接，不会自动连手机，避免抢占蓝牙通道；关闭后恢复手动连接。</li>
-      <li><b>「小米手表模式」覆盖小米/红米手表全系</b>：不再限定 Watch 5，检测到小米手表时自动开启，手动关闭后尊重用户选择不再自动覆盖，恢复默认会重新自动适配；新手引导页加入小米手表建议提示。</li>
-      <li><b>蓝牙设备管理页按钮位置调整</b>：「小米手表模式」移到「连接不上请看」提示最底部，不再占用上方常用操作区；设置首页「蓝牙与连接」小字与帮助文案同步更新。</li>
-      <li>延续 v9.9.1 的小米手表蓝牙扫描修复（定位权限补齐、120 秒可见弹窗与经典/BLE 双通道扫描）；签名与 HID 描述符不变，可直接覆盖安装、原有设置不丢。</li>
+      <li><b>修复小米手表扫到设备只显示 MAC 地址、没有设备名</b>：BLE 辅助扫描改为解析广播包里的 Local Name（完整名/短名），并与经典蓝牙设备名、已配对设备名、历史 MAC→名称缓存按优先级合并；扫描结束时再补查一次未命名设备；列表统一显示「设备名 + MAC 地址」，拿不到名字时显示「未命名设备」+ MAC，不再只有一串地址。</li>
+      <li><b>修复附近设备多时蓝牙列表上下滑动卡顿</b>：扫描结果每 600ms 合并刷新一次、一次读取置顶/隐藏集合、列表行 View 按 MAC 复用、缓存图标与名称避免重复 Binder 调用、最多展示信号最强的 60 台并提示其余可在系统蓝牙设置查看。</li>
+      <li><b>修复实体表冠震动太快（小米手表重点）</b>：新增「震动冷却」档位（0.2/0.35/0.5/0.8/1.2 秒，默认 0.35 秒，小米手表自动延长 1.4 倍），改为「每 N 次 + 最小时间间隔」双节流；震动强度整体调短为 10/18/30 毫秒并降低小米马达振幅，不再使用会被小米系统错误映射成持续震动的预定义触觉效果；「震动间隔」新增「每10次」档。</li>
+      <li><b>新增「表冠翻页控制」开关</b>（设置→翻页与表冠，默认开）：刷视频 / 手势鼠标模式下是否允许表冠控制电脑上下翻页，用不习惯可关闭，不影响不操控模式下用表冠滚动手表本页列表。</li>
+      <li>设置首页小字、帮助文案同步更新；签名与 HID 描述符不变，可直接覆盖安装、原有设置不丢。</li>
     </ol>
     <div style="margin-top:10px"><a class="history-link" href="history.html?sharecode=BWX4XINJGZ">📜 按你的当前版本查看逐版更新日志 →</a></div>
   </div>
@@ -180,7 +181,7 @@
   </div>
   <footer>
     开源源码：<a href="https://github.com/chxmm/watch-pc-remote" target="_blank" rel="noopener">github.com/chxmm/watch-pc-remote</a>
-    <br>腕控 PC · v10.0.0(Build 130)
+    <br>腕控 PC · v10.1.0(Build 131)
   </footer>
 
 </div>

@@ -53,9 +53,12 @@ class SettingsActivity : Activity() {
             ),
             "scroll" to listOf(
                 R.id.row_scroll_interval, R.id.row_scroll_step, R.id.row_video_scroll,
-                R.id.row_invert_scroll, R.id.row_invert_crown, R.id.row_crown_step
+                R.id.row_invert_scroll, R.id.row_invert_crown, R.id.row_crown_step,
+                R.id.row_crown_scroll_control
             ),
-            "vibration" to listOf(R.id.row_vibration, R.id.row_vibration_every),
+            "vibration" to listOf(
+                R.id.row_vibration, R.id.row_vibration_every, R.id.row_vibration_cooldown
+            ),
             "lock" to listOf(
                 R.id.row_hide_trigger,
                 R.id.row_screen_off_auto_lock, R.id.row_screen_off_lock_delay,
@@ -190,6 +193,7 @@ class SettingsActivity : Activity() {
         R.id.help_video_scroll to "video_scroll",
         R.id.help_vibration to "vibration",
         R.id.help_vibration_every to "vibration_every",
+        R.id.help_vibration_cooldown to "vibration_cooldown",
         R.id.help_hide_trigger to "hide_trigger",
         R.id.help_screen_off_auto_lock to "screen_off_auto_lock",
         R.id.help_screen_off_lock_delay to "screen_off_lock_delay",
@@ -197,6 +201,7 @@ class SettingsActivity : Activity() {
         R.id.help_invert_scroll to "invert_scroll",
         R.id.help_invert_crown to "invert_crown",
         R.id.help_crown_step to "crown_step",
+        R.id.help_crown_scroll_control to "crown_scroll_control",
         R.id.help_keep_awake to "keep_awake",
         R.id.help_keep_awake_interval to "keep_awake_interval",
         R.id.help_watch_keep_awake to "watch_keep_awake",
@@ -227,6 +232,7 @@ class SettingsActivity : Activity() {
         Row(R.id.row_video_scroll, "刷视频翻页") { s.videoScrollLabels[s.videoScrollIndex] },
         Row(R.id.row_vibration, "震动强度") { s.vibrationLabels[s.vibrationIndex] },
         Row(R.id.row_vibration_every, "震动间隔") { s.vibrationEveryLabels[s.vibrationEveryIndex] },
+        Row(R.id.row_vibration_cooldown, "震动冷却") { s.vibrationCooldownLabels[s.vibrationCooldownIndex] },
         Row(R.id.row_hide_trigger, "锁屏方式") { s.hideActionLabels[s.hideActionIndex] },
         Row(R.id.row_screen_off_auto_lock, "手表熄屏锁屏") { if (s.screenOffAutoLock) "开" else "关" },
         Row(R.id.row_screen_off_lock_delay, "手表熄屏后多久锁屏") {
@@ -237,6 +243,7 @@ class SettingsActivity : Activity() {
         Row(R.id.row_invert_scroll, "翻页方向反转") { if (s.invertScroll) "开" else "关" },
         Row(R.id.row_invert_crown, "表冠方向反转") { if (s.invertCrown) "开" else "关" },
         Row(R.id.row_crown_step, "表冠滑动幅度") { s.crownStepLabels[s.crownStepIndex] },
+        Row(R.id.row_crown_scroll_control, "表冠翻页控制") { if (s.crownScrollControl) "开" else "关" },
         Row(R.id.row_keep_awake, "电脑防熄屏") { if (s.keepAwake) "开" else "关" },
         Row(R.id.row_keep_awake_interval, "心跳间隔") { s.keepAwakeIntervalLabels[s.keepAwakeIntervalIndex] },
         Row(R.id.row_watch_keep_awake, "手表常亮") { if (s.watchKeepAwake) "开" else "关" },
@@ -273,9 +280,10 @@ class SettingsActivity : Activity() {
             s.scrollIntervalIndex = 2; s.scrollStepIndex = 0; s.videoScrollIndex = 2
             s.invertScroll = false; s.invertCrown = false
             s.crownStepIndex = 1
+            s.crownScrollControl = true
         }
         fun resetVibration() {
-            s.vibrationIndex = 2; s.vibrationEveryIndex = 0
+            s.vibrationIndex = 2; s.vibrationEveryIndex = 0; s.vibrationCooldownIndex = 1
         }
         fun resetLock() {
             s.hideActionIndex = 0
@@ -365,6 +373,7 @@ class SettingsActivity : Activity() {
             R.id.row_video_scroll to { s.videoScrollIndex = (s.videoScrollIndex + 1) % s.videoScrollLabels.size },
             R.id.row_vibration to { s.vibrationIndex = (s.vibrationIndex + 1) % s.vibrationLevels.size },
             R.id.row_vibration_every to { s.vibrationEveryIndex = (s.vibrationEveryIndex + 1) % s.vibrationEveryLevels.size },
+            R.id.row_vibration_cooldown to { s.vibrationCooldownIndex = (s.vibrationCooldownIndex + 1) % s.vibrationCooldownLevels.size },
             R.id.row_hide_trigger to { s.hideActionIndex = (s.hideActionIndex + 1) % s.hideActionLabels.size },
             R.id.row_screen_off_auto_lock to {
                 s.screenOffAutoLock = !s.screenOffAutoLock
@@ -396,6 +405,7 @@ class SettingsActivity : Activity() {
             R.id.row_invert_scroll to { s.invertScroll = !s.invertScroll },
             R.id.row_invert_crown to { s.invertCrown = !s.invertCrown },
             R.id.row_crown_step to { s.crownStepIndex = (s.crownStepIndex + 1) % s.crownStepLevels.size },
+            R.id.row_crown_scroll_control to { s.crownScrollControl = !s.crownScrollControl },
             R.id.row_keep_awake to { s.keepAwake = !s.keepAwake },
             R.id.row_keep_awake_interval to { s.keepAwakeIntervalIndex = (s.keepAwakeIntervalIndex + 1) % s.keepAwakeIntervalLevels.size },
             R.id.row_watch_keep_awake to { s.watchKeepAwake = !s.watchKeepAwake },

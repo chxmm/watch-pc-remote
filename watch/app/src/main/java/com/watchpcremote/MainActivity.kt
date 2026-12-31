@@ -111,9 +111,8 @@ class MainActivity : Activity() {
 
     private val videoMode: Boolean get() = mode == MODE_VIDEO
 
-    // 表冠节流与震动计数
+    // 表冠节流（震动统一交给 CrownHaptics）
     private var lastCrownTime = 0L
-    private var crownCount = 0
     // 不操控模式的页面滚动用平滑跟随(震动仍走首页 crownVibration 统一节流)
     private var idleScroll: CrownScrollHelper? = null
 
@@ -151,7 +150,7 @@ class MainActivity : Activity() {
 
         // 1) 布局与设置
         val inflateOk = safeStep("布局") { setContentView(R.layout.activity_main) }
-        safeStep("设置") { settings = Settings(this) }
+        safeStep("设置") { settings = Settings(this); CrownHaptics.bind(this) }
         // 不操控模式表冠平滑滚动(震动交给首页统一节流，故这里关闭辅助类自带震动)
         safeStep("平滑滚动") {
             if (::settings.isInitialized) idleScroll = CrownScrollHelper(this, settings, enableVibration = false)
@@ -814,6 +813,9 @@ class MainActivity : Activity() {
             return
         }
 
+        // 10.1.0：刷视频 / 手势鼠标模式下，表冠控制上下翻页可单独关闭（默认开）
+        if (!settings.crownScrollControl) return
+
         if (!requireConnected()) return
 
         if (videoMode) {
@@ -833,11 +835,7 @@ class MainActivity : Activity() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
-    private fun crownVibration() {
-        crownCount++
-        if (crownCount % settings.vibrationEvery != 0) return
-        feedback(settings.vibrationMs)
-    }
+    private fun crownVibration() = CrownHaptics.tick(settings)
 
     private fun feedback(ms: Long) {
         if (ms <= 0) return

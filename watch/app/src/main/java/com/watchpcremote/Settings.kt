@@ -74,13 +74,18 @@ class Settings(context: Context) {
     // 不同 App/网页只认其中一种(有的只认方向键、有的只认 WASD、有的只认滚轮)，故做成可切换
     val videoScrollLabels = listOf("方向键 ↑↓", "W / S 键", "鼠标滚轮")
 
-    // 震动强度档位(毫秒)
-    val vibrationLevels = listOf(0L, 20L, 45L, 90L)
-    val vibrationLabels = listOf("关闭", "轻", "中", "强")
+    // 10.1.0：震动强度整体调短促(毫秒)，避免小米实体表冠线性马达长震/拖尾
+    val vibrationLevels = listOf(0L, 10L, 18L, 30L)
+    val vibrationLabels = listOf("关闭", "极轻", "轻", "中")
 
-    // 震动间隔：每 N 次滚动震动一次
-    val vibrationEveryLevels = listOf(1, 2, 3, 5)
-    val vibrationEveryLabels = listOf("每次", "每2次", "每3次", "每5次")
+    // 震动间隔：每 N 次滚动震动一次（新增「每10次」给实体表冠更多选择）
+    val vibrationEveryLevels = listOf(1, 2, 3, 5, 10)
+    val vibrationEveryLabels = listOf("每次", "每2次", "每3次", "每5次", "每10次")
+
+    // 10.1.0 震动冷却：两次震动之间的最小时间，实体表冠一次旋转会上报大量事件，
+    // 只按「每 N 次」节流在小米手表上仍会震得飞快，必须再加时间冷却。
+    val vibrationCooldownLevels = listOf(200L, 350L, 500L, 800L, 1200L)
+    val vibrationCooldownLabels = listOf("0.2秒", "0.35秒", "0.5秒", "0.8秒", "1.2秒")
 
     // 锁屏方式(原"一键隐藏")：0=直接锁屏 1=显示桌面 2=先桌面后锁屏 3=关应用→桌面→睡眠熄屏
     val hideActionLabels = listOf(
@@ -153,6 +158,16 @@ class Settings(context: Context) {
     var vibrationEveryIndex: Int
         get() = sp.getInt("vibration_every", 0).coerceIn(0, vibrationEveryLevels.lastIndex)
         set(v) = sp.edit().putInt("vibration_every", v.coerceIn(0, vibrationEveryLevels.lastIndex)).apply()
+
+    /** 震动冷却档位索引：默认 1 = 0.35 秒 */
+    var vibrationCooldownIndex: Int
+        get() = sp.getInt("vibration_cooldown", 1).coerceIn(0, vibrationCooldownLevels.lastIndex)
+        set(v) = sp.edit().putInt("vibration_cooldown", v.coerceIn(0, vibrationCooldownLevels.lastIndex)).apply()
+
+    /** 实际生效的最小震动间隔；小米手表自动延时 1.4 倍，适配实体表冠高频上报 */
+    val vibrationCooldownMs: Long
+        get() = (vibrationCooldownLevels[vibrationCooldownIndex] *
+            if (isXiaomiWatchDevice()) 1.4 else 1.0).toLong()
 
     var hideActionIndex: Int
         get() = sp.getInt("hide_action", 0).coerceIn(0, hideActionLabels.lastIndex)
@@ -411,6 +426,11 @@ class Settings(context: Context) {
     var lastConnectedAddress: String
         get() = sp.getString("last_connected_address", "") ?: ""
         set(v) = sp.edit().putString("last_connected_address", v).apply()
+
+    /** 10.1.0：刷视频 / 手势鼠标模式下，表冠是否控制上下翻页（默认开，用不习惯可关） */
+    var crownScrollControl: Boolean
+        get() = sp.getBoolean("crown_scroll_control", true)
+        set(v) = sp.edit().putBoolean("crown_scroll_control", v).apply()
 
     /** 9.6.14：SAF「选择备份文件夹」授权得到的持久化目录 URI，空串表示尚未授权 */
     var backupTreeUri: String

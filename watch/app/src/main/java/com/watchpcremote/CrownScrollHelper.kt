@@ -27,10 +27,8 @@ class CrownScrollHelper(
     private val enableVibration: Boolean = true
 ) {
 
-    private val vibrator: Vibrator? = try {
-        context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-    } catch (e: Throwable) {
-        null
+    init {
+        CrownHaptics.bind(context)
     }
 
     private val choreographer: Choreographer = Choreographer.getInstance()
@@ -40,7 +38,6 @@ class CrownScrollHelper(
     private var current = 0f     // 当前动画位置
     private var animating = false
     private var lastEvent = 0L
-    private var count = 0
 
     /**
      * 表冠滚动一次。forward=true 表示向下。
@@ -70,7 +67,7 @@ class CrownScrollHelper(
             val max = (contentHeight - view.height).coerceAtLeast(0)
             target = (target + dir * step).coerceIn(0f, max.toFloat())
 
-            if (enableVibration) vibrate()
+            if (enableVibration) CrownHaptics.tick(settings)
             startAnim()
             true
         } catch (e: Throwable) {
@@ -131,26 +128,61 @@ class CrownScrollHelper(
         }
     }
 
-    /** 与主页 crownVibration 一致：按震动间隔节流后震动一次 */
-    private fun vibrate() {
+    companion object {
+        // 每帧朝目标靠近的比例：越小越柔和、越大越跟手。0.22 约 12 帧(200ms)到位。
+        private const val EASE = 0.22f
+    }
+}
+
+/**
+ * 10.1.0 全应用统一的表冠震动节流器（首页、设置页、蓝牙页、帮助页共用）。
+ *
+ * 为什么需要它：小米等实体表冠一次旋转会连续上报大量 ACTION_SCROLL 事件，
+ * 旧版只按「每 N 次」节流，即使调到「每5次」仍然震得飞快。
+ * 现在改为「每 N 次 + 最小时间间隔」双节流，并对小米手表自动延长冷却、
+ * 限制单次时长和振幅。
+ *
+ * 特别注意：小米 OS3 把系统 CLOCK_TICK / SEGMENT_FREQUENT_TICK 预定义触觉
+ * 错误映射到 TEXTURE_TICK，会导致持续震动，因此这里绝不使用
+ * createPredefined(EFFECT_TICK)，统一用极短 oneShot + 低振幅。
+ */
+object CrownHaptics {
+    private var vibrator: Vibrator? = null
+    private var lastAt = 0L
+    private var count = 0
+
+    fun bind(context: Context) {
         try {
+            if (vibrator == null) {
+                vibrator = context.applicationContext
+                    .getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+        } catch (e: Throwable) {
+            vibrator = null
+        }
+    }
+
+    fun tick(settings: Settings) {
+        try {
+            val ms = settings.vibrationMs
+            if (ms <= 0) return
             count++
             if (count % settings.vibrationEvery != 0) return
-            val ms = settings.vibrationMs
-            if (ms <= 0 || vibrator == null) return
+            val now = System.currentTimeMillis()
+            if (now - lastAt < settings.vibrationCooldownMs) return
+            val v = vibrator ?: return
+            lastAt = now
+            val xiaomi = settings.isXiaomiWatchDevice()
+            val duration = if (xiaomi) ms.coerceAtMost(14L) else ms
+            val amplitude = if (xiaomi) 60 else VibrationEffect.DEFAULT_AMPLITUDE
             try {
-                vibrator.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+                v.vibrate(VibrationEffect.createOneShot(duration, amplitude))
             } catch (e: Exception) {
                 @Suppress("DEPRECATION")
-                vibrator.vibrate(ms)
+                v.vibrate(duration)
             }
         } catch (e: Throwable) {
             // 忽略，震动失败不影响滚动
         }
-    }
-
-    companion object {
-        // 每帧朝目标靠近的比例：越小越柔和、越大越跟手。0.22 约 12 帧(200ms)到位。
-        private const val EASE = 0.22f
     }
 }

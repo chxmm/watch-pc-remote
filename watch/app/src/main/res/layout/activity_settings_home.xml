@@ -132,7 +132,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="滑动间隔 · 翻页格数 · 刷视频翻页 · 翻页反转 · 表冠反转"
+                android:text="滑动间隔 · 翻页格数 · 刷视频翻页 · 表冠幅度 · 表冠翻页控制"
                 android:textSize="10sp"
                 android:textColor="#B0B0B0"
                 android:layout_marginTop="4dp" />
@@ -161,7 +161,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="震动强度 · 震动间隔"
+                android:text="震动强度 · 震动间隔 · 震动冷却"
                 android:textSize="10sp"
                 android:textColor="#B0B0B0"
                 android:layout_marginTop="4dp" />
