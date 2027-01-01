@@ -224,6 +224,25 @@ class HidDeviceManager(private val context: Context) {
                         markDisconnected()
                     }
                 }
+                BluetoothHidDevice.ACTION_CONNECTION_STATE_CHANGED -> {
+                    // 10.2.4：被动接受兜底——主机(手机/电脑)主动发起 HID 连接时，
+                    // 部分设备的 Callback.onConnectionStateChanged 不回调，但系统广播会发出。
+                    val state = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, BluetoothProfile.STATE_DISCONNECTED)
+                    val dev: BluetoothDevice? = if (Build.VERSION.SDK_INT >= 33) {
+                        intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                    }
+                    Log.d(TAG, "HID 连接状态广播 state=$state")
+                    when (state) {
+                        BluetoothProfile.STATE_CONNECTED -> dev?.let { setConnectedDevice(it) }
+                        BluetoothProfile.STATE_DISCONNECTED -> {
+                            val cur = connectedDevice
+                            if (cur == null || dev == null || safeAddr(dev) == safeAddr(cur)) markDisconnected()
+                        }
+                    }
+                }
             }
         }
     }
@@ -329,6 +348,7 @@ class HidDeviceManager(private val context: Context) {
             val filter = IntentFilter().apply {
                 addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
                 addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+                addAction(BluetoothHidDevice.ACTION_CONNECTION_STATE_CHANGED)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 context.applicationContext.registerReceiver(aclReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -419,14 +439,44 @@ class HidDeviceManager(private val context: Context) {
         notifyConnection(true, name)
     }
 
-    /** 主动连接已配对设备(通常电脑反向发起，这里保留以便手动触发) */
-    fun connect(device: BluetoothDevice) {
-        val h = hidDevice ?: return
-        try {
+    /**
+     * 10.2.4：被动等待时主动向蓝牙栈核实是否已有主机连入，防 Callback/广播丢失。
+     * 一旦查到 STATE_CONNECTED 就同步为已连接，供蓝牙页「等待手机/电脑连入」轮询。
+     */
+    fun findConnectedHost(): BluetoothDevice? {
+        val h = hidDevice ?: return null
+        return try {
             @Suppress("MissingPermission")
-            h.connect(device)
+            val list = h.getDevicesMatchingConnectionStates(intArrayOf(BluetoothProfile.STATE_CONNECTED))
+            val dev = list?.firstOrNull()
+            val cur = connectedDevice
+            if (dev != null && (cur == null || safeAddr(dev) != safeAddr(cur))) {
+                Log.d(TAG, "轮询发现 HID 主机已连入(被动接受): ${safeAddr(dev)}")
+                setConnectedDevice(dev)
+            }
+            dev
+        } catch (e: SecurityException) {
+            Log.w(TAG, "findConnectedHost 缺少权限", e)
+            null
+        } catch (e: Throwable) {
+            null
+        }
+    }
+
+    /** 主动连接已配对设备(通常电脑/手机反向发起，这里保留以便手动触发) */
+    fun connect(device: BluetoothDevice): Boolean {
+        val h = hidDevice ?: return false
+        return try {
+            @Suppress("MissingPermission")
+            val ok = h.connect(device)
+            Log.d(TAG, "connect(): $ok")
+            ok
         } catch (e: SecurityException) {
             Log.e(TAG, "connect 缺少权限", e)
+            false
+        } catch (e: Throwable) {
+            Log.w(TAG, "connect 异常", e)
+            false
         }
     }
 

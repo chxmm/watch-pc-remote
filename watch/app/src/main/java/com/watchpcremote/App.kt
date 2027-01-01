@@ -382,6 +382,19 @@ class App : Application() {
             }
         }
 
+        /** 10.2.4：取消「等待手机/电脑连入」或提前结束配对保活窗口 */
+        fun endPairingKeepAlive() {
+            val app = instance ?: return
+            app.lifecycleHandler.apply {
+                removeCallbacks(app.pairingWindowReleaseRunnable)
+                post {
+                    app.pairingWindowUntil = 0L
+                    HidKeepAliveService.stop(app)
+                    if (app.foregroundCount == 0) app.requestReleaseIfBackground()
+                }
+            }
+        }
+
         /** 不在此处同步调用任何蓝牙/AMS binder，只置位并异步排一次延迟释放 */
         fun markTaskCleared() {
             userClearedTask = true

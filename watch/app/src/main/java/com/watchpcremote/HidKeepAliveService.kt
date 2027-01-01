@@ -136,12 +136,14 @@ class HidKeepAliveService : Service() {
         } catch (e: Throwable) {
             Log.w(TAG, "启动前台通知失败", e)
         }
-        if (!ticking) {
-            startedAt = SystemClock.elapsedRealtime()
-            ticking = true
-            handler.removeCallbacks(keepRunnable)
-            handler.post(keepRunnable)
-        }
+        // 10.2.4：每次 onStartCommand 都重置计时并重启轮询链。
+        // 原先只在 !ticking 时才启动：stop() 直接置 running=false 后，轮询下一次执行会直接 return 断链，
+        // 若服务还没销毁就再次 start（例如窗口到期后马上又来配对广播），ticking 仍为 true，
+        // 轮询与“最长保活”都不会恢复，变成只挂通知不重试注册的空壳。
+        startedAt = SystemClock.elapsedRealtime()
+        ticking = true
+        handler.removeCallbacks(keepRunnable)
+        handler.post(keepRunnable)
         return START_NOT_STICKY
     }
 

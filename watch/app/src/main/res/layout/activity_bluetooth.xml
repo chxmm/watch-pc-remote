@@ -64,6 +64,17 @@
             android:textSize="12sp"
             android:layout_marginTop="10dp" />
 
+        <!-- 10.2.4：由手机/电脑主动发起 HID 连接，手表只保持注册与保活、被动接受 -->
+        <Button
+            android:id="@+id/btn_passive_wait"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/btn_round"
+            android:text="等待手机/电脑连入"
+            android:textColor="#E8EDF2"
+            android:textSize="12sp"
+            android:layout_marginTop="6dp" />
+
         <Button
             android:id="@+id/btn_bt_refresh"
             android:layout_width="match_parent"
@@ -127,7 +138,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="手机：若手机已配对手表，手表管理 App 会抢占蓝牙通道，且默认不是模拟键盘，可能连不上。可在本应用首页打开时，到手机蓝牙里把手表删了再重新配对；但这可能导致手表与手机需要重新配对，请谨慎操作。"
+            android:text="手机：若手机已配对手表，手表管理 App 会抢占蓝牙通道，且默认不是模拟键盘，可能连不上。可点上方「等待手机/电脑连入」，本页保持不动，到手机蓝牙设置里点本手表名称、确认「输入设备」开关已打开，由手机主动发起连接；仍不行再在本应用打开时，到手机蓝牙里把手表删了重新配对（可能导致手表与手机需重新配对，请谨慎）。"
             android:textSize="10sp"
             android:textColor="#888888"
             android:lineSpacingExtra="2dp"

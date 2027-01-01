@@ -28,6 +28,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -124,12 +125,19 @@ class BluetoothActivity : Activity() {
     }
     private val stateCheckHandler = Handler(Looper.getMainLooper())
 
+    /** 10.2.4：是否处于「等待手机/电脑连入」被动接受模式 */
+    private var passiveWait = false
+
     /** 10.2.3：顶部 HID 状态每 1.5 秒自动刷新一次，不用重进页面就能看到「已注册 / 未注册」变化 */
     private val hidStatusHandler = Handler(Looper.getMainLooper())
     private var hidStatusTicks = 0
     private val hidStatusRunnable = object : Runnable {
         override fun run() {
             hidStatusTicks++
+            // 10.2.4：被动等待时向蓝牙栈核实是否已有主机连入(补 Callback/广播丢失)
+            if (passiveWait) {
+                try { hid.findConnectedHost() } catch (e: Throwable) { }
+            }
             // 未注册时每 3 次(约 4.5 秒)催一次注册，HidDeviceManager 内部另有 1.5 秒限流
             refreshHidStatusNow(tryRegister = hidStatusTicks % 3 == 0)
             hidStatusHandler.postDelayed(this, 1_500L)
@@ -155,13 +163,78 @@ class BluetoothActivity : Activity() {
         }
         if (System.currentTimeMillis() < statusHoldUntil) return
         val registered = hid.registered.value
-        setStatus(
-            if (registered) "HID已注册" else "HID未注册 (自动重试中)",
-            red = !registered
-        )
+        if (passiveWait) {
+            if (hid.connected.value) {
+                finishPassiveWait("已由手机/电脑连入")
+                return
+            }
+            setStatus(
+                if (registered) "等待手机/电脑连入…(在手机蓝牙点本手表)"
+                else "HID注册中，等待手机/电脑连入…",
+                red = !registered
+            )
+        } else {
+            setStatus(
+                if (registered) "HID已注册" else "HID未注册 (自动重试中)",
+                red = !registered
+            )
+        }
         if (!registered && tryRegister) {
             try { hid.ensureRegistered() } catch (e: Throwable) { }
         }
+    }
+
+    /** 10.2.4：进入/退出「等待手机/电脑连入」被动接受模式 */
+    private fun togglePassiveWait() {
+        if (passiveWait) {
+            finishPassiveWait("已取消等待连入", cancelKeepAlive = true)
+            return
+        }
+        val ad = adapter
+        if (ad == null || !ad.isEnabled) {
+            toast("请先打开蓝牙")
+            return
+        }
+        // 用户主动点本按钮=明确使用意图，解除「划掉后台」闸门(否则 beginPairingKeepAlive 会直接返回)
+        App.clearTaskCleared()
+        // 立即开保活(前台服务 importance=125，系统不会注销 HID)，并把可发现时间延长到 3 分钟
+        App.beginPairingKeepAlive(this, 3 * 60 * 1000L)
+        passiveWait = true
+        updatePassiveWaitButton()
+        hid.ensureRegistered()
+        // 若已经连上，直接结束等待
+        if (hid.connected.value || hid.findConnectedHost() != null) {
+            finishPassiveWait("手机/电脑已连入")
+            return
+        }
+        statusHoldUntil = 0L
+        setStatus("HID注册中，等待手机/电脑连入…")
+        toast("保持本页或回到 App，到手机蓝牙里点本手表，确认「输入设备」已开")
+        // 小米手表仍走 120 秒可见弹窗，让手机能重新发现/连接本手表；其余品牌已配对无需弹窗
+        if (settings.xiaomiWatchMode) {
+            discoverableRequested = false
+            requestDiscoverableIfNeeded { }
+        }
+    }
+
+    private fun updatePassiveWaitButton() {
+        findViewById<Button>(R.id.btn_passive_wait)?.apply {
+            text = if (passiveWait) "等待手机/电脑连入(已开启)" else "等待手机/电脑连入"
+            setBackgroundResource(if (passiveWait) R.drawable.btn_round_green else R.drawable.btn_round)
+            setTextColor(Color.parseColor(if (passiveWait) "#FFFFFF" else "#E8EDF2"))
+        }
+    }
+
+    private fun finishPassiveWait(msg: String, cancelKeepAlive: Boolean = false) {
+        if (!passiveWait) return
+        passiveWait = false
+        updatePassiveWaitButton()
+        statusHoldUntil = 0L
+        // 连上后不立刻缩短保活窗口：用户还在手机蓝牙设置页操作时，过早停前台服务会让刚连上的 HID 被注销；
+        // 保持原 3 分钟窗口自然到期即可；仅用户主动点「关闭」时才立即停保活。
+        if (cancelKeepAlive) App.endPairingKeepAlive()
+        refreshHidStatusNow()
+        toast(msg)
     }
 
     /**
@@ -174,7 +247,10 @@ class BluetoothActivity : Activity() {
             // 连接成功/断开都立即重绘两处列表：已配对区状态 + 扫描区副标题
             loadPaired()
             renderScanned()
-            if (connected) toast("已连接")
+            if (connected) {
+                if (passiveWait) finishPassiveWait("已由手机/电脑连入")
+                else toast("已连接")
+            }
         }
     }
 
@@ -307,6 +383,8 @@ class BluetoothActivity : Activity() {
         crownScroll = CrownScrollHelper(this, settings)
 
         btnScan.setOnClickListener { toggleScan() }
+        findViewById<TextView>(R.id.btn_passive_wait)?.setOnClickListener { togglePassiveWait() }
+        updatePassiveWaitButton()
         findViewById<TextView>(R.id.btn_bt_refresh)?.setOnClickListener { loadPaired() }
         findViewById<TextView>(R.id.btn_bt_back)?.setOnClickListener { finish() }
         findViewById<TextView>(R.id.btn_show_hidden)?.setOnClickListener {
@@ -518,8 +596,9 @@ class BluetoothActivity : Activity() {
                                 // 10.2.3：点连接即开始保活，系统配对框把 App 挤后台时 HID 不会被注销
                                 App.beginPairingKeepAlive(this@BluetoothActivity)
                                 try {
-                                    hid.connect(device)
-                                    toast("正在连接 ${safeName(device)} …")
+                                    val ok = hid.connect(device)
+                                    toast(if (ok) "正在连接 ${safeName(device)} …"
+                                    else "手表主动连接未被接受，请点「等待手机/电脑连入」由对方发起")
                                 } catch (e: Throwable) {
                                     toast("连接失败：${e.message}")
                                 }
@@ -1064,8 +1143,9 @@ class BluetoothActivity : Activity() {
                         // 10.2.3：点连接即开始保活（与已配对列表一致）
                         App.beginPairingKeepAlive(this@BluetoothActivity)
                         try {
-                            hid.connect(item.device)
-                            toast("正在连接 ${item.name} …")
+                            val ok = hid.connect(item.device)
+                            toast(if (ok) "正在连接 ${item.name} …"
+                            else "手表主动连接未被接受，请点「等待手机/电脑连入」由对方发起")
                         } catch (e: Throwable) {
                             toast("连接失败：${e.message}")
                         }
@@ -1327,6 +1407,10 @@ class BluetoothActivity : Activity() {
         super.onResume()
         updateXiaomiModeButton()
         // 10.2.3：进页面立即刷新一次顶部 HID 状态，并启动 1.5 秒定时刷新
+        updatePassiveWaitButton()
+        if (passiveWait) {
+            try { hid.findConnectedHost() } catch (e: Throwable) { }
+        }
         hidStatusTicks = 0
         hidStatusHandler.removeCallbacks(hidStatusRunnable)
         hidStatusHandler.post(hidStatusRunnable)
