@@ -105,7 +105,7 @@
   <div class="hero">
     <img class="icon" src="icon.png" alt="腕控 PC 图标">
     <h1>腕控 PC · 腕上鼠标</h1>
-    <span class="ver">v10.2.1 · Build 133</span>
+    <span class="ver">v10.2.2 · Build 134</span>
     <p class="tagline">把 Wear OS 手表变成 <b>无线鼠标 + 键盘</b>，抬手就能操控电脑</p>
     <p class="desc">基于蓝牙 HID 协议，电脑把手表识别成一个普通鼠标键盘——<b style="color:#cbd5e8">电脑端无需安装任何软件</b>，无需 Root、无账号、不上传任何数据；操控全在本地完成，仅应用内检查与下载更新时联网。</p>
     <p class="desc-en">WatchPCRemote turns a Wear OS watch into a wireless mouse and keyboard over Bluetooth HID. The computer recognizes it as a standard mouse and keyboard — no software to install, no root, no account and no data upload; controls run locally, only update checks and downloads use the network.</p>
@@ -113,20 +113,18 @@
     <a class="history-link" href="history.html?sharecode=BWX4XINJGZ">📜 按当前版本查看以往日志</a>
 
     <a class="download" href="腕上鼠标.apk?sharecode=BWX4XINJGZ" download>
-      ⬇️ 下载安装包(v10.2.1)
-      <small>APK 直接安装 · 约 2.49 MB（R8 压缩）</small>
+      ⬇️ 下载安装包(v10.2.2)
+      <small>APK 直接安装 · 约 2.50 MB（R8 压缩）</small>
     </a>
     <p class="note">下载后直接传到手表上安装即可，无需解压</p>
   </div>
 
-  <h2 class="latest-log">当前版本更新日志(v10.2.1)</h2>
+  <h2 class="latest-log">当前版本更新日志(v10.2.2)</h2>
   <div class="card latest-log">
     <ol>
-      <li><b>正式包改用 release + R8 压缩体积</b>：安装包从 9.85 MB 降到 <b>2.49 MB</b>（约原来的四分之一），下载更快、占用更小；采用保守配置——本应用所有类与方法原样保留，只精简 AndroidX / Kotlin 等依赖库和未使用的资源，签名、HID 描述符与功能行为均不变，可直接覆盖安装、原有设置不丢。</li>
-      <li><b>修复取消配对后重连手机时，系统配对页把 App 挤到后台、HID 键鼠注册失效（华为手表重点）</b>：新增「配对保活」轻量前台服务，在配对/发现/配对请求/进入可发现模式/蓝牙重新打开等时刻被挤到后台时自动启动，后台保持并自动重试 HID 注册，最长 5 分钟；回到 App、配对窗口结束（约 1 分钟后）或划掉后台即自动停止并注销，平时不驻留、不耗电。</li>
-      <li><b>修复震动冷却计时受系统时间影响</b>：改用单调时钟，修改手表日期时间后不会再出现冷却卡住或瞬间连震。</li>
-      <li>小米手表判断结果改为进程内只计算一次（表冠每转一格都会判断，减少重复开销）；从设置页改完「小米手表模式」返回蓝牙设备管理页时，底部按钮文案立即同步。</li>
-      <li>清理 4 个未使用的字符串资源，配合资源收缩进一步减小体积；签名与 HID 描述符不变，可直接覆盖安装、原有设置不丢。</li>
+      <li><b>修复更新弹窗「查看历史更新日志」入口不显示</b>：以前只数内置日志，而内置日志只到当前版本为止，永远数不出比自己新的版本，所以落后很多个版本也不显示（9.4.1 装 10.2.1 就是这样）；现改为按线上最新版本统计落后版本数——落后 2 个版本及以上才显示，只差 1 个版本继续不显示；按钮移到蓝色「下载并安装」正下方；设置首页手动「检查更新」也统一成同一个弹窗（含日志入口）。</li>
+      <li><b>备份文件夹统一</b>：自动把旧的「腕上PC」文件夹里的旧备份原样合并进「腕控PC」，旧备份文件名、内容都不改，合并完删掉空的旧文件夹，文件管理器里只留一个「腕控PC」；以后新备份照常存进「腕控PC/备份」，列表不重复、可导入可删除。</li>
+      <li>签名与 HID 描述符不变，可直接覆盖安装、原有设置不丢。</li>
     </ol>
     <div style="margin-top:10px"><a class="history-link" href="history.html?sharecode=BWX4XINJGZ">📜 按你的当前版本查看逐版更新日志 →</a></div>
   </div>
@@ -181,7 +179,7 @@
   </div>
   <footer>
     开源源码：<a href="https://github.com/chxmm/watch-pc-remote" target="_blank" rel="noopener">github.com/chxmm/watch-pc-remote</a>
-    <br>腕控 PC · v10.2.1(Build 133)
+    <br>腕控 PC · v10.2.2(Build 134)
   </footer>
 
 </div>

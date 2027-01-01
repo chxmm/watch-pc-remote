@@ -187,6 +187,11 @@ object ChangeLogData {
             "修复震动冷却计时受系统时间影响：改用单调时钟，修改手表日期时间后不会再出现冷却卡住或瞬间连震。",
             "小米手表判断结果改为进程内只计算一次（表冠每转一格都会判断，减少重复开销）；从设置页改完「小米手表模式」返回蓝牙设备管理页时，底部按钮文案立即同步。",
             "清理 4 个未使用的字符串资源，配合资源收缩进一步减小体积；签名与 HID 描述符不变，可直接覆盖安装、原有设置不丢。"
+        )),
+        VersionLog("10.2.2", 10220, 134, listOf(
+            "修复更新弹窗「查看历史更新日志」入口不显示：以前只数内置日志，而内置日志只到当前版本为止，永远数不出比自己新的版本，所以落后很多个版本也不显示（9.4.1 装 10.2.1 就是这样）；现改为按线上最新版本统计落后版本数——落后 2 个版本及以上才显示，只差 1 个版本继续不显示；按钮移到蓝色「下载并安装」正下方；设置首页手动「检查更新」也统一成同一个弹窗（含日志入口）。",
+            "备份文件夹统一：自动把旧的「腕上PC」文件夹里的旧备份原样合并进「腕控PC」，旧备份文件名、内容都不改，合并完删掉空的旧文件夹，文件管理器里只留一个「腕控PC」；以后新备份照常存进「腕控PC/备份」，列表不重复、可导入可删除。",
+            "签名与 HID 描述符不变，可直接覆盖安装、原有设置不丢。"
         ))
     )
 
@@ -216,17 +221,53 @@ object ChangeLogData {
     fun logStartName(context: Context): String =
         if (TEST_START_CODE > 0) "8.0.1" else currentName(context)
 
-    /** 本地兜底：从起始版本往后(比它新的)，从旧到新 */
-    private fun localUpdates(context: Context): List<VersionLog> {
-        val code = logStartCode(context)
-        return ALL.filter { it.versionCode > code }
-    }
+    /** 统计「比当前版本新、且不超过线上最新版本」的版本数 = 落后了几个版本 */
+    private fun missedCount(logs: List<VersionLog>, curCode: Int, latestCode: Int): Int =
+        logs.count { it.versionCode > curCode && it.versionCode <= latestCode }
 
     /**
-     * 入口是否显示：错过 >= 2 个版本才显示(只差一个或已是最新就隐藏)。
-     * 入口判断用本地即可(本地数据一定在)，不必联网。
+     * 10.2.2 修复：更新弹窗「查看历史更新日志」入口是否显示 —— 落后 >= 2 个版本才显示，只差 1 个隐藏。
+     * 旧实现只看本地内置 ALL_LOGS：旧版 APK 里内置日志只到它自己那个版本，永远数不出比它新的版本，
+     * 所以旧版本收到新版本更新弹窗时入口永远隐藏（9.4.1 → 10.2.1 就是这样）。
+     * 现在先数本地，不够再联网拉线上 changelog.json（含全部已发布版本）按 latestCode 截断统计；
+     * 联网也拿不到时保持隐藏，不误显示。
      */
-    fun shouldShowEntry(context: Context): Boolean = localUpdates(context).size >= 2
+    fun shouldShowEntry(context: Context, latestCode: Int, cb: (Boolean) -> Unit) {
+        val app = context.applicationContext
+        val cur = logStartCode(app)
+        if (missedCount(ALL, cur, latestCode) >= 2) {
+            cb(true)
+            return
+        }
+        if (latestCode <= cur) {
+            cb(false)
+            return
+        }
+        load(app) { logs, _ ->
+            cb(missedCount(logs, cur, latestCode) >= 2)
+        }
+    }
+
+    /** 10.2.2：统一绑定更新弹窗里的「查看历史更新日志」按钮（位于蓝色「下载并安装」下方） */
+    fun bindEntryButton(
+        context: Context,
+        btn: android.widget.Button,
+        latestCode: Int,
+        onBeforeOpen: (() -> Unit)? = null
+    ) {
+        btn.visibility = android.view.View.GONE
+        btn.setOnClickListener {
+            try { onBeforeOpen?.invoke() } catch (e: Throwable) {}
+            try {
+                context.startActivity(android.content.Intent(context, ChangeLogActivity::class.java))
+            } catch (e: Throwable) {
+                Log.w(TAG, "打开更新日志页失败", e)
+            }
+        }
+        shouldShowEntry(context, latestCode) { show ->
+            btn.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
+        }
+    }
 
     /**
      * 联网优先加载日志列表(最近 MAX_LOCAL_LOGS 个版本，升序)，主线程回调。

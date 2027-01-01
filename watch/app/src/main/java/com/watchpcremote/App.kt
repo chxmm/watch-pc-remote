@@ -297,6 +297,15 @@ class App : Application() {
                 Log.w("WatchApp", "冷启动后补拉后台待命失败(已忽略)", e)
             }
         }, 1_200L)
+        // 10.2.2：启动 6 秒后（2 秒延迟后 + 再 4 秒）后台合并旧的「腕上PC」备份文件夹到「腕控PC」，
+        // 不占冷启动关键路径；失败静默，进备份页时也会再触发一次
+        lifecycleHandler.postDelayed({
+            try {
+                BackupDirMigrator.migrateAsync(this)
+            } catch (e: Throwable) {
+                Log.w("WatchApp", "启动后台迁移旧备份文件夹失败(已忽略)", e)
+            }
+        }, 4_000L)
     }
 
     /**

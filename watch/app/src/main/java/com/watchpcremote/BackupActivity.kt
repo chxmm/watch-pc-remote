@@ -92,6 +92,8 @@ class BackupActivity : Activity() {
         super.onCreate(savedInstanceState)
         try {
             setContentView(R.layout.activity_backup)
+            // 10.2.2：进备份页先把旧文件夹「腕上PC」里的旧备份合并进「腕控PC」（后台、幂等、失败静默）
+            BackupDirMigrator.migrateAsync(this)
             settings = Settings(this)
             crownScroll = CrownScrollHelper(this, settings)
             scroll = findViewById(R.id.backup_scroll)

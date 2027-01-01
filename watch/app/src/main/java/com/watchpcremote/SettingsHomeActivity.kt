@@ -256,18 +256,36 @@ class SettingsHomeActivity : Activity() {
             pendingInfo = info
             // 6.0.0：更新弹窗弹出时后台测两个下载源延迟，选最快的供稍后下载使用
             UpdateManager.probeFastestUrl(info)
-            val title = "发现新版本 v${info.versionName}"
-            val body = buildString {
-                if (info.notes.isNotBlank()) append(info.notes).append("\n\n")
-                append("点「下载并安装」后会自动下载；安装时请在系统界面点「安装」确认。")
-                append("\n覆盖安装不会清除已有设置。")
+            // 10.2.2：与首页自动检测更新弹窗统一用 dialog_update_home（含「查看历史更新日志」入口）
+            val view = layoutInflater.inflate(R.layout.dialog_update_home, null)
+            view.findViewById<TextView>(R.id.du_title).text = "发现新版本 v${info.versionName}"
+            if (info.notes.isNotBlank()) {
+                view.findViewById<TextView>(R.id.du_notes).text = info.notes
             }
-            updateDlg = AlertDialog.Builder(this)
-                .setTitle(title)
-                .setMessage(body)
-                .setPositiveButton("下载并安装") { _, _ -> startDownload(info) }
-                .setNegativeButton("稍后", null)
-                .show()
+            ChangeLogData.bindEntryButton(this, view.findViewById(R.id.du_changelog), info.versionCode) {
+                try { updateDlg?.dismiss() } catch (e: Throwable) {}
+            }
+            view.findViewById<Button>(R.id.du_install).setOnClickListener {
+                try { updateDlg?.dismiss() } catch (e: Throwable) {}
+                startDownload(info)
+            }
+            view.findViewById<Button>(R.id.du_later).setOnClickListener {
+                try { updateDlg?.dismiss() } catch (e: Throwable) {}
+            }
+            view.findViewById<Button>(R.id.du_skip).setOnClickListener {
+                settings.ignoredUpdateCode = info.versionCode
+                try { updateDlg?.dismiss() } catch (e: Throwable) {}
+                Toast.makeText(this, "已跳过本版本，发现更新版本时会再次提示", Toast.LENGTH_SHORT).show()
+            }
+            view.findViewById<Button>(R.id.du_disable).setOnClickListener {
+                settings.autoCheckUpdate = false
+                try {
+                    findViewById<android.widget.Switch>(R.id.home_sw_auto_update)?.isChecked = false
+                } catch (e: Throwable) {}
+                try { updateDlg?.dismiss() } catch (e: Throwable) {}
+                Toast.makeText(this, "自动检测更新 已关闭", Toast.LENGTH_SHORT).show()
+            }
+            updateDlg = AlertDialog.Builder(this).setView(view).setCancelable(true).show()
         } catch (e: Throwable) {
             Log.w("SettingsHomeActivity", "显示更新提示失败", e)
             Toast.makeText(this, "显示更新提示失败", Toast.LENGTH_SHORT).show()
