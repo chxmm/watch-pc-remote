@@ -19,8 +19,8 @@ android {
         // 例：3.0.0 → 3000；3.9.0 → 3090；4.0.0 → 4000；4.1.0 → 4010；4.2.0 → 4020；4.3.0 → 4030；4.4.0 → 4040；4.5.0 → 4050；4.6.0 → 4060；4.7.0 → 4070；4.8.0 → 4080；4.9.0 → 4090；5.0.0 → 5000；5.1.0 → 5010
         // 次版本(y)最多到 9，满 10 就进位到主版本(x+1)并归零，不再出现 3.10.0（更直观）
         // 说明：3.0.0 起改用 ×1000 避免与 2.10.0(=300) 撞号，且保证版本码只升不降
-        versionCode = 10200
-        versionName = "10.2.0"
+        versionCode = 10210
+        versionName = "10.2.1"
     }
 
     // 让 APK 文件名自带版本号且版本号在前，方便归档查找
@@ -34,7 +34,13 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // 10.2.1：正式包改用 release + R8 压缩体积（debug 包保持原样，日常调试路径不变）。
+            // 保守策略：只压缩 AndroidX/Kotlin 等依赖库与未用资源，本应用自身的类/方法全部保留原样
+            // （见 proguard-rules.pro 的 -keep class com.watchpcremote.**），行为与压缩前一致。
+            isMinifyEnabled = true
+            isShrinkResources = true
+            // 沿用固定 debug 签名，保证签名 SHA-256 不变、老版本可直接覆盖安装
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

@@ -388,13 +388,11 @@ class Settings(context: Context) {
         get() = (if (screenOffLockDelayIndex == screenOffLockCustomIndex) screenOffLockCustomSeconds * 1000L
                  else screenOffLockDelayOptions[screenOffLockDelayIndex]).coerceIn(1_000L, 300_000L)
 
-    /** 10.0.0：检测是否为小米/红米手表（只读 Build 常量，无 binder 开销） */
-    fun isXiaomiWatchDevice(): Boolean {
-        val info = listOf(Build.MANUFACTURER, Build.BRAND, Build.MODEL, Build.PRODUCT, Build.HARDWARE)
-            .filterNotNull().joinToString(" ").lowercase()
-        return info.contains("xiaomi") || info.contains("redmi") ||
-            info.contains("小米") || info.contains("红米")
-    }
+    /**
+     * 10.0.0：检测是否为小米/红米手表（只读 Build 常量，无 binder 开销）。
+     * 10.2.1：结果进程内只算一次——表冠每格都会调用，避免每次拼接 5 个 Build 字段产生垃圾。
+     */
+    fun isXiaomiWatchDevice(): Boolean = xiaomiWatchCached
 
     /** 10.0.0：用户是否手动改过「小米手表模式」；手动关闭后不再被自动开启覆盖 */
     var xiaomiWatchModeUserSet: Boolean
@@ -475,5 +473,13 @@ class Settings(context: Context) {
     companion object {
         /** 9.6.26：系统级表冠默认反转基准（设置页不显示、不新增开关） */
         const val CROWN_SYSTEM_DEFAULT_INVERT = true
+
+        /** 10.2.1：Build 字段是常量，进程内算一次即可 */
+        private val xiaomiWatchCached: Boolean by lazy {
+            val info = listOf(Build.MANUFACTURER, Build.BRAND, Build.MODEL, Build.PRODUCT, Build.HARDWARE)
+                .filterNotNull().joinToString(" ").lowercase()
+            info.contains("xiaomi") || info.contains("redmi") ||
+                info.contains("小米") || info.contains("红米")
+        }
     }
 }

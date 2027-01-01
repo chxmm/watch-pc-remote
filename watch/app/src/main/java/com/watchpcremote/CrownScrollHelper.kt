@@ -168,7 +168,8 @@ object CrownHaptics {
             if (ms <= 0) return
             count++
             if (count % settings.vibrationEvery != 0) return
-            val now = System.currentTimeMillis()
+            // 10.2.1：用单调时钟，避免用户改系统时间后冷却误判（卡住或瞬间连震）
+            val now = android.os.SystemClock.elapsedRealtime()
             if (now - lastAt < settings.vibrationCooldownMs) return
             val v = vibrator ?: return
             lastAt = now

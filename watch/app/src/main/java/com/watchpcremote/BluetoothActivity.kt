@@ -72,6 +72,8 @@ class BluetoothActivity : Activity() {
 
     private var receiver: BroadcastReceiver? = null
     private var scanning = false
+    /** 10.2.1：底部「小米手表模式」按钮，onResume 时刷新（从设置页改完返回也能同步文案） */
+    private var btnXiaomiMode: TextView? = null
 
     // 9.9.1 小米手表 适配：BLE 辅助扫描 + 120 秒可见弹窗 + 扫描无结果提示 + 开启蓝牙后状态复查
     private var bleScanner: BluetoothLeScanner? = null
@@ -273,14 +275,11 @@ class BluetoothActivity : Activity() {
             refreshAll()
         }
         // 10.0.0：蓝牙页底部一键切换小米手表模式，与设置→蓝牙与连接共用同一开关
-        val btnXiaomiMode = findViewById<TextView>(R.id.btn_xiaomi_mode)
-        fun updateXiaomiBtn() {
-            btnXiaomiMode?.text = "小米手表模式：" + if (settings.xiaomiWatchMode) "开" else "关"
-        }
-        updateXiaomiBtn()
+        btnXiaomiMode = findViewById(R.id.btn_xiaomi_mode)
+        updateXiaomiModeButton()
         btnXiaomiMode?.setOnClickListener {
             settings.xiaomiWatchMode = !settings.xiaomiWatchMode
-            updateXiaomiBtn()
+            updateXiaomiModeButton()
             toast(if (settings.xiaomiWatchMode)
                 "已开启：系统设置开蓝牙 + 120秒可见 + 双通道扫描"
             else "已关闭：恢复标准蓝牙流程")
@@ -1276,9 +1275,15 @@ class BluetoothActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        updateXiaomiModeButton()
         loadPaired()
         // 从系统蓝牙设置返回时复查实际开关状态
         stateCheckHandler.postDelayed({ loadPaired(); renderScanned() }, 400L)
+    }
+
+    /** 10.2.1：同步底部小米手表模式按钮文案（设置页改动后返回本页也能即时显示） */
+    private fun updateXiaomiModeButton() {
+        btnXiaomiMode?.text = "小米手表模式：" + if (settings.xiaomiWatchMode) "开" else "关"
     }
 
     override fun onDestroy() {

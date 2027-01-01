@@ -103,5 +103,16 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="screen_off_auto_lock" />
         </service>
+        <!-- 10.2.1：配对/连接窗口内的轻量后台保活前台服务。
+             前台服务期间进程 importance=125 ≤ 系统 200 门槛，界面被系统配对页挤掉时
+             仍能保持/重新注册 HID 键鼠（普通后台进程会被系统直接 unregisterApp）。 -->
+        <service
+            android:name=".HidKeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="bluetooth_hid_keep_alive" />
+        </service>
     </application>
 </manifest>

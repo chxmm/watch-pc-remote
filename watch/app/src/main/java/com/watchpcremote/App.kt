@@ -54,7 +54,11 @@ class App : Application() {
     private var pairingWindowUntil = 0L
     private fun inPairingWindow(): Boolean = System.currentTimeMillis() < pairingWindowUntil
     private val pairingWindowReleaseRunnable = Runnable {
-        if (foregroundCount == 0) requestReleaseIfBackground()
+        if (foregroundCount == 0) {
+            // 10.2.1：配对窗口结束先停掉配对保活前台服务，再走原有后台注销流程
+            HidKeepAliveService.stop(this@App)
+            requestReleaseIfBackground()
+        }
     }
     private val pairingReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
@@ -63,9 +67,18 @@ class App : Application() {
             val bondState = if (action == BluetoothDevice.ACTION_BOND_STATE_CHANGED) {
                 intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
             } else -1
+            val scanMode = if (action == BluetoothAdapter.ACTION_SCAN_MODE_CHANGED) {
+                intent.getIntExtra(BluetoothAdapter.EXTRA_SCAN_MODE, BluetoothAdapter.SCAN_MODE_NONE)
+            } else -1
+            val adapterState = if (action == BluetoothAdapter.ACTION_STATE_CHANGED) {
+                intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.STATE_OFF)
+            } else -1
             val starting = action == BluetoothAdapter.ACTION_DISCOVERY_STARTED ||
                 action == BluetoothDevice.ACTION_ACL_CONNECTED ||
-                bondState == BluetoothDevice.BOND_BONDING
+                action == BluetoothDevice.ACTION_PAIRING_REQUEST ||
+                bondState == BluetoothDevice.BOND_BONDING ||
+                scanMode == BluetoothAdapter.SCAN_MODE_CONNECTABLE_DISCOVERABLE ||
+                adapterState == BluetoothAdapter.STATE_ON
             // 配对/发现开始保活 3 分钟；结束/成功后仍留 60 秒给电脑端完成 HID 服务发现
             pairingWindowUntil = if (starting) now + 180_000L else maxOf(pairingWindowUntil, now + 60_000L)
             // 绝不在 onReceive 中同步调用蓝牙 binder，避免与系统配对/启动事务竞态卡图标页
@@ -76,12 +89,23 @@ class App : Application() {
                     Log.w("WatchApp", "配对期间确保 HID 注册失败(已忽略)", e)
                 }
             }
-            if (action == BluetoothAdapter.ACTION_DISCOVERY_FINISHED ||
-                bondState == BluetoothDevice.BOND_BONDED || bondState == BluetoothDevice.BOND_NONE
-            ) {
-                lifecycleHandler.removeCallbacks(pairingWindowReleaseRunnable)
-                lifecycleHandler.postDelayed(pairingWindowReleaseRunnable, 60_000L)
+            // 10.2.1：配对/连接窗口内如果 App 已被系统配对页挤到后台，立刻拉起轻量前台服务。
+            // 前台服务期间进程 importance=125 ≤ 系统 200 门槛，系统不再自动注销 HID，后台也能重新 registerApp；
+            // 没有前台服务时系统会在退后台瞬间 unregisterApp，之后再注册直接返回 false（not foreground）。
+            if (foregroundCount == 0 && !userClearedTask) {
+                lifecycleHandler.post {
+                    if (foregroundCount == 0 && !userClearedTask && inPairingWindow()) {
+                        HidKeepAliveService.start(this@App)
+                    }
+                }
             }
+            // 10.2.1：统一按窗口到期时间排一次收尾（原先只在 BONDED/BOND_NONE/DISCOVERY_FINISHED 时才排，
+            // 只收到 BOND_BONDING 后无后续事件时窗口过期也没人清理）
+            lifecycleHandler.removeCallbacks(pairingWindowReleaseRunnable)
+            lifecycleHandler.postDelayed(
+                pairingWindowReleaseRunnable,
+                (pairingWindowUntil - now).coerceAtLeast(1_000L)
+            )
         }
     }
 
@@ -95,7 +119,11 @@ class App : Application() {
 
     /** 短暂延迟再释放：容忍系统弹窗，同时让注销尽量赶在系统清后台之前完成(v8.3.0 由 1.5s 缩到 300ms) */
     private val releaseRunnable = Runnable {
-        if (foregroundCount == 0 && !keepHidInBackground() && !permissionRequesting && !inPairingWindow()) {
+        // 10.2.1：划掉后台时即使仍在配对窗口内也必须注销，避免残留
+        if (foregroundCount == 0 && (userClearedTask ||
+                (!keepHidInBackground() && !permissionRequesting && !inPairingWindow()))
+        ) {
+            HidKeepAliveService.stop(this@App)
             try {
                 HidDeviceManager.get(this@App).release()
             } catch (e: Throwable) {
@@ -137,6 +165,8 @@ class App : Application() {
                 foregroundCount++
                 lifecycleHandler.removeCallbacks(releaseRunnable)
                 if (foregroundCount == 1) {
+                    // 10.2.1：回到前台后不再需要配对保活前台服务
+                    HidKeepAliveService.stop(this@App)
                     // 9.7.1：用户主动重新打开应用，解除「划掉后台」闸门，恢复正常连接与守护逻辑
                     clearTaskCleared()
                     // 9.6.24：HID getProfileProxy 也是蓝牙 binder，冷启动期间延后 1.5 秒，
@@ -160,6 +190,12 @@ class App : Application() {
                     foregroundCount = 0
                     lifecycleHandler.removeCallbacks(releaseRunnable)
                     lifecycleHandler.postDelayed(releaseRunnable, 300L)
+                    // 10.2.1：处于配对/连接窗口内退到后台（如被系统配对页挤掉），
+                    // 立刻拉起轻量前台服务保住进程 importance，让 HID 注册得以保持/后台重试；
+                    // 已连电脑且开着熄屏守护时由 ScreenOffLockService 负责留存，不重复启动。
+                    if (!userClearedTask && !keepHidInBackground() && inPairingWindow()) {
+                        HidKeepAliveService.start(this@App)
+                    }
                     // 9.6.26：开关开 + 已连电脑时，退到后台补上轻量待命通知，让「查看后台活动」可见
                     // 9.7.1：用户划掉后台后不得再补拉，否则 onTaskRemoved 刚停的服务会被重新拉起
                     lifecycleHandler.removeCallbacks(startGuardRunnable)
@@ -200,6 +236,10 @@ class App : Application() {
                 addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
                 addAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED)
                 addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
+                // 10.2.1：补充配对/可发现/蓝牙重开三类信号，用于配对窗口判定与后台保活
+                addAction(BluetoothDevice.ACTION_PAIRING_REQUEST)
+                addAction(BluetoothAdapter.ACTION_SCAN_MODE_CHANGED)
+                addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 registerReceiver(pairingReceiver, btFilter, Context.RECEIVER_NOT_EXPORTED)
@@ -299,6 +339,8 @@ class App : Application() {
         fun markTaskCleared() {
             userClearedTask = true
             instance?.let { app ->
+                // 10.2.1：划掉后台时连配对保活服务一并停止
+                HidKeepAliveService.stop(app)
                 app.lifecycleHandler.apply {
                     removeCallbacks(app.startGuardRunnable)
                     removeCallbacks(app.releaseRunnable)

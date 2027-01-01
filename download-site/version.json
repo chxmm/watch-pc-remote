@@ -1,0 +1,11 @@
+{
+  "versionCode": 10210,
+  "versionName": "10.2.1",
+  "build": 133,
+  "notes": "① 正式包改用 release + R8 压缩体积：9.85 MB → 2.49 MB；保守配置，本应用所有类与方法原样保留，只精简依赖库与未用资源，签名/HID 描述符/行为不变，可直接覆盖安装。② 修复取消配对后重连手机时系统配对页把 App 挤到后台、HID 键鼠注册失效的问题（华为手表重点）：新增「配对保活」轻量前台服务，配对/发现/配对请求/可发现/蓝牙重开等时刻退后台自动保活并重试注册（最长 5 分钟），回前台或窗口结束即停，不常驻。③ 震动冷却改用单调时钟，改系统时间不再卡住或连震。④ 小米手表判断缓存、蓝牙页小米模式按钮文案返回同步。⑤ 清理 4 个未使用字符串资源。",
+  "apkUrls": [
+    "https://raw.githubusercontent.com/chxmm/watch-pc-remote/master/apk/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk",
+    "https://a70e677790c38e025.app.workbuddy.host/%E8%85%95%E4%B8%8A%E9%BC%A0%E6%A0%87.apk?sharecode=BWX4XINJGZ"
+  ],
+  "md5": "3fefb2728f1eeb87cdb093771f366c06"
+}
