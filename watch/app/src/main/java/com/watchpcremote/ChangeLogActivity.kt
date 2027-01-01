@@ -63,26 +63,26 @@ class ChangeLogActivity : Activity() {
         list.removeAllViews()
 
         val source = if (fromRemote) "在线" else "本地"
-        val ordered = logs.takeLast(ChangeLogData.MAX_LOCAL_LOGS).reversed()
-        findViewById<TextView>(R.id.change_log_summary).text =
-            "最近 ${ordered.size} 个版本 · ${source}获取 · 最新在上"
+        var ordered = logs.takeLast(ChangeLogData.MAX_LOCAL_LOGS).reversed()
 
-        val latestCode = ordered.firstOrNull()?.versionCode ?: curCode
-        // 当前版本不在展示列表里(如模拟旧版本测试视图)时，把当前版本卡片补在最上面
+        // 10.2.2 修复：当前版本不在展示列表里时(如装的是旧版本/测试版)，不再硬塞在最上面，
+        // 而是按 versionCode 排进列表它该在的位置——比列表里所有版本都旧就落在最下面，
+        // 与同版本号对齐，标题同样标蓝 + 「当前」。
         val hasCur = ordered.any { it.versionCode == curCode }
         if (!hasCur) {
             val curLog = ChangeLogData.ALL.firstOrNull { it.versionCode == curCode }
-            list.addView(
-                versionCard(
-                    versionName = curName,
-                    build = curLog?.build,
-                    items = curLog?.items?.takeIf { it.isNotEmpty() }
-                        ?: listOf("这是你当前正在使用的版本。"),
-                    isCurrent = true,
-                    isLatest = curCode >= latestCode
-                )
-            )
+            ordered = (ordered + ChangeLogData.VersionLog(
+                versionName = curName,
+                versionCode = curCode,
+                build = curLog?.build ?: AppInfo.BUILD,
+                items = curLog?.items?.takeIf { it.isNotEmpty() }
+                    ?: listOf("这是你当前正在使用的版本。")
+            )).sortedByDescending { it.versionCode }
         }
+
+        val latestCode = ordered.firstOrNull()?.versionCode ?: curCode
+        findViewById<TextView>(R.id.change_log_summary).text =
+            "最近 ${ordered.size} 个版本 · ${source}获取 · 最新在上"
 
         ordered.forEach { v ->
             list.addView(
