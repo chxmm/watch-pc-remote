@@ -119,10 +119,50 @@ class BluetoothActivity : Activity() {
     private val scanNoResultRunnable = Runnable {
         if (scanning && scanned.isEmpty()) {
             if (settings.xiaomiWatchMode) showXiaomiScanHint()
-            else setStatus("未发现设备，请确认电脑处于可发现状态，或到系统蓝牙设置里配对")
+            else setStatus("未发现设备，请确认电脑处于可发现状态，或到系统蓝牙设置里配对", holdMs = 6_000L)
         }
     }
     private val stateCheckHandler = Handler(Looper.getMainLooper())
+
+    /** 10.2.3：顶部 HID 状态每 1.5 秒自动刷新一次，不用重进页面就能看到「已注册 / 未注册」变化 */
+    private val hidStatusHandler = Handler(Looper.getMainLooper())
+    private var hidStatusTicks = 0
+    private val hidStatusRunnable = object : Runnable {
+        override fun run() {
+            hidStatusTicks++
+            // 未注册时每 3 次(约 4.5 秒)催一次注册，HidDeviceManager 内部另有 1.5 秒限流
+            refreshHidStatusNow(tryRegister = hidStatusTicks % 3 == 0)
+            hidStatusHandler.postDelayed(this, 1_500L)
+        }
+    }
+
+    /** 临时提示（扫描中 / 扫描结果 / 未发现设备）显示到这个时间点，期间不被 HID 状态刷新覆盖 */
+    private var statusHoldUntil = 0L
+
+    /**
+     * 10.2.3：立即刷新顶部 HID 状态（同时被 1.5 秒定时器与列表刷新调用）。
+     * 临时提示未到期时不覆盖；未注册时顺带催一次注册（HidDeviceManager 内部有 1.5 秒限流）。
+     */
+    private fun refreshHidStatusNow(tryRegister: Boolean = false) {
+        val ad = adapter
+        if (ad == null) {
+            setStatus("本机不支持蓝牙")
+            return
+        }
+        if (!ad.isEnabled) {
+            setStatus("蓝牙未开启")
+            return
+        }
+        if (System.currentTimeMillis() < statusHoldUntil) return
+        val registered = hid.registered.value
+        setStatus(
+            if (registered) "HID已注册" else "HID未注册 (自动重试中)",
+            red = !registered
+        )
+        if (!registered && tryRegister) {
+            try { hid.ensureRegistered() } catch (e: Throwable) { }
+        }
+    }
 
     /**
      * 连接状态监听器：连接成功后立即刷新列表。
@@ -411,9 +451,11 @@ class BluetoothActivity : Activity() {
     }
 
     /** 9.6.21：顶部状态居中；HID 未注册标红并提示重进本界面 */
-    private fun setStatus(text: String, red: Boolean = false) {
+    private fun setStatus(text: String, red: Boolean = false, holdMs: Long = 0L) {
         statusText.text = text
         statusText.setTextColor(if (red) Color.parseColor("#FF5252") else Color.parseColor("#FFFFFF"))
+        // 10.2.3：holdMs > 0 表示临时提示，这段时间内不让 1.5 秒定时刷新覆盖；<=0 则恢复正常刷新
+        statusHoldUntil = if (holdMs > 0) System.currentTimeMillis() + holdMs else 0L
     }
 
     private fun loadPaired() {
@@ -433,12 +475,8 @@ class BluetoothActivity : Activity() {
         }
         btnScan.text = if (scanning) "停止扫描" else "扫描附近设备"
 
-        // 9.6.21：顶部只显示 HID 注册状态（居中）；未注册标红并提示重进本界面
-        val registered = hid.registered.value
-        setStatus(
-            if (registered) "HID已注册" else "HID未注册 (请重进本界面)",
-            red = !registered
-        )
+        // 9.6.21 / 10.2.3：顶部只显示 HID 注册状态（居中）；由 1.5 秒定时器自动刷新，不用重进页面
+        refreshHidStatusNow(tryRegister = true)
         val localName = try { ad.name } catch (e: SecurityException) { "未知" } ?: "未知"
         deviceNameText.text = "本机名称：$localName" +
             if (isXiaomiWatch()) " (小米手表名称为未知设备)" else ""
@@ -477,6 +515,8 @@ class BluetoothActivity : Activity() {
                                 if (hid.disconnect()) toast("正在断开 ${safeName(device)} …")
                                 else toast("断开失败，请稍后重试")
                             } else {
+                                // 10.2.3：点连接即开始保活，系统配对框把 App 挤后台时 HID 不会被注销
+                                App.beginPairingKeepAlive(this@BluetoothActivity)
                                 try {
                                     hid.connect(device)
                                     toast("正在连接 ${safeName(device)} …")
@@ -708,8 +748,14 @@ class BluetoothActivity : Activity() {
             scanning = ok
             if (settings.xiaomiWatchMode) startBleScan()
             btnScan.text = if (ok) "停止扫描" else "扫描附近设备"
-            setStatus(if (ok) "正在扫描附近设备…(发现后按信号强弱排序)" else "扫描启动失败，请检查蓝牙与权限")
+            setStatus(
+                if (ok) "正在扫描附近设备…(发现后按信号强弱排序)" else "扫描启动失败，请检查蓝牙与权限",
+                holdMs = if (ok) 60_000L else 6_000L
+            )
             if (ok) {
+                // 10.2.3：点「扫描附近设备」当场开启配对保活（前台也保活，不等退出页面/被系统挤到后台）；
+                // 电脑端配对时系统弹窗把 App 挤到后台，HID 也不会被注销，三星等表上识别更稳。
+                App.beginPairingKeepAlive(this)
                 listUnpaired.addView(hint("搜索中…"))
                 scanNoResultHandler.postDelayed(scanNoResultRunnable, 10000L)
             }
@@ -756,7 +802,7 @@ class BluetoothActivity : Activity() {
             "已停止扫描，未发现设备"
         } else {
             "已停止扫描，发现 ${scanned.size} 个设备(已按信号排序)"
-        })
+        }, holdMs = 4_000L)
         // 停止时再刷一次，确保最终顺序一定是按信号从强到弱
         renderScanned()
     }
@@ -803,7 +849,7 @@ class BluetoothActivity : Activity() {
                             "未发现附近设备"
                         } else {
                             "扫描结束，发现 ${scanned.size} 个设备(已按信号排序)"
-                        })
+                        }, holdMs = 4_000L)
                     }
                     BluetoothAdapter.ACTION_STATE_CHANGED -> {
                         // 9.9.1：系统蓝牙开/关实时同步，避免点「开启蓝牙」后系统其实没开、列表残留假象
@@ -1015,6 +1061,8 @@ class BluetoothActivity : Activity() {
                         if (hid.disconnect()) toast("正在断开 ${item.name} …")
                         else toast("断开失败，请稍后重试")
                     } else if (item.bonded) {
+                        // 10.2.3：点连接即开始保活（与已配对列表一致）
+                        App.beginPairingKeepAlive(this@BluetoothActivity)
                         try {
                             hid.connect(item.device)
                             toast("正在连接 ${item.name} …")
@@ -1022,6 +1070,8 @@ class BluetoothActivity : Activity() {
                             toast("连接失败：${e.message}")
                         }
                     } else {
+                        // 10.2.3：点配对即开始保活，配对弹窗把 App 挤到后台时 HID 不会被注销
+                        App.beginPairingKeepAlive(this@BluetoothActivity)
                         try {
                             hid.ensureRegistered()
                             val ok = item.device.createBond()
@@ -1276,6 +1326,10 @@ class BluetoothActivity : Activity() {
     override fun onResume() {
         super.onResume()
         updateXiaomiModeButton()
+        // 10.2.3：进页面立即刷新一次顶部 HID 状态，并启动 1.5 秒定时刷新
+        hidStatusTicks = 0
+        hidStatusHandler.removeCallbacks(hidStatusRunnable)
+        hidStatusHandler.post(hidStatusRunnable)
         loadPaired()
         // 从系统蓝牙设置返回时复查实际开关状态
         stateCheckHandler.postDelayed({ loadPaired(); renderScanned() }, 400L)
@@ -1286,6 +1340,12 @@ class BluetoothActivity : Activity() {
         btnXiaomiMode?.text = "小米手表模式：" + if (settings.xiaomiWatchMode) "开" else "关"
     }
 
+    override fun onPause() {
+        // 10.2.3：退到后台/被对话框遮挡时停止 1.5 秒定时刷新，避免后台耗电与无效重试
+        hidStatusHandler.removeCallbacks(hidStatusRunnable)
+        super.onPause()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         rowCache.clear()
@@ -1294,6 +1354,7 @@ class BluetoothActivity : Activity() {
         bondTimeoutHandler.removeCallbacks(bondTimeoutRunnable)
         scanNoResultHandler.removeCallbacks(scanNoResultRunnable)
         stateCheckHandler.removeCallbacksAndMessages(null)
+        hidStatusHandler.removeCallbacks(hidStatusRunnable)
         discoverableContinuation = null
         pendingBondAddr = null
         stopBleScan()

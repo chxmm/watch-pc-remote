@@ -54,11 +54,9 @@ class App : Application() {
     private var pairingWindowUntil = 0L
     private fun inPairingWindow(): Boolean = System.currentTimeMillis() < pairingWindowUntil
     private val pairingWindowReleaseRunnable = Runnable {
-        if (foregroundCount == 0) {
-            // 10.2.1：配对窗口结束先停掉配对保活前台服务，再走原有后台注销流程
-            HidKeepAliveService.stop(this@App)
-            requestReleaseIfBackground()
-        }
+        // 10.2.1：先停掉配对保活前台服务；10.2.3：窗口到期时前台也一并停（现在点扫描/配对前台就会保活，不再只在后台）
+        HidKeepAliveService.stop(this@App)
+        if (foregroundCount == 0) requestReleaseIfBackground()
     }
     private val pairingReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
@@ -79,8 +77,14 @@ class App : Application() {
                 bondState == BluetoothDevice.BOND_BONDING ||
                 scanMode == BluetoothAdapter.SCAN_MODE_CONNECTABLE_DISCOVERABLE ||
                 adapterState == BluetoothAdapter.STATE_ON
-            // 配对/发现开始保活 3 分钟；结束/成功后仍留 60 秒给电脑端完成 HID 服务发现
-            pairingWindowUntil = if (starting) now + 180_000L else maxOf(pairingWindowUntil, now + 60_000L)
+            // 配对/发现开始保活 3 分钟；配对成功/取消后收敛为 60 秒给电脑端完成 HID 服务发现，
+            // 避免用户点了扫描/配对后保活通知白白挂满 3 分钟（10.2.3）
+            val pairFinished = bondState == BluetoothDevice.BOND_BONDED || bondState == BluetoothDevice.BOND_NONE
+            pairingWindowUntil = when {
+                starting -> now + 180_000L
+                pairFinished -> now + 60_000L
+                else -> maxOf(pairingWindowUntil, now + 60_000L)
+            }
             // 绝不在 onReceive 中同步调用蓝牙 binder，避免与系统配对/启动事务竞态卡图标页
             lifecycleHandler.post {
                 try {
@@ -166,7 +170,9 @@ class App : Application() {
                 lifecycleHandler.removeCallbacks(releaseRunnable)
                 if (foregroundCount == 1) {
                     // 10.2.1：回到前台后不再需要配对保活前台服务
-                    HidKeepAliveService.stop(this@App)
+                    // 10.2.3：用户点「扫描附近设备 / 配对」后前台也会保活，窗口内回前台不能停，
+                    // 只在窗口已过（异常残留）时才清掉。
+                    if (!inPairingWindow()) HidKeepAliveService.stop(this@App)
                     // 9.7.1：用户主动重新打开应用，解除「划掉后台」闸门，恢复正常连接与守护逻辑
                     clearTaskCleared()
                     // 9.6.24：HID getProfileProxy 也是蓝牙 binder，冷启动期间延后 1.5 秒，
@@ -342,6 +348,38 @@ class App : Application() {
 
         fun clearTaskCleared() {
             userClearedTask = false
+        }
+
+        /**
+         * 10.2.3：用户在蓝牙页点「扫描附近设备」「配对 / 连接设备」时立刻调用 ——
+         * 不再等 App 退到后台或被系统配对页挤掉，当场进入配对保活窗口并启动轻量前台服务：
+         * 进程 importance 立刻变为 125(≤ 系统 200 门槛)，三星等设备上系统弹配对框的瞬间
+         * HID 也不会被注销，配对页退出后电脑端能直接识别出鼠标/键盘。
+         * 窗口默认 3 分钟，到期（pairingWindowReleaseRunnable）或划掉后台即停。
+         */
+        fun beginPairingKeepAlive(context: Context, durationMs: Long = 3 * 60 * 1000L) {
+            val app = instance ?: return
+            if (userClearedTask) return
+            try {
+                val now = System.currentTimeMillis()
+                app.pairingWindowUntil = maxOf(app.pairingWindowUntil, now + durationMs)
+                app.lifecycleHandler.removeCallbacks(app.pairingWindowReleaseRunnable)
+                app.lifecycleHandler.postDelayed(
+                    app.pairingWindowReleaseRunnable,
+                    (app.pairingWindowUntil - now).coerceAtLeast(1_000L)
+                )
+                // 不在调用方(点击回调)里同步碰蓝牙 binder，统一丢到主线程队列异步执行
+                app.lifecycleHandler.post {
+                    try {
+                        HidDeviceManager.get(app).ensureRegistered()
+                    } catch (e: Throwable) {
+                        Log.w("WatchApp", "配对保活: 确保 HID 注册失败(已忽略)", e)
+                    }
+                    if (!userClearedTask) HidKeepAliveService.start(app)
+                }
+            } catch (e: Throwable) {
+                Log.w("WatchApp", "开启配对保活失败(已忽略)", e)
+            }
         }
 
         /** 不在此处同步调用任何蓝牙/AMS binder，只置位并异步排一次延迟释放 */

@@ -105,7 +105,7 @@
   <div class="hero">
     <img class="icon" src="icon.png" alt="腕控 PC 图标">
     <h1>腕控 PC · 腕上鼠标</h1>
-    <span class="ver">v10.2.2 · Build 134</span>
+    <span class="ver">v10.2.3 · Build 136</span>
     <p class="tagline">把 Wear OS 手表变成 <b>无线鼠标 + 键盘</b>，抬手就能操控电脑</p>
     <p class="desc">基于蓝牙 HID 协议，电脑把手表识别成一个普通鼠标键盘——<b style="color:#cbd5e8">电脑端无需安装任何软件</b>，无需 Root、无账号、不上传任何数据；操控全在本地完成，仅应用内检查与下载更新时联网。</p>
     <p class="desc-en">WatchPCRemote turns a Wear OS watch into a wireless mouse and keyboard over Bluetooth HID. The computer recognizes it as a standard mouse and keyboard — no software to install, no root, no account and no data upload; controls run locally, only update checks and downloads use the network.</p>
@@ -113,18 +113,17 @@
     <a class="history-link" href="history.html?sharecode=BWX4XINJGZ">📜 按当前版本查看以往日志</a>
 
     <a class="download" href="腕上鼠标.apk?sharecode=BWX4XINJGZ" download>
-      ⬇️ 下载安装包(v10.2.2)
+      ⬇️ 下载安装包(v10.2.3)
       <small>APK 直接安装 · 约 2.50 MB（R8 压缩）</small>
     </a>
     <p class="note">下载后直接传到手表上安装即可，无需解压</p>
   </div>
 
-  <h2 class="latest-log">当前版本更新日志(v10.2.2)</h2>
+  <h2 class="latest-log">当前版本更新日志(v10.2.3)</h2>
   <div class="card latest-log">
     <ol>
-      <li><b>修复历史更新日志页「当前」卡片的错位</b>：装在展示列表之外的版本（旧版本、测试版）以前会把「当前」卡片硬塞在最上面，现在按版本号排进它该在的位置，比列表里所有版本都旧时就落在最下面，同样标蓝并补上 Build 号。</li>
-      <li><b>修复更新弹窗「查看历史更新日志」入口不显示</b>：以前只数内置日志，而内置日志只到当前版本为止，永远数不出比自己新的版本，所以落后很多个版本也不显示（9.4.1 装 10.2.1 就是这样）；现改为按线上最新版本统计落后版本数——落后 2 个版本及以上才显示，只差 1 个版本继续不显示；按钮移到蓝色「下载并安装」正下方；设置首页手动「检查更新」也统一成同一个弹窗（含日志入口）。</li>
-      <li><b>备份文件夹统一</b>：自动把旧的「腕上PC」文件夹里的旧备份原样合并进「腕控PC」，旧备份文件名、内容都不改，合并完删掉空的旧文件夹，文件管理器里只留一个「腕控PC」；以后新备份照常存进「腕控PC/备份」，列表不重复、可导入可删除。</li>
+      <li><b>蓝牙连接更稳（重点修三星等手表）</b>：点「扫描附近设备」、已配对设备「连接」、搜索结果里「配对/连接」的当下就开启保活，不再等退出页面或被系统配对框挤到后台；前台服务让进程优先级立刻达到系统门槛，系统弹配对/授权框时 HID 键鼠不会被注销，配对结束后电脑端能马上认出鼠标键盘。保活最长 3 分钟，配对成功或取消后缩为 1 分钟自动停止，不常驻。</li>
+      <li><b>蓝牙页顶部 HID 状态自动刷新</b>：以前「HID已注册 / HID未注册」要重进页面才更新，现在每 1.5 秒自动检测一次，未注册时约每 4.5 秒自动重试注册，状态红白字实时变化，不再误导人；扫描中、扫描结果这类临时提示会在几秒内优先显示，不会被刷新盖掉。</li>
       <li>签名与 HID 描述符不变，可直接覆盖安装、原有设置不丢。</li>
     </ol>
     <div style="margin-top:10px"><a class="history-link" href="history.html?sharecode=BWX4XINJGZ">📜 按你的当前版本查看逐版更新日志 →</a></div>
@@ -180,7 +179,7 @@
   </div>
   <footer>
     开源源码：<a href="https://github.com/chxmm/watch-pc-remote" target="_blank" rel="noopener">github.com/chxmm/watch-pc-remote</a>
-    <br>腕控 PC · v10.2.2(Build 134)
+    <br>腕控 PC · v10.2.3(Build 136)
   </footer>
 
 </div>
